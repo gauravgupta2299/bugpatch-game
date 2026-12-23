@@ -14,17 +14,19 @@
 
 [Install](#install) · [Use it with your agent](#use-it-with-your-agent) · [The game](#the-game) · [Commands](#commands) · [Contributing](CONTRIBUTING.md)
 
+Read this in: **English** · [Español](docs/i18n/README.es.md) · [简体中文](docs/i18n/README.zh-CN.md) · [हिन्दी](docs/i18n/README.hi.md) · [日本語](docs/i18n/README.ja.md)
+
 </div>
 
 Your agent's real work grows a pixel garden: every prompt plants a seed, edits water it, passing tests bring sun, and commits make it bloom. While you wait, fly a dragonfly, hummingbird or bat through that garden in an endless side-scroller. When your agent finishes or needs you, the game pauses and tells you. When you hit your usage limit, night falls with a countdown to dawn, when your tokens come back.
 
 It runs in your terminal (any terminal, over SSH, in tmux) or in your browser. Zero dependencies, no network, and it only ever *reads* your agent's logs.
 
-![Flying through your garden](docs/img/play.png)
+![bugpatch: the garden your agent grew, then a run through it](docs/img/demo.gif)
 
-| Your garden (grown by your agents) | Pick a guardian |
+| Flying through your garden | Pick a guardian |
 |---|---|
-| ![garden](docs/img/garden.png) | ![select](docs/img/select.png) |
+| ![play](docs/img/play.png) | ![select](docs/img/select.png) |
 
 | Night: out of tokens, counting down to dawn | Browser mode, with live agent activity |
 |---|---|

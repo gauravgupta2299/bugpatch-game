@@ -43,3 +43,25 @@ jobs:
           bugpatch --version
           man -w bugpatch
           BUGPATCH_HOME=$(mktemp -d) bugpatch status --line
+  offline:
+    # bugpatch promises it never uses the network (spec §8). Run everything in a network namespace
+    # that has only loopback: any outbound connection fails, so a test that needs one would fail too.
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: tests and a real session with no network
+        run: |
+          cat > /tmp/offline.sh <<'SH'
+          set -e
+          npm test
+          node scripts/soak.mjs 5
+          BUGPATCH_HOME=$(mktemp -d) node bin/bugpatch.mjs doctor
+          node bin/bugpatch.mjs snapshot --screen=garden --size=100x30 --color=none > /dev/null
+          SH
+          sudo unshare --net -- env "PATH=$PATH" "HOME=$HOME" "U=$(id -un)" sh -c '
+            ip link set lo up
+            if getent hosts example.com > /dev/null; then echo "network is reachable: test is invalid"; exit 1; fi
+            exec sudo -u "$U" env "PATH=$PATH" "HOME=$HOME" sh /tmp/offline.sh'
