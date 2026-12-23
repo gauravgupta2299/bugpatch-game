@@ -1,6 +1,8 @@
 <div align="center">
 
-# 🌱 bugpatch
+<img src="docs/img/logo.png" width="120" alt="Patch, the bugpatch ladybug">
+
+# bugpatch
 
 **A tiny endless flyer for the minutes your coding agent is busy, or the hours your tokens are gone.**
 
@@ -190,6 +192,10 @@ rm -rf ~/.local/state/bugpatch # your garden and settings
 - [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md): how it's built
 - [docs/TODO.md](docs/TODO.md): known issues and what's planned
 - [CHANGELOG.md](CHANGELOG.md)
+
+## Mascot
+
+That's **Patch**, a ladybug with a sprout on its head. Ladybugs eat garden pests, which is the whole game. Patch is drawn in `src/game/art.mjs` from the same palette as everything else, and is the browser tab's icon.
 
 ## Contributing
 

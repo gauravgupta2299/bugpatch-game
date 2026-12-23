@@ -12,18 +12,20 @@ import { loadSave } from '../src/store.mjs';
 import { scanAll } from '../src/sensors/scan.mjs';
 import { applyEvents } from '../src/world.mjs';
 import { Canvas, FONT } from '../src/game/canvas.mjs';
+import { MASCOT } from '../src/game/art.mjs';
 import { stepGame, steer } from '../src/game/runner.mjs';
 import { mulberry32 } from '../src/game/rng.mjs';
 import { drawGame, drawGameOver, drawSelect, drawGarden } from '../src/game/screens.mjs';
 import { gameFor, gardenView } from '../src/glue.mjs';
 
 const OUT = path.join(path.dirname(fileURLToPath(import.meta.url)), '..', 'docs', 'img');
-const S = 6; // output pixels per canvas pixel (a cell is S wide, 2S tall)
+let S = 6; // output pixels per canvas pixel (a cell is S wide, 2S tall)
 
 const CRC = Array.from({ length: 256 }, (_, n) => { let c = n; for (let k = 0; k < 8; k++) c = c & 1 ? 0xedb88320 ^ (c >>> 1) : c >>> 1; return c >>> 0; });
 const crc32 = b => { let c = 0xffffffff; for (const x of b) c = CRC[(c ^ x) & 255] ^ (c >>> 8); return (c ^ 0xffffffff) >>> 0; };
 const chunk = (type, data) => { const l = Buffer.alloc(4); l.writeUInt32BE(data.length); const td = Buffer.concat([Buffer.from(type), data]); const c = Buffer.alloc(4); c.writeUInt32BE(crc32(td)); return Buffer.concat([l, td, c]); };
 
+function pngScaled(cv, k) { const old = S; S = k; try { return png(cv); } finally { S = old; } }
 function png(cv) {
   const w = cv.w * S, h = cv.h * S, raw = Buffer.alloc(h * (w * 3 + 1));
   const put = (x, y, rgb) => { if (x < 0 || y < 0 || x >= w || y >= h) return; const o = y * (w * 3 + 1) + 1 + x * 3; raw[o] = (rgb >> 16) & 255; raw[o + 1] = (rgb >> 8) & 255; raw[o + 2] = rgb & 255; };
@@ -66,5 +68,11 @@ for (const [name, draw] of Object.entries(shots)) {
   const cv = new Canvas(W, H * 2); draw(cv);
   fs.writeFileSync(path.join(OUT, `${name}.png`), png(cv));
   console.log(`docs/img/${name}.png`);
+}
+// the logo: Patch on a sky tile
+{
+  const sw = MASCOT.spr[0].length, sh = MASCOT.spr.length, cv = new Canvas(sw + 4, sh + 4);
+  cv.rect(0, 0, cv.w, cv.h, 0xbfe6ff); cv.sprite(MASCOT.spr, 2, 2, MASCOT.pal);
+  fs.writeFileSync(path.join(OUT, 'logo.png'), pngScaled(cv, 16)); console.log('docs/img/logo.png');
 }
 fs.rmSync(d, { recursive: true, force: true });

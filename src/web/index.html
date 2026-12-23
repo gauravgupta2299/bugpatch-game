@@ -55,6 +55,13 @@ import { Canvas } from '/game/canvas.mjs';
 import { newGame, stepGame, steer, ability, agentAssist, CHARS } from '/game/runner.mjs';
 import { drawGame, drawGameOver, drawSelect } from '/game/screens.mjs';
 import { playWeb } from '/game/sfx.mjs';
+import { MASCOT } from '/game/art.mjs';
+{ // favicon: Patch, drawn from the same sprite as the logo
+  const w = MASCOT.spr[0].length, h = MASCOT.spr.length, c = document.createElement('canvas');
+  c.width = c.height = Math.max(w, h); const x = c.getContext('2d');
+  MASCOT.spr.forEach((r, j) => [...r].forEach((ch, i) => { if (ch === '.') return; x.fillStyle = '#' + MASCOT.pal[ch][0].toString(16).padStart(6, '0'); x.fillRect(i, j + (c.height - h), 1, 1); }));
+  const l = document.createElement('link'); l.rel = 'icon'; l.href = c.toDataURL(); document.head.append(l);
+}
 
 const T = new URLSearchParams(location.search).get('t');
 const api = (p, body) => fetch(`${p}?t=${T}`, body ? { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) } : {}).then(r => r.json());

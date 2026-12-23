@@ -119,3 +119,31 @@ export const SCENERY = {
   dandelion: { pal: { w: [0xe6edf3, '*'], W: [0xffffff, '*'], G: [0x3f8a3a, '|'], L: [0x56d364, '/'] }, spr: ['.w.w.', 'w.W.w', '.wWw.', 'w.W.w', '.w.w.', '..G..', '..G..', '.LG..', '..G..'] },
 };
 
+
+// ───────────────────────────── mascot ─────────────────────────────
+// Patch: a ladybug with a sprout. The logo, the browser favicon, and the garden's caretaker.
+export const MASCOT = {
+  spr: [
+    '........gG........',
+    '.......gGGg.l.....',
+    '......gGg.sLll....',
+    '.........s.ll.....',
+    '.......KKsKK......',
+    '.....KKKKKKKK.....',
+    '....KWWKKKKWWK....',
+    '....KWkKKKKkWK....',
+    '....KKKKppKKKK....',
+    '..RRRRRRKKRRRRRR..',
+    '.RrRRKKRRKRRKKRRR.',
+    'RrrRKKKRRKRRKKKRRR',
+    'RrRRKKRRRKRRRKKRRR',
+    'RRRRRRRRRKRRRRRRRR',
+    'RRRKKRRRRKRRRRKKRR',
+    '.RRKKKRRRKRRRKKKR.',
+    '.dRRRRRRRKRRRRRRd.',
+    '..ddRRRRRKRRRRdd..',
+    '...K.dddddddd.K...',
+    '..K...K....K...K..',
+  ],
+  pal: { R: [0xe5383b, '@'], r: [0xff8a8a, '@'], d: [0xa4161a, '@'], K: [0x1b1b22, '#'], W: [0xffffff, 'o'], k: [0x1b1b22, '.'], p: [0xff9fb2, '~'], g: [0x2d7d32, '*'], G: [0x56d364, '*'], l: [0x56d364, '*'], L: [0x8be38e, '*'], s: [0x3f8f3a, '|'] },
+};

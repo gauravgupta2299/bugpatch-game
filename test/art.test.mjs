@@ -52,3 +52,12 @@ test('nothing in src/game imports node built-ins or touches process', () => {
     assert.ok(!/from ['"]node:|require\(|\bprocess\./.test(src), f);
   }
 });
+test('Patch the mascot: rectangular sprite, every pixel in its palette', async () => {
+  const { MASCOT } = await import('../src/game/art.mjs');
+  const w = MASCOT.spr[0].length;
+  for (const r of MASCOT.spr) { assert.equal(r.length, w); for (const ch of r) assert.ok(ch === '.' || MASCOT.pal[ch], ch); }
+});
+test('the browser page draws its favicon from the mascot', () => {
+  const page = fs.readFileSync(new URL('../src/web/index.html', import.meta.url), 'utf8');
+  assert.match(page, /MASCOT/); assert.match(page, /rel = 'icon'|rel="icon"/);
+});
