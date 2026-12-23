@@ -134,6 +134,8 @@ test('statusline: during a long turn the play offer becomes the link it is given
   const now = T0 + 45e3;
   assert.match(statusLine(s, now), /claude working 0m 45s: play while you wait$/);
   assert.match(statusLine(s, now, null, { play: 'LINK' }), /claude working 0m 45s · LINK$/);
+});
+
 test('a recount drops beds its history no longer names (e.g. a subfolder from before the repo had git), keeping older ones', () => {
   const s = freshSave(); s.recount = true;
   const old = T0 - 60 * 24 * H;
