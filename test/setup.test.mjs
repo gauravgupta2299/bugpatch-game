@@ -62,7 +62,7 @@ test('setup wizard: a folder only found by looking (maybe a backup) is connected
   const { ask, asked } = scripted(['n', 'y', '', 'y', 'n', 'n']); // backup: no · work: yes · no extra path · hooks · no statusline · no tmux
   const { out, log } = quiet();
   await setupWizard(P, {}, { ask, log, tty: true });
-  assert.match(out.join('\n'), /\? Claude Code\s+~\/\.claude-backup/);
+  assert.match(out.join("\n"), /\? Claude Code\s+~[\\/]\.claude-backup/);
   assert.equal(asked.filter(q => /Connect/.test(q)).length, 2);
   assert.match(fs.readFileSync(path.join(h, '.claude-work', 'settings.json'), 'utf8'), /emit turn_end/);
   assert.equal(fs.readFileSync(path.join(h, '.claude-backup', 'settings.json'), 'utf8'), '{}\n', 'the backup was left alone');
