@@ -16,7 +16,7 @@ usage:
   bugpatch greet           "your garden grew…" line for an agent's session start [--json]
   bugpatch doctor          what bugpatch detected about your setup
   bugpatch upgrade         install the newest version (npm, Homebrew or apt)
-  bugpatch config [k v]    sound|bell|autoFocus|reduceMotion|colorblind|updateCheck on|off · ui terminal|web
+  bugpatch config [k v]    sound|bell|autoFocus|reduceMotion|colorblind|updateCheck|playLink on|off · ui terminal|web
   bugpatch snapshot        print one frame (--screen=garden|night|select|play|over --size=WxH)
   bugpatch help [command]  more about one command (also: bugpatch <command> --help)
 
@@ -159,6 +159,8 @@ keys:
   reduceMotion on|off  no screen shake, flashes or flicker (the browser also follows your OS setting)
   colorblind on|off    outline every hazard in black and white
   updateCheck on|off   once a day, ask npm whether a newer bugpatch is out (the only network use)
+  playLink on|off      while your agent works, the Claude Code statusline shows a "▶ play" link (Cmd/Ctrl+click):
+                       it opens the browser game, from a local server that stops itself after 20 idle minutes
   ui terminal|web    what plain "bugpatch" opens
 
 examples:

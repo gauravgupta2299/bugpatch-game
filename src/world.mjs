@@ -127,7 +127,8 @@ export function longTurn(save, now, minMs = 30e3) {
   return best;
 }
 
-export function statusLine(save, now, demoAt) {
+// `play`: a link to the game, shown in place of the plain offer during a long turn (see src/play-link.mjs).
+export function statusLine(save, now, demoAt, { play = null } = {}) {
   const night = activeNight(save, now, demoAt);
   const { fruit } = plantCounts(save);
   let s = `🌱 bugpatch · ${totalBlooms(save)} blooms · ${fruit} ripe fruit · ${save.nectar} nectar`;
@@ -135,6 +136,6 @@ export function statusLine(save, now, demoAt) {
   const cu = save.usage.codex;
   if (cu && cu.resetsAt > now) s += ` · codex ${Math.round(cu.pct)}%`;
   const lt = !night && longTurn(save, now);
-  if (lt) s += ` · ${lt.agent} working ${fmtDur(lt.ms)}: play while you wait`;
+  if (lt) s += ` · ${lt.agent} working ${fmtDur(lt.ms)}${play ? ` · ${play}` : ': play while you wait'}`;
   return s;
 }

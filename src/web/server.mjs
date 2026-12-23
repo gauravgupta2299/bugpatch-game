@@ -23,11 +23,16 @@ const CHAR_IDS = new Set(CHARS.map(c => c.id));
 const DEFAULT_PORT = 7777, SCAN_MS = 1500, SAVE_MS = 15000;
 const int = (v, max) => clamp(Math.floor(Number(v) || 0), 0, max); // untrusted number → 0..max
 
-export function startWeb({ P, save, cfg, port = DEFAULT_PORT, open = true, termProgram = null, ssh = false, writer = true, platform = process.platform, lockFile = null, retryMs = 5000 }) {
+// lazyLock (the background server): save the garden only while a page is open, and hand the save back
+// `releaseMs` after the last page closes, so a terminal window opened meanwhile can save its results.
+// idleMs/onIdle: called once nothing has connected for that long.
+export function startWeb({ P, save, cfg, port = DEFAULT_PORT, open = true, termProgram = null, ssh = false, writer = true, platform = process.platform, lockFile = null, retryMs = 5000, lazyLock = false, releaseMs = 10e3, idleMs = 0, onIdle = null }) {
   const token = crypto.randomBytes(12).toString('hex'), tokenBuf = Buffer.from(token);
   const tokenOk = t => { const b = Buffer.from(String(t || '')); return b.length === tokenBuf.length && crypto.timingSafeEqual(b, tokenBuf); };
   const termApp = !ssh && platform === 'darwin' ? TERM_APPS[termProgram] || null : null;
   const clients = new Set(), mem = new Map();
+  let lastActive = Date.now();
+  const takeSave = () => { if (!writer && lockFile && acquireLock(lockFile)) { writer = true; Object.assign(save, loadSave(P.save)); } };
   const persist = () => { if (writer) try { writeSave(P.save, save); } catch { } };
   applyEvents(save, scanAll(save, P, mem)); tick(save, Date.now());
 
@@ -54,7 +59,12 @@ export function startWeb({ P, save, cfg, port = DEFAULT_PORT, open = true, termP
     }, SCAN_MS),
     setInterval(persist, SAVE_MS),
     // not the saving window? take over once the other one exits (as the terminal app does)
-    setInterval(() => { if (!writer && lockFile && acquireLock(lockFile)) { writer = true; Object.assign(save, loadSave(P.save)); } }, retryMs),
+    setInterval(() => {
+      const now = Date.now();
+      if (lazyLock && writer && !clients.size && now - lastActive > releaseMs) { persist(); releaseLock(lockFile); writer = false; }
+      else if (!lazyLock || clients.size) takeSave();
+      if (idleMs && onIdle && !clients.size && now - lastActive > idleMs) onIdle();
+    }, retryMs),
   ];
 
   const json = (res, code, obj) => { res.writeHead(code, { 'content-type': 'application/json', 'cache-control': 'no-store' }); res.end(JSON.stringify(obj)); };
@@ -66,6 +76,7 @@ export function startWeb({ P, save, cfg, port = DEFAULT_PORT, open = true, termP
   };
 
   const server = http.createServer(async (req, res) => {
+    lastActive = Date.now();
     let u; try { u = new URL(req.url, 'http://x'); } catch { res.writeHead(400); return res.end(); }
     if (!/^(127\.0\.0\.1|localhost):\d+$/.test(req.headers.host || '')) { res.writeHead(403); return res.end('forbidden'); } // DNS-rebinding guard
     if (u.pathname === '/' || u.pathname === '/index.html') { res.writeHead(200, { 'content-type': 'text/html; charset=utf-8', 'cache-control': 'no-store' }); return res.end(fs.readFileSync(PAGE)); }
@@ -77,7 +88,8 @@ export function startWeb({ P, save, cfg, port = DEFAULT_PORT, open = true, termP
     if (u.pathname === '/events') {
       res.writeHead(200, { 'content-type': 'text/event-stream', 'cache-control': 'no-store', connection: 'keep-alive' });
       res.write(`data: ${JSON.stringify(statusPayload())}\n\n`);
-      clients.add(res); req.on('close', () => clients.delete(res)); return;
+      if (lazyLock) takeSave();
+      clients.add(res); req.on('close', () => { clients.delete(res); lastActive = Date.now(); }); return;
     }
     if (req.method !== 'POST') return json(res, 404, { error: 'not found' });
     const b = await body(req);
@@ -134,8 +146,32 @@ export function startWeb({ P, save, cfg, port = DEFAULT_PORT, open = true, termP
   })();
 }
 
-// CLI entry: `bugpatch web [--port N] [--no-open]`
+export const BACKGROUND_IDLE_MS = 20 * 60e3;
+// `bugpatch web --background`: started by the statusline's play link (src/play-link.mjs). Silent, never opens
+// a browser, records its address in P.web (owner-only), and stops after BACKGROUND_IDLE_MS without a page.
+async function runBackground({ P, cfg }) {
+  const { runningWeb } = await import('../play-link.mjs');
+  if (runningWeb(P)) return 0; // another statusline refresh started one already
+  const w = await startWeb({ P, save: loadSave(P.save), cfg, open: false, termProgram: process.env.TERM_PROGRAM, writer: false, lockFile: P.lock, lazyLock: true, idleMs: BACKGROUND_IDLE_MS, onIdle: () => stop() });
+  fs.mkdirSync(P.state, { recursive: true });
+  const tmp = `${P.web}.${process.pid}`;
+  fs.writeFileSync(tmp, JSON.stringify({ pid: process.pid, port: w.port, token: w.token }), { mode: 0o600 });
+  fs.renameSync(tmp, P.web);
+  let stopping = false;
+  async function stop() {
+    if (stopping) return; stopping = true;
+    await w.close();
+    if (w.writer()) releaseLock(P.lock);
+    try { if (JSON.parse(fs.readFileSync(P.web, 'utf8')).pid === process.pid) fs.unlinkSync(P.web); } catch { }
+    process.exit(0);
+  }
+  for (const sig of ['SIGINT', 'SIGTERM', 'SIGHUP']) process.on(sig, stop);
+  return null; // keep serving
+}
+
+// CLI entry: `bugpatch web [--port N] [--no-open] [--background]`
 export async function runWeb({ P, cfg, flags }) {
+  if (flags.background) return runBackground({ P, cfg });
   const caps = detectCaps(process.env, flags);
   const writer = waitLock(P.lock);
   const w = await startWeb({ P, save: loadSave(P.save), cfg, port: Number(flags.port) || DEFAULT_PORT, open: !flags['no-open'], termProgram: process.env.TERM_PROGRAM, ssh: caps.ssh, writer, lockFile: P.lock });

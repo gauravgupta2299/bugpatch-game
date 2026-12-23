@@ -127,3 +127,11 @@ test('a recount only counts: no plant grows or appears, then the flag is cleared
   assert.deepEqual([s.beds.p.water, s.beds.p.sun, s.beds.p.blooms], [1, 1, 1]);
   assert.equal(s.recount, undefined);
 });
+
+test('statusline: during a long turn the play offer becomes the link it is given', () => {
+  const s = freshSave();
+  applyEvents(s, [ev('prompt', 0), ev('edit', 5)]);
+  const now = T0 + 45e3;
+  assert.match(statusLine(s, now), /claude working 0m 45s: play while you wait$/);
+  assert.match(statusLine(s, now, null, { play: 'LINK' }), /claude working 0m 45s · LINK$/);
+});

@@ -1,0 +1,32 @@
+// The statusline's "▶ play" link. Claude Code renders OSC 8 links (Cmd/Ctrl+click), so a long agent turn can
+// offer the game right where you're looking. The link opens the browser game, served by a background
+// `bugpatch web --background` that is started on first need and stops itself when idle.
+import fs from 'node:fs';
+import { spawn as spawnChild } from 'node:child_process';
+import { BIN } from './paths.mjs';
+import { alive } from './store.mjs';
+
+export const hyperlink = (url, text) => `\x1b]8;;${url}\x07${text}\x1b]8;;\x07`;
+// Terminals that show OSC 8 text but can't click it (see https://code.claude.com/docs/en/statusline).
+const NO_LINKS = new Set(['Apple_Terminal']);
+
+export function runningWeb(P) {
+  try {
+    const w = JSON.parse(fs.readFileSync(P.web, 'utf8'));
+    return w && Number.isInteger(w.pid) && Number.isInteger(w.port) && /^[0-9a-f]{24}$/.test(w.token) && alive(w.pid) ? w : null;
+  } catch { return null; }
+}
+
+const startBackground = () => spawnChild(process.execPath, [BIN, 'web', '--background'], { detached: true, stdio: 'ignore' }).unref();
+const sleep = ms => Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, ms);
+
+// The link text, or null when the server isn't up yet (the statusline's next refresh shows it).
+export function playLink(P, { env = process.env, spawn = startBackground, waitMs = 600 } = {}) {
+  if (NO_LINKS.has(env.TERM_PROGRAM)) return 'play: bugpatch';
+  let w = runningWeb(P);
+  if (!w) {
+    spawn();
+    for (let t = 0; !w && t < waitMs; t += 50) { sleep(50); w = runningWeb(P); }
+  }
+  return w ? hyperlink(`http://127.0.0.1:${w.port}/?t=${w.token}`, '▶ play') : null;
+}
