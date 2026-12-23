@@ -3,13 +3,27 @@
 import { lerp, scale, hash, clamp, drawBig, HUD_BG, WHITE, MUTED, GOLD, GREEN, PINK, SOIL, SOIL_DK, GRASS, PLANK } from './canvas.mjs';
 import { CHARS, ART, POWERS, HEART, PLANT, BASE, SUN, MOON, CLOUD, plantPal, RIPE } from './art.mjs';
 import { drawWorld, BIOMES } from './world-draw.mjs';
-import { TOP, PX, isGood, isHazard, charSize, multiplier } from './runner.mjs';
+import { TOP, PX, isGood, isHazard, charSize, multiplier, pauseOptions } from './runner.mjs';
 import { fmtDur, fmtDurShort, fmtClock, fmtCountdown } from './text.mjs';
 import { skinPal, COLOURS } from './progress.mjs';
 
 
 // ───────────────────────────── drawing ─────────────────────────────
 // opts: forceNight (garden is resting), reduceMotion (no shake, flash or flicker), colorblind (hazards get a black/white outline)
+// The pause card over a run: what happened, and what each key does (see pauseRun in runner.mjs).
+export function drawPause(cv, g) {
+  const BG = 0x161b22, rows = Math.floor(cv.h / 2), opts = pauseOptions(g);
+  const lines = opts.map(o => `${o.key.padEnd(7)} ${o.label}`), title = String(g.paused);
+  const w = Math.min(cv.w - 2, Math.max(title.length, ...lines.map(l => l.length)) + 4), h = lines.length + 4;
+  const x0 = Math.floor((cv.w - w) / 2), y0 = Math.max(0, Math.floor((rows - h) / 2));
+  cv.dim(0.4);
+  cv.rect(x0, y0 * 2, w, h * 2, BG);
+  cv.rect(x0, y0 * 2, w, 1, GOLD); cv.rect(x0, (y0 + h) * 2 - 1, w, 1, GOLD);
+  cv.rect(x0, y0 * 2, 1, h * 2, GOLD); cv.rect(x0 + w - 1, y0 * 2, 1, h * 2, GOLD);
+  cv.text(x0 + 2, y0 + 1, title.slice(0, w - 4), GOLD, BG);
+  lines.forEach((l, i) => cv.text(x0 + 2, y0 + 3 + i, l.slice(0, w - 4), i === 0 ? WHITE : MUTED, BG));
+}
+
 export function drawGame(cv, g, now, { forceNight = false, reduceMotion = false, colorblind = false } = {}) {
   const W = cv.w, H = cv.h >> 1, gY = cv.h - 6, ch = g.ch, [cw, chh] = charSize(g);
   cv.ox = g.shake > 0 && !reduceMotion ? (hash(Math.floor(now / 40)) % 3) - 1 : 0; // deterministic shake

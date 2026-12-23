@@ -7,8 +7,8 @@ import { createKeyReader } from './input.mjs';
 import { createSound } from './sound.mjs';
 import { notify } from './notify.mjs';
 import { Canvas, HUD_BG, GOLD, MUTED, WHITE, GREEN } from '../game/canvas.mjs';
-import { CHARS, stepGame, steer, ability, agentAssist, pauseRun, resumeRun, pauseHint } from '../game/runner.mjs';
-import { drawGame, drawGameOver, drawSelect, drawGarden, drawTiny, drawTrophies } from '../game/screens.mjs';
+import { CHARS, stepGame, steer, ability, agentAssist, pauseRun, pauseKey } from '../game/runner.mjs';
+import { drawGame, drawGameOver, drawSelect, drawGarden, drawTiny, drawTrophies, drawPause } from '../game/screens.mjs';
 import { checkAchievements, buyColour, nextColour, coloursOf, nextCost, dayKey, dailyBest, trophies } from '../game/progress.mjs';
 import { stepSound } from '../game/sfx.mjs';
 import { agentPauseMsg } from '../game/text.mjs';
@@ -81,6 +81,12 @@ export function runApp({ mode: startMode, P, caps, cfg, flags }) {
   const go = m => { mode = m; full = true; lastGardenDraw = 0; };
   const startGame = () => { save.lastChar = sel; game = gameFor(save, sel, undefined, { daily: dailyOn ? dayKey() : null }); gameStartWall = Date.now(); prevSnd = null; go('game'); };
   const endRun = () => { finishGame(game, save); persist(); sound.play('over'); go('over'); };
+  // b on the agent's pause card: bank the run and leave (a tmux popup or pane closes, back onto the agent).
+  const backToAgent = () => {
+    const msg = game.paused; finishGame(game, save); restore();
+    console.log(`bugpatch: run saved (${game.score} points, +${game.result.nectar} nectar). ${msg}`);
+    process.exit(0);
+  };
   const toggleSound = () => {
     if (!sound.available) { setBanner(caps.ssh ? 'no sound over ssh' : 'no audio player found (see bugpatch doctor)'); return; }
     sound.setEnabled(!sound.enabled); cfg.sound = sound.enabled;
@@ -118,7 +124,7 @@ export function runApp({ mode: startMode, P, caps, cfg, flags }) {
     } else if (mode === 'game') {
       const g = game;
       if (k === 'q' || k === '\x1b') { g.over = true; endRun(); return; }
-      if (g.paused) { resumeRun(g, Date.now(), { enter: k === '\r' || k === '\n' }); return; }
+      if (g.paused) { if (pauseKey(g, Date.now(), { enter: k === '\r' || k === '\n', back: k === 'b' }) === 'back') backToAgent(); return; }
       if (left) steer(g, -1, 0); else if (right) steer(g, 1, 0);
       else if (up) steer(g, 0, -1); else if (down) steer(g, 0, 1);
       else if (k === ' ') ability(g);
@@ -181,11 +187,7 @@ export function runApp({ mode: startMode, P, caps, cfg, flags }) {
       if (!g.paused) { stepGame(g, W, H * 2, dt); gameSounds(g); }
       if (g.over) { endRun(); return; }
       drawGame(cv, g, now, { forceNight: !!activeNight(save, now, demoAt), reduceMotion: !!cfg.reduceMotion, colorblind: !!cfg.colorblind });
-      if (g.paused) {
-        cv.dim(0.4);
-        cv.textC(Math.floor(H / 2) - 1, `  ${g.paused}  `, 0x0d1117, GOLD);
-        cv.textC(Math.floor(H / 2) + 1, `  ${pauseHint(g)} · q to end run  `, WHITE, 0x161b22);
-      }
+      if (g.paused) drawPause(cv, g);
     } else if (mode === 'over') drawGameOver(cv, game, now, game.result, { reduceMotion: !!cfg.reduceMotion, colorblind: !!cfg.colorblind });
     else {
       if (now - lastGardenDraw < 250 && !full) return; // a calm garden: ~4 fps

@@ -251,16 +251,22 @@ export function autopilot(g) {
 }
 
 // Pausing. A pause the agent caused must be seen: you're pressing keys to fly when it lands, so it ignores
-// every key for a moment and then waits for Enter. A pause you made yourself (p) resumes on any key.
+// every key for a moment, then offers a choice: Enter keeps playing, b goes back to your agent (the caller
+// ends the run, keeping its nectar). A pause you made yourself (p) resumes on any key.
 export const AGENT_PAUSE_HOLD_MS = 1500;
 export function pauseRun(g, msg, now, { agent = false } = {}) {
   g.paused = msg;
-  g.pause = agent ? { until: now + AGENT_PAUSE_HOLD_MS, enter: true } : { until: 0, enter: false };
+  g.pause = { until: agent ? now + AGENT_PAUSE_HOLD_MS : 0, agent };
 }
-export function resumeRun(g, now, { enter = false } = {}) {
-  const p = g.pause || { until: 0, enter: false };
-  if (!g.paused || now < p.until || (p.enter && !enter)) return false;
+// → 'resume' (and unpauses), 'back', or null (ignored).
+export function pauseKey(g, now, { enter = false, back = false } = {}) {
+  const p = g.pause || { until: 0, agent: false };
+  if (!g.paused || now < p.until) return null;
+  if (p.agent && back) return 'back';
+  if (p.agent && !enter) return null;
   g.paused = null; g.pause = null;
-  return true;
+  return 'resume';
 }
-export const pauseHint = g => (g.pause && g.pause.enter ? 'enter to resume' : 'any key to resume');
+export const pauseOptions = g => (g.pause && g.pause.agent
+  ? [{ key: 'enter', label: 'keep playing' }, { key: 'b', label: 'back to your agent (ends the run, keeps the nectar)' }]
+  : [{ key: 'any key', label: 'resume' }]);

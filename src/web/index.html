@@ -52,8 +52,8 @@
 <div id="err"></div>
 <script type="module">
 import { Canvas } from '/game/canvas.mjs';
-import { stepGame, steer, ability, agentAssist, autopilot, CHARS, pauseRun, resumeRun, pauseHint } from '/game/runner.mjs';
-import { drawGame, drawGameOver, drawSelect } from '/game/screens.mjs';
+import { stepGame, steer, ability, agentAssist, autopilot, CHARS, pauseRun, pauseKey } from '/game/runner.mjs';
+import { drawGame, drawGameOver, drawSelect, drawPause } from '/game/screens.mjs';
 import { playWeb, stepSound } from '/game/sfx.mjs';
 import { MASCOT } from '/game/art.mjs';
 import { runStats, dayKey, dailyBest, startRun, nectarFor } from '/game/progress.mjs';
@@ -121,7 +121,7 @@ addEventListener('keydown', e => {
   } else if (mode === 'game') {
     if (game.paused) {
       if (e.key === 'Escape' || e.key === 'q') game.over = true;
-      else resumeRun(game, performance.now(), { enter: e.key === 'Enter' });
+      else if (pauseKey(game, performance.now(), { enter: e.key === 'Enter', back: e.key === 'b' }) === 'back') backToAgent();
       return;
     }
     if (k) held.add(k);
@@ -166,6 +166,8 @@ function feed(e) {
   li.innerHTML = `${fmtClock(e.t)} <em>${esc(e.agent)}</em> ${esc(NAMES[e.kind] || e.kind)} <span class="hint">· ${esc(e.project)}</span>`;
   ul.prepend(li); while (ul.children.length > 30) ul.lastChild.remove();
 }
+// b (gamepad: Y) on the agent's pause card: end the run (its nectar is kept) and bring the terminal back.
+function backToAgent() { game.over = true; if (status.termApp) api('/focus', {}); }
 function onAgent(e) {
   feed(e);
   if (mode === 'game' && game && !game.over) agentAssist(game, e);
@@ -232,7 +234,7 @@ function pollPad() {
   } else if (mode === 'over') {
     if (p.has('a') || p.has('start')) start(); else if (p.has('b')) mode = 'select';
   } else if (mode === 'game' && game) {
-    if (game.paused) { if (p.has('b')) game.over = true; else if (p.size) resumeRun(game, performance.now(), { enter: p.has('start') || p.has('a') }); return; }
+    if (game.paused) { if (p.has('b')) game.over = true; else if (p.size && pauseKey(game, performance.now(), { enter: p.has('start') || p.has('a'), back: p.has('y') }) === 'back') backToAgent(); return; }
     if (p.has('a')) ability(game);
     if (p.has('start')) pauseRun(game, 'paused', performance.now());
   }
@@ -265,11 +267,7 @@ function frame(t) {
     }
     if (g.over) finish();
     drawGame(cv, g, now, { forceNight: night, reduceMotion: !!state.reduceMotion || matchMedia('(prefers-reduced-motion: reduce)').matches, colorblind: !!state.colorblind });
-    if (g.paused) {
-      cv.dim(0.4);
-      cv.textC(Math.floor(H2 / 4) - 1, `  ${g.paused}  `, 0x0d1117, 0xe3b341);
-      cv.textC(Math.floor(H2 / 4) + 1, `  ${pauseHint(g)} · esc to end run  `, 0xf0f6fc, 0x161b22);
-    }
+    if (g.paused) drawPause(cv, g);
   } else if (mode === 'over') drawGameOver(cv, game, now, info || { nectar: 0, newBest: false }, { reduceMotion: !!state.reduceMotion, colorblind: !!state.colorblind });
   blit(cv);
   requestAnimationFrame(frame);

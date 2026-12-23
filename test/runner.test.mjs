@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { newGame, stepGame, steer, ability, agentAssist, addEntity, CHARS, pauseRun, resumeRun, pauseHint } from '../src/game/runner.mjs';
+import { newGame, stepGame, steer, ability, agentAssist, addEntity, CHARS, pauseRun, pauseKey, pauseOptions } from '../src/game/runner.mjs';
 import { mulberry32 } from '../src/game/rng.mjs';
 import { BIOME_LEN } from '../src/game/world-draw.mjs';
 
@@ -75,22 +75,35 @@ test('three guardians with distinct abilities', () => {
   assert.deepEqual(CHARS.map(c => c.ability), ['DASH', 'ZIP', 'SONAR']);
 });
 
-test('a pause from the agent survives the keys you fly with, and waits for Enter', () => {
+test('a pause from the agent survives the keys you fly with, then offers: Enter keeps playing, b goes back', () => {
   const g = fresh();
   pauseRun(g, 'claude finished · app', 1000, { agent: true });
-  assert.equal(resumeRun(g, 1050, { enter: false }), false, 'an arrow key mid-flight must not dismiss it');
-  assert.equal(resumeRun(g, 1050, { enter: true }), false, 'not even Enter, in the first moment');
-  assert.equal(resumeRun(g, 5000, { enter: false }), false);
+  assert.equal(pauseKey(g, 1050, {}), null, 'an arrow key mid-flight must not dismiss it');
+  assert.equal(pauseKey(g, 1050, { enter: true }), null, 'not even Enter, in the first moment');
+  assert.equal(pauseKey(g, 1050, { back: true }), null);
+  assert.equal(pauseKey(g, 5000, {}), null);
   assert.equal(g.paused, 'claude finished · app');
-  assert.match(pauseHint(g), /enter/i);
-  assert.equal(resumeRun(g, 5000, { enter: true }), true);
+  assert.deepEqual(pauseOptions(g).map(o => o.key), ['enter', 'b']);
+  assert.equal(pauseKey(g, 5000, { back: true }), 'back');
+  assert.equal(g.paused, 'claude finished · app', 'going back ends the run; the caller does that');
+  assert.equal(pauseKey(g, 5000, { enter: true }), 'resume');
   assert.equal(g.paused, null);
 });
 
 test('a pause you made with p resumes on any key', () => {
   const g = fresh();
   pauseRun(g, 'paused', 1000);
-  assert.match(pauseHint(g), /any key/);
-  assert.equal(resumeRun(g, 1001, { enter: false }), true);
+  assert.deepEqual(pauseOptions(g).map(o => o.key), ['any key']);
+  assert.equal(pauseKey(g, 1001, {}), 'resume');
   assert.equal(g.paused, null);
+});
+
+test('the pause card draws every option inside a box', async () => {
+  const { Canvas } = await import('../src/game/canvas.mjs');
+  const { drawPause } = await import('../src/game/screens.mjs');
+  const g = fresh(), cv = new Canvas(100, 60);
+  pauseRun(g, 'claude finished · app', 0, { agent: true });
+  drawPause(cv, g);
+  const text = [...cv.ov.values()].map(v => v[0]).join('');
+  for (const w of ['claude', 'finished', 'enter', 'keep', 'playing', 'back']) assert.ok(text.replace(/\s/g, '').includes(w), w);
 });
