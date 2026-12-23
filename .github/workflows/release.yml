@@ -1,10 +1,16 @@
 name: release
-# Push a tag like v0.1.0 to: publish to npm, build the .deb and single executables for five platforms,
-# attach everything to a GitHub release, and refresh the apt repository on GitHub Pages.
+# Runs for a tag like v0.1.0: pushed by hand, or made by tag.yml when a version bump is merged.
+# Publishes to npm, builds the .deb and single executables for five platforms,
+# attaches everything to a GitHub release, and refresh the apt repository on GitHub Pages.
 # Secrets: NPM_TOKEN (required). APT_GPG_PRIVATE_KEY (optional: signs the apt repository).
 on:
   push:
     tags: ['v*']
+  workflow_call:
+    inputs:
+      tag: { type: string, required: true }
+env:
+  TAG: ${{ inputs.tag || github.ref_name }}
 # Read-only by default; only the jobs that publish get more. Nothing is published until every build passed.
 permissions:
   contents: read
@@ -13,13 +19,13 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
-        with: { persist-credentials: false }
+        with: { ref: '${{ env.TAG }}', persist-credentials: false }
       - uses: actions/setup-node@v7
         with:
           node-version: 22
       - run: npm test
       - name: tag matches package.json
-        run: test "v$(node -p "require('./package.json').version")" = "${GITHUB_REF_NAME}"
+        run: test "v$(node -p "require('./package.json').version")" = "$TAG"
       - run: ./scripts/build-deb.sh
       - run: npm pack && mv bugpatch-*.tgz dist/
       - uses: actions/upload-artifact@v7
@@ -33,7 +39,7 @@ jobs:
     runs-on: ${{ matrix.os }}
     steps:
       - uses: actions/checkout@v7
-        with: { persist-credentials: false }
+        with: { ref: '${{ env.TAG }}', persist-credentials: false }
       - uses: actions/setup-node@v7
         with: { node-version: 22 }
       - run: node scripts/build-sea.mjs
@@ -55,7 +61,7 @@ jobs:
       id-token: write
     steps:
       - uses: actions/checkout@v7
-        with: { persist-credentials: false }
+        with: { ref: '${{ env.TAG }}', persist-credentials: false }
       - uses: actions/setup-node@v7
         with:
           node-version: 22
@@ -71,6 +77,7 @@ jobs:
       contents: write
     steps:
       - uses: actions/checkout@v7
+        with: { ref: '${{ env.TAG }}' }
       - uses: actions/download-artifact@v8
         with: { path: dist, merge-multiple: true }
       - name: GitHub release
@@ -78,7 +85,7 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           cd dist && sha256sum * > SHA256SUMS && cat SHA256SUMS && cd ..
-          gh release create "$GITHUB_REF_NAME" dist/* --title "$GITHUB_REF_NAME" --notes-file <(sed -n "/^## ${GITHUB_REF_NAME#v}/,/^## /p" CHANGELOG.md | sed '$d')
+          gh release create "$TAG" dist/* --title "$TAG" --notes-file <(awk -v h="## ${TAG#v} " 'index($0, h) == 1 { on = 1; next } /^## / { on = 0 } on' CHANGELOG.md)
       - name: checksums for the Homebrew, Scoop, winget and AUR files (see docs/RELEASING.md)
         run: |
           echo "npm tarball: $(sha256sum dist/bugpatch-*.tgz | cut -d' ' -f1)"
@@ -113,5 +120,5 @@ jobs:
         run: |
           cd site
           git init -q -b gh-pages && git add -A
-          git -c user.name=github-actions -c user.email=github-actions@users.noreply.github.com commit -qm "apt repository for ${GITHUB_REF_NAME}"
+          git -c user.name=github-actions -c user.email=github-actions@users.noreply.github.com commit -qm "apt repository for ${TAG}"
           git push -qf "https://x-access-token:${GH_TOKEN}@github.com/${GITHUB_REPOSITORY}.git" gh-pages

@@ -1,14 +1,17 @@
 # Releasing
 
-1. Move the "Unreleased" notes in `CHANGELOG.md` under a new version heading. Bump the version in `package.json`, the `.TH` line of `man/bugpatch.1`, and every file under `packaging/` (`npm test` fails until they all match).
-2. Commit, then tag and push: `git tag v0.2.0 && git push origin v0.2.0`.
-3. The `release` workflow then:
+Versions follow [semver](https://semver.org): **patch** (0.1.1) for fixes, **minor** (0.2.0) for new features, **major** (1.0.0) for changes that break something people rely on (save format, hook commands, CLI flags).
+
+1. `npm run release` suggests the next version from the commit messages since the last tag (`fix:` → patch, `feat:` → minor, `feat!:` or `BREAKING CHANGE:` → major).
+2. `npm run release -- minor` (or `patch`, `major`, or an exact `1.2.3`) bumps the version in `package.json`, the man page and every file under `packaging/`, moves the "Unreleased" notes in `CHANGELOG.md` under the new version, and commits that on a `release/vX.Y.Z` branch. It refuses if "Unreleased" is empty.
+3. Push the branch and open a pull request into `main`. When CI passes, merge it: the `tag` workflow tags `vX.Y.Z` and runs the release below. (Automatic releases start once the `NPM_TOKEN` secret is set; until then, or to release by hand, push the tag yourself: `git tag v0.2.0 && git push origin v0.2.0`.)
+4. The `release` workflow then:
    - runs the tests and builds `bugpatch_<version>_all.deb` and the npm tarball;
    - builds single executables on five runners: `bugpatch-linux-x64`, `bugpatch-linux-arm64`, `bugpatch-macos-arm64`, `bugpatch-macos-x64` and `bugpatch-windows-x64.exe` (each is smoke-tested);
    - only when all of that passed, publishes to npm (needs the `NPM_TOKEN` secret);
    - creates the GitHub release with all of them plus `SHA256SUMS`, and prints the checksums the package files below need;
    - rebuilds the apt repository on the `gh-pages` branch (signed when the `APT_GPG_PRIVATE_KEY` secret is set).
-4. Update the package managers that live outside this repo, using the checksums from step 3:
+5. Update the package managers that live outside this repo, using the checksums from step 4:
    - **Homebrew:** copy `packaging/homebrew/bugpatch.rb` to `Formula/bugpatch.rb` in `gauravgupta2299/homebrew-bugpatch`, set `sha256` to the npm tarball's. Check: `brew install --build-from-source gauravgupta2299/bugpatch/bugpatch && brew test bugpatch`.
    - **Scoop:** set `hash` in `packaging/scoop/bugpatch.json` to the Windows exe's (later versions update themselves through `autoupdate`).
    - **winget:** set `InstallerSha256`, then open a PR adding `packaging/winget/*.yaml` under `manifests/g/gauravgupta2299/bugpatch/<version>/` in `microsoft/winget-pkgs` (`wingetcreate update` can do this).

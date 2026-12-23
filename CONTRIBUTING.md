@@ -38,6 +38,8 @@ These keep bugpatch safe to run next to anyone's agent:
 - Touching help text? Update `src/cli/help.mjs`, the README commands table and `man/bugpatch.1`; `test/docs.test.mjs` and `test/cli.test.mjs` check they agree.
 - Add a line to `CHANGELOG.md` under "Unreleased".
 - Small, focused pull requests are easiest to review.
+- Start commit messages with `fix:`, `feat:`, `docs:`, `chore:`, `refactor:`, `test:` or `ci:` (add `!`, as in `feat!:`, for a breaking change): the release script picks the next version from them. Don't bump the version in a feature PR; releases do that (docs/RELEASING.md).
+- [Dependabot](.github/dependabot.yml) opens weekly pull requests to update the GitHub Actions the workflows use.
 
 Where things live: [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md). Adding an agent: [docs/ADAPTERS.md](docs/ADAPTERS.md). Ideas and known issues: [docs/TODO.md](docs/TODO.md).
 
