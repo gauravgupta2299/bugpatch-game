@@ -118,3 +118,12 @@ test('the man page is shipped, lint-clean and covers every command', () => {
   const lint = spawnSync('mandoc', ['-T', 'lint', '-W', 'warning', path.join(ROOT, 'man', 'bugpatch.1')], { encoding: 'utf8' });
   if (!lint.error) assert.equal(lint.stdout + lint.stderr, '', 'mandoc lint');
 });
+test('emit loads only what it needs (no renderer, game or web code)', () => {
+  const seen = new Set(), walk = f => {
+    if (seen.has(f)) return; seen.add(f);
+    for (const m of fs.readFileSync(f, 'utf8').matchAll(/^import .* from '(\.[^']+)'/gm)) walk(path.resolve(path.dirname(f), m[1]));
+  };
+  walk(path.join(ROOT, 'src', 'cli', 'emit.mjs'));
+  for (const f of seen) assert.ok(!/[/\\](term|game|web|hooks)[/\\]|commands\.mjs$/.test(f), f);
+  assert.match(fs.readFileSync(BIN, 'utf8'), /cmd === 'emit'\) \{[^}]*src\/cli\/emit\.mjs/);
+});

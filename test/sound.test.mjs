@@ -40,8 +40,8 @@ test('linux picks the first available player; windows uses PowerShell', () => {
   createSound({ dir: tmp(), enabled: true, ssh: false, platform: 'linux', spawn, which: has(['aplay', 'pw-play']) }).play('eat');
   assert.equal(spawn.calls[0].cmd, 'pw-play');
   spawn = fakeSpawn();
-  createSound({ dir: tmp(), enabled: true, ssh: false, platform: 'win32', spawn, which: has([]) }).play('eat');
-  assert.equal(spawn.calls[0].cmd, 'powershell');
+  createSound({ dir: tmp(), enabled: true, ssh: false, platform: 'win32', spawn, which: has(['powershell.exe']) }).play('eat');
+  assert.equal(spawn.calls[0].cmd, 'powershell.exe');
 });
 test('silent over ssh, without a player, or when muted', () => {
   for (const o of [{ ssh: true, which: has(['afplay']) }, { ssh: false, which: has([]) }]) {
@@ -56,4 +56,14 @@ test('silent over ssh, without a player, or when muted', () => {
 test('a spawn that throws never crashes the game', () => {
   const s = createSound({ dir: tmp(), enabled: true, ssh: false, platform: 'darwin', spawn: () => { throw new Error('nope'); }, which: has(['afplay']) });
   s.play('eat');
+});
+test('windows keeps one PowerShell player alive and feeds it files', () => {
+  const calls = [], writes = [];
+  const spawn = (cmd, args) => { const ch = { cmd, args, stdin: { write: s => { writes.push(s); return true; }, on() { } }, unref() { }, on() { } }; calls.push(ch); return ch; };
+  const s = createSound({ dir: tmp(), enabled: true, ssh: false, platform: 'win32', spawn, which: has(['powershell.exe']) });
+  assert.equal(s.available, true);
+  for (const n of ['eat', 'hurt', 'pick', 'area']) s.play(n);
+  assert.equal(calls.length, 1); assert.equal(calls[0].cmd, 'powershell.exe');
+  assert.equal(writes.length, 4); assert.ok(writes[0].endsWith('eat.wav\n'));
+  assert.equal(createSound({ dir: tmp(), enabled: true, ssh: false, platform: 'win32', spawn, which: has([]) }).available, false);
 });

@@ -97,3 +97,48 @@ test('scanAll merges every source, sorted, and only reads new data next time', (
   for (let i = 1; i < evs.length; i++) assert.ok(evs[i].t >= evs[i - 1].t);
   assert.deepEqual(scanAll(save, P, mem), []);
 });
+
+// ── known-issue fixes ──
+const P4 = () => { const d = tmp(); return paths({ BUGPATCH_HOME: path.join(d, 'state'), CLAUDE_CONFIG_DIR: path.join(d, 'claude'), CODEX_HOME: path.join(d, 'codex') }); };
+const claudeLog = (P, name = 's.jsonl') => { const dir = path.join(P.claude, 'projects', 'p'); fs.mkdirSync(dir, { recursive: true }); return path.join(dir, name); };
+
+test('saved log positions are keyed by a hash, never by a path', () => {
+  const P = P4(), f = claudeLog(P);
+  fs.copyFileSync(path.join(FIX, 'claude/session.jsonl'), f);
+  appendEvent(P.events, { t: 1, agent: 'm', project: 'x', kind: 'edit' });
+  const save = freshSave(); scanAll(save, P, new Map());
+  const keys = Object.keys(save.cursors);
+  assert.ok(keys.length >= 2); for (const k of keys) assert.match(k, /^[0-9a-f]{16}$/);
+  assert.ok(!JSON.stringify(save.cursors).includes(P.claude));
+});
+test('old path-keyed positions are migrated without re-reading', () => {
+  const P = P4(), f = claudeLog(P);
+  fs.copyFileSync(path.join(FIX, 'claude/session.jsonl'), f);
+  const save = freshSave(); save.cursors[f] = fs.statSync(f).size;
+  assert.deepEqual(scanAll(save, P, new Map()).filter(e => e.agent === 'claude'), []);
+  assert.ok(!(f in save.cursors));
+});
+test('positions for deleted logs are pruned', () => {
+  const P = P4(), a = claudeLog(P, 'a.jsonl'), b = claudeLog(P, 'b.jsonl');
+  fs.writeFileSync(a, '{}\n'); fs.writeFileSync(b, '{}\n');
+  const save = freshSave(); scanAll(save, P, new Map());
+  const n = Object.keys(save.cursors).length;
+  fs.unlinkSync(b); scanAll(save, P, new Map());
+  assert.equal(Object.keys(save.cursors).length, n - 1);
+});
+test('a log replaced by a different, larger file is read from the start', () => {
+  const P = P4(), f = claudeLog(P), lines = fs.readFileSync(path.join(FIX, 'claude/session.jsonl'), 'utf8').split('\n');
+  fs.writeFileSync(f, lines[0] + '\n');
+  const save = freshSave(), mem = new Map(); scanAll(save, P, mem);
+  fs.writeFileSync(f + '.new', lines.slice(0, 4).join('\n') + '\n'); fs.renameSync(f + '.new', f);
+  assert.deepEqual(scanAll(save, P, mem).filter(e => e.kind !== 'ok').map(e => e.kind), ['prompt', 'edit']);
+});
+test('the event inbox is rotated once read, and nothing is lost', () => {
+  const P = P4(), save = freshSave();
+  for (let i = 0; i < 50; i++) appendEvent(P.events, { t: i, agent: 'm', project: 'x', kind: 'edit' });
+  assert.equal(scanAll(save, P, new Map(), { inboxMax: 1000 }).length, 50);
+  assert.equal(fs.existsSync(P.events), false);
+  appendEvent(P.events, { t: 99, agent: 'm', project: 'x', kind: 'commit' });
+  assert.deepEqual(scanAll(save, P, new Map(), { inboxMax: 1000 }).map(e => e.kind), ['commit']);
+  assert.deepEqual(fs.readdirSync(P.state).filter(n => n.includes('events.jsonl.')), []);
+});

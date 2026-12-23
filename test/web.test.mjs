@@ -88,3 +88,19 @@ test('close() frees the port', async () => {
   await w.close();
   await new Promise((ok, bad) => { const s = net.createServer().once('error', bad).listen(port, '127.0.0.1', () => s.close(ok)); });
 });
+test('a browser that does not own the save takes over when the lock frees up', async () => {
+  const { P } = setup();
+  fs.mkdirSync(P.state, { recursive: true }); fs.writeFileSync(P.lock, String(process.ppid));
+  const w = await startWeb({ P, save: loadSave(P.save), cfg: loadConfig(P.config), port: 0, open: false, ssh: false, writer: false, lockFile: P.lock, retryMs: 40 });
+  try {
+    await new Promise(r => setTimeout(r, 120)); assert.equal(w.writer(), false);
+    fs.unlinkSync(P.lock); await new Promise(r => setTimeout(r, 150));
+    assert.equal(w.writer(), true);
+    await req(w.port, `/result?t=${w.token}`, { method: 'POST', body: { char: 'dart', score: 250 } });
+    assert.equal(loadSave(P.save).bests.dart, 250);
+  } finally { await w.close(); }
+});
+test('the browser page: Esc or q while paused ends the run, other keys resume', () => {
+  const page = fs.readFileSync(new URL('../src/web/index.html', import.meta.url), 'utf8');
+  assert.match(page, /if \(game\.paused\) \{\s*if \(e\.key === 'Escape' \|\| e\.key === 'q'\) game\.over = true;/);
+});

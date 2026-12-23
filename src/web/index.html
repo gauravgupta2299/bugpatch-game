@@ -111,7 +111,11 @@ addEventListener('keydown', e => {
     if (e.key === 'Enter' || e.key === ' ') start();
     else if (e.key === 'c') mode = 'select';
   } else if (mode === 'game') {
-    if (game.paused) { game.paused = null; return; }
+    if (game.paused) {
+      if (e.key === 'Escape' || e.key === 'q') game.over = true;
+      else game.paused = null;
+      return;
+    }
     if (k) held.add(k);
     if (e.key === ' ' && !e.repeat) ability(game);
     if (e.key === 'p') game.paused = 'paused';

@@ -151,3 +151,22 @@ test('claude: a settings file bugpatch created is deleted again on remove', () =
   install(P); removeHooks(P);
   assert.equal(fs.existsSync(settings), false);
 });
+test('backups never overwrite each other, even within one second', () => {
+  const { P, settings } = setup();
+  fs.writeFileSync(settings, '{"a":1}');
+  install(P); removeHooks(P); install(P); removeHooks(P);
+  const backups = fs.readdirSync(P.claude).filter(n => n.includes('.bugpatch-backup-'));
+  assert.equal(backups.length, 4);
+  assert.ok(backups.some(b => fs.readFileSync(path.join(P.claude, b), 'utf8') === '{"a":1}'));
+});
+test('hooks pointing at an old bugpatch location are updated in place', () => {
+  const { P, settings, toml } = setup();
+  fs.writeFileSync(toml, CODEX);
+  let plan = planInstall(P, { bin: '/old/place/bin/bugpatch.mjs', notify: '/old/place/src/hooks/codex-notify.mjs' }); applyInstall(P, plan);
+  plan = planInstall(P);
+  assert.equal(plan.changes.length, 2); applyInstall(P, plan);
+  const s = fs.readFileSync(settings, 'utf8');
+  assert.ok(!s.includes('/old/place')); assert.equal(JSON.parse(s).hooks.Stop.length, 1);
+  assert.ok(!fs.readFileSync(toml, 'utf8').includes('/old/place'));
+  removeHooks(P); assert.equal(fs.readFileSync(toml, 'utf8'), CODEX);
+});

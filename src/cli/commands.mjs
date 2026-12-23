@@ -3,8 +3,6 @@ import os from 'node:os';
 import path from 'node:path';
 import { loadSave, writeSave, loadConfig, writeConfig, acquireLock, releaseLock } from '../store.mjs';
 import { scanAll, listJsonl } from '../sensors/scan.mjs';
-import { appendEvent, KINDS } from '../sensors/manual.mjs';
-import { projectName } from '../sensors/project.mjs';
 import { tick, applyEvents, statusLine } from '../world.mjs';
 import { detectCaps } from '../term/caps.mjs';
 import { createRenderer } from '../term/render.mjs';
@@ -22,18 +20,6 @@ export function refreshedSave(P, { write = true } = {}) {
   tick(save, Date.now());
   if (write && acquireLock(P.lock)) { try { writeSave(P.save, save); } finally { releaseLock(P.lock); } }
   return save;
-}
-
-// Must be tiny and never fail: agent hooks call it.
-export function emit(P, pos, flags) {
-  try {
-    const kind = pos[0];
-    if (!KINDS.includes(kind)) return;
-    const t = Date.now();
-    const e = { t, agent: String(flags.agent || 'manual'), project: String(flags.project || projectName(process.cwd())), kind };
-    if (kind === 'rate_limited') e.until = t + (Number(flags.minutes) || 120) * 60e3;
-    appendEvent(P.events, e);
-  } catch { /* never break the agent */ }
 }
 
 export function status(P) { return statusLine(refreshedSave(P), Date.now()); }

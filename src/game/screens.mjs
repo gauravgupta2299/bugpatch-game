@@ -227,3 +227,9 @@ export function drawGarden(cv, view, now, page, banner) {
   if (banner) cv.textC(top - 1, ` ${banner} `, 0x0d1117, GOLD);
 }
 
+
+// Panes too small for any screen: one line of text, nothing that could wrap.
+export function drawTiny(cv, msg) {
+  cv.rect(0, 0, cv.w, cv.h, HUD_BG);
+  cv.text(0, 0, msg.slice(0, Math.max(0, cv.w - 1)), GOLD, HUD_BG);
+}

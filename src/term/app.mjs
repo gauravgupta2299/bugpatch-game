@@ -3,12 +3,12 @@ import { loadSave, writeSave, writeConfig, acquireLock, releaseLock } from '../s
 import { scanAll } from '../sensors/scan.mjs';
 import { applyEvents, tick, harvest, activeNight, statusLine } from '../world.mjs';
 import { createRenderer } from './render.mjs';
-import { parseKeys } from './input.mjs';
+import { createKeyReader } from './input.mjs';
 import { createSound } from './sound.mjs';
 import { notify } from './notify.mjs';
 import { Canvas, HUD_BG, GOLD, MUTED, WHITE, GREEN } from '../game/canvas.mjs';
 import { CHARS, stepGame, steer, ability, agentAssist } from '../game/runner.mjs';
-import { drawGame, drawGameOver, drawSelect, drawGarden } from '../game/screens.mjs';
+import { drawGame, drawGameOver, drawSelect, drawGarden, drawTiny } from '../game/screens.mjs';
 import { gameFor, finishGame, gardenView, targetBedName } from '../glue.mjs';
 
 export const HOOKS_TIP = 'tip: run "bugpatch hooks install" for instant pause when your agent finishes';
@@ -65,7 +65,7 @@ export function runApp({ mode: startMode, P, caps, cfg, flags }) {
   out('\x1b[?1049h\x1b[?25l');
   stdin.setRawMode(true); stdin.resume(); stdin.setEncoding('utf8');
 
-  const size = () => [Math.max(20, process.stdout.columns || 80), Math.max(8, process.stdout.rows || 24)];
+  const size = () => [Math.max(1, process.stdout.columns || 80), Math.max(1, process.stdout.rows || 24)];
   const go = m => { mode = m; full = true; lastGardenDraw = 0; };
   const startGame = () => { save.lastChar = sel; game = gameFor(save, sel); gameStartWall = Date.now(); prevSnd = null; go('game'); };
   const endRun = () => { finishGame(game, save); persist(); sound.play('over'); go('over'); };
@@ -109,7 +109,8 @@ export function runApp({ mode: startMode, P, caps, cfg, flags }) {
       else if (k === 'p') g.paused = 'paused';
     }
   }
-  stdin.on('data', d => { for (const k of parseKeys(d)) onKey(k); });
+  const keys = createKeyReader(onKey);
+  stdin.on('data', d => keys.feed(d));
 
   function gameSounds(g) {
     const p = prevSnd;
@@ -152,7 +153,10 @@ export function runApp({ mode: startMode, P, caps, cfg, flags }) {
     if (banner && now > bannerUntil) { banner = null; lastGardenDraw = 0; }
     const [W, H] = size();
     const cv = new Canvas(W, H * 2);
-    if ((mode === 'game' || mode === 'select' || mode === 'over') && (W < MIN_W || H < MIN_H)) {
+    if (W < 20 || H < 8) {
+      drawTiny(cv, 'bugpatch: enlarge pane · q quits');
+      if (mode === 'game' && game && !game.paused) game.paused = 'pane too small';
+    } else if ((mode === 'game' || mode === 'select' || mode === 'over') && (W < MIN_W || H < MIN_H)) {
       cv.rect(0, 0, W, H * 2, HUD_BG);
       cv.text(0, 0, `bugpatch needs at least ${MIN_W}x${MIN_H}`.slice(0, W - 1), GOLD, HUD_BG);
       cv.text(0, 1, `this pane is ${W}x${H} · enlarge it · q back`.slice(0, W - 1), MUTED, HUD_BG);

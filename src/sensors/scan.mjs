@@ -1,4 +1,5 @@
 import fs from 'node:fs';
+import crypto from 'node:crypto';
 import path from 'node:path';
 import { claudeEvents } from './claude.mjs';
 import { codexEvents } from './codex.mjs';
@@ -20,32 +21,72 @@ export function listJsonl(root, depth) {
   return out;
 }
 
-// Returns complete new lines since the stored byte cursor. Never consumes a partial last line.
+// Positions are stored under a short hash of the path (save.json holds no paths) as { o: offset, i: inode }.
+export const keyOf = file => crypto.createHash('sha1').update(file).digest('hex').slice(0, 16);
+
+// Returns complete new lines since the stored position. Never consumes a partial last line.
+// A file that shrank, or was replaced by another file (new inode), is read from the start.
 export function readNewLines(file, cursors, sinceMs) {
   let st; try { st = fs.statSync(file); } catch { return []; }
-  if (!(file in cursors)) {
-    if (st.mtimeMs < sinceMs) { cursors[file] = st.size; return []; }
-    cursors[file] = 0;
+  const k = keyOf(file);
+  let c = cursors[k];
+  if (typeof c === 'number') c = { o: c, i: null };
+  if (!c) {
+    if (st.mtimeMs < sinceMs) { cursors[k] = { o: st.size, i: st.ino }; return []; }
+    c = { o: 0, i: st.ino };
   }
-  let off = cursors[file];
-  if (st.size < off) off = 0;
-  if (st.size === off) { cursors[file] = off; return []; }
+  let off = c.o;
+  if (st.size < off || (c.i != null && c.i !== st.ino)) off = 0;
+  cursors[k] = { o: off, i: st.ino };
+  if (st.size === off) return [];
   const len = Math.min(st.size - off, 64 * 1024 * 1024);
   const buf = Buffer.alloc(len);
   const fd = fs.openSync(file, 'r');
   try { fs.readSync(fd, buf, 0, len, off); } finally { fs.closeSync(fd); }
   const nl = buf.lastIndexOf(10);
-  if (nl < 0) { cursors[file] = off; return []; }
-  cursors[file] = off + nl + 1;
+  if (nl < 0) return [];
+  cursors[k].o = off + nl + 1;
   return buf.subarray(0, nl).toString('utf8').split('\n');
 }
 
-export function scanAll(save, P, mem) {
+// Older saves keyed positions by absolute path with a bare offset: re-key them, keep the offset.
+function migrate(cursors) {
+  for (const key of Object.keys(cursors)) {
+    if (/^[0-9a-f]{16}$/.test(key)) continue;
+    const v = cursors[key];
+    delete cursors[key];
+    cursors[keyOf(key)] = typeof v === 'number' ? { o: v, i: null } : v;
+  }
+}
+
+// Once the inbox (events.jsonl) has been fully read and is big, move it aside, read anything appended
+// in the meantime, then delete it. Writers that append later simply create a fresh file.
+function rotateInbox(P, cursors, max) {
+  const k = keyOf(P.events), c = cursors[k];
+  let st; try { st = fs.statSync(P.events); } catch { return []; }
+  if (!c || c.o !== st.size || st.size < max) return [];
+  const aside = `${P.events}.${process.pid}.${Date.now()}`;
+  try { fs.renameSync(P.events, aside); } catch { return []; }
+  let rest = [];
+  try {
+    const buf = fs.readFileSync(aside);
+    rest = buf.subarray(c.o).toString('utf8').split('\n').filter(Boolean);
+  } catch { }
+  try { fs.unlinkSync(aside); } catch { }
+  delete cursors[k];
+  return rest;
+}
+
+export function scanAll(save, P, mem, { inboxMax = 256 * 1024 } = {}) {
   const since = Date.now() - HISTORY_DAYS * 864e5;
-  const evs = [];
-  for (const f of listJsonl(path.join(P.claude, 'projects'), 1)) evs.push(...claudeEvents(f, readNewLines(f, save.cursors, since), mem));
-  for (const f of listJsonl(path.join(P.codex, 'sessions'), 4)) evs.push(...codexEvents(f, readNewLines(f, save.cursors, since), mem));
-  evs.push(...readManual(readNewLines(P.events, save.cursors, 0)));
+  migrate(save.cursors);
+  const evs = [], seen = new Set([keyOf(P.events)]);
+  const read = (f, s) => { seen.add(keyOf(f)); return readNewLines(f, save.cursors, s); };
+  for (const f of listJsonl(path.join(P.claude, 'projects'), 1)) evs.push(...claudeEvents(f, read(f, since), mem));
+  for (const f of listJsonl(path.join(P.codex, 'sessions'), 4)) evs.push(...codexEvents(f, read(f, since), mem));
+  evs.push(...readManual(read(P.events, 0)));
+  evs.push(...readManual(rotateInbox(P, save.cursors, inboxMax)));
+  for (const k of Object.keys(save.cursors)) if (!seen.has(k)) delete save.cursors[k];
   evs.sort((a, b) => a.t - b.t);
   return evs;
 }

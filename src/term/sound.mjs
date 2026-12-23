@@ -37,15 +37,19 @@ export function synthWav(name) {
 }
 
 function onPath(cmd) {
-  for (const d of (process.env.PATH || '').split(path.delimiter)) {
-    try { fs.accessSync(path.join(d, cmd), fs.constants.X_OK); return true; } catch { }
+  const exts = process.platform === 'win32' ? ['', ...(process.env.PATHEXT || '.EXE;.CMD').toLowerCase().split(';')] : [''];
+  for (const d of (process.env.PATH || '').split(path.delimiter)) for (const x of exts) {
+    if (!d) continue;
+    try { fs.accessSync(path.join(d, cmd + x), process.platform === 'win32' ? fs.constants.F_OK : fs.constants.X_OK); return true; } catch { }
   }
   return false;
 }
+// Windows: one long-lived PowerShell reads WAV paths from stdin and plays them (starting one per sound is slow).
+const WIN_PLAYER = "$i=[Console]::In; while(($l=$i.ReadLine()) -ne $null){ try { (New-Object Media.SoundPlayer $l).Play() } catch {} }";
 
 function pickPlayer(platform, which) {
   if (platform === 'darwin') return which('afplay') ? Object.assign(f => ['afplay', [f]], { label: 'afplay' }) : null;
-  if (platform === 'win32') return Object.assign(f => ['powershell', ['-NoProfile', '-c', `(New-Object Media.SoundPlayer '${f.replace(/'/g, "''")}').PlaySync()`]], { label: 'powershell' });
+  if (platform === 'win32') return which('powershell.exe') ? Object.assign(() => null, { label: 'powershell', persistent: true }) : null;
   for (const p of ['paplay', 'pw-play', 'aplay']) if (which(p)) return Object.assign(f => [p, p === 'aplay' ? ['-q', f] : [f]], { label: p });
   return null;
 }
@@ -60,6 +64,15 @@ export function createSound({ dir, enabled = true, ssh = false, platform = proce
     if (!fs.existsSync(f)) { fs.mkdirSync(dir, { recursive: true }); fs.writeFileSync(f, synthWav(name)); }
     return f;
   };
+  let ps = null; // the persistent Windows player
+  const playWin = f => {
+    if (!ps) {
+      ps = spawn('powershell.exe', ['-NoProfile', '-NonInteractive', '-Command', WIN_PLAYER], { stdio: ['pipe', 'ignore', 'ignore'], windowsHide: true });
+      const gone = () => { ps = null; };
+      ps.on('exit', gone); ps.on('error', gone); ps.stdin.on('error', gone); ps.unref();
+    }
+    ps.stdin.write(f + '\n');
+  };
   const api = {
     available: !!player,
     player: player ? player.label : null,
@@ -71,6 +84,7 @@ export function createSound({ dir, enabled = true, ssh = false, platform = proce
       if (now - (last.get(name) || -1e9) < DEDUPE_MS) return;
       last.set(name, now);
       try {
+        if (player.persistent) { playWin(file(name)); return; }
         const [cmd, args] = player(file(name));
         const ch = spawn(cmd, args, { stdio: 'ignore', detached: true });
         live++;

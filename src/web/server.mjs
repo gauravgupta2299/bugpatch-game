@@ -21,7 +21,7 @@ const PAGE = path.join(HERE, 'index.html');
 export const TERM_APPS = { 'iTerm.app': 'iTerm', Apple_Terminal: 'Terminal', ghostty: 'Ghostty', vscode: 'Visual Studio Code', WezTerm: 'WezTerm', WarpTerminal: 'Warp' };
 const CHAR_IDS = new Set(CHARS.map(c => c.id));
 
-export function startWeb({ P, save, cfg, port = 7777, open = true, termProgram = null, ssh = false, writer = true, platform = process.platform }) {
+export function startWeb({ P, save, cfg, port = 7777, open = true, termProgram = null, ssh = false, writer = true, platform = process.platform, lockFile = null, retryMs = 5000 }) {
   const token = crypto.randomBytes(12).toString('hex');
   const termApp = !ssh && platform === 'darwin' ? TERM_APPS[termProgram] || null : null;
   const clients = new Set(), mem = new Map();
@@ -40,6 +40,8 @@ export function startWeb({ P, save, cfg, port = 7777, open = true, termProgram =
       send(statusPayload());
     }, 1500),
     setInterval(persist, 15000),
+    // not the saving window? take over once the other one exits (as the terminal app does)
+    setInterval(() => { if (!writer && lockFile && acquireLock(lockFile)) { writer = true; const fresh = loadSave(P.save); Object.assign(save, fresh); } }, retryMs),
   ];
 
   const json = (res, code, obj) => { res.writeHead(code, { 'content-type': 'application/json', 'cache-control': 'no-store' }); res.end(JSON.stringify(obj)); };
@@ -96,7 +98,7 @@ export function startWeb({ P, save, cfg, port = 7777, open = true, termProgram =
       execFile(c, a, () => { });
     }
     return {
-      url, port: actual, token, termApp,
+      url, port: actual, token, termApp, writer: () => writer,
       close: () => new Promise(ok => {
         timers.forEach(clearInterval);
         for (const r of clients) r.end();
@@ -113,12 +115,12 @@ export function startWeb({ P, save, cfg, port = 7777, open = true, termProgram =
 export async function runWeb({ P, cfg, flags }) {
   const caps = detectCaps(process.env, flags);
   const writer = acquireLock(P.lock);
-  const w = await startWeb({ P, save: loadSave(P.save), cfg, port: Number(flags.port) || 7777, open: !flags['no-open'], termProgram: process.env.TERM_PROGRAM, ssh: caps.ssh, writer });
+  const w = await startWeb({ P, save: loadSave(P.save), cfg, port: Number(flags.port) || 7777, open: !flags['no-open'], termProgram: process.env.TERM_PROGRAM, ssh: caps.ssh, writer, lockFile: P.lock });
   console.log(`bugpatch web is running (local only). Ctrl-C to stop.\n\n  ${w.url}\n`);
   if (caps.ssh) console.log(`You're on SSH. On your own machine run:\n  ssh -L ${w.port}:127.0.0.1:${w.port} <this-host>\nthen open the URL above.\n`);
   if (w.termApp) console.log(`When your agent finishes, the page can bring ${w.termApp} back to the front.`);
   if (!writer) console.log('Another bugpatch window is saving the garden: results from this browser are not saved.');
-  const stop = async () => { await w.close(); if (writer) releaseLock(P.lock); process.exit(0); };
+  const stop = async () => { await w.close(); if (w.writer()) releaseLock(P.lock); process.exit(0); };
   for (const sig of ['SIGINT', 'SIGTERM', 'SIGHUP']) process.on(sig, stop);
   return null; // keep serving
 }

@@ -62,3 +62,20 @@ test('local notify fires a native notifier without waiting', () => {
   notify('done', { local: true, platform: 'linux', spawn: fake });
   assert.equal(calls[0][0], 'osascript'); assert.equal(calls[1][0], 'notify-send');
 });
+test('keys: a lone Esc waits briefly for the rest of a split sequence', async () => {
+  const { createKeyReader } = await import('../src/term/input.mjs');
+  const got = [], timers = [];
+  const r = createKeyReader(k => got.push(k), { wait: 50, setTimeout: (f, ms) => { timers.push(f); return timers.length; }, clearTimeout: id => { timers[id - 1] = null; } });
+  r.feed('\x1b'); assert.deepEqual(got, []);
+  r.feed('[A'); assert.deepEqual(got, ['\x1b[A']);
+  r.feed('\x1b'); timers.at(-1)(); assert.deepEqual(got, ['\x1b[A', '\x1b']);
+  r.feed('\x1bx'); assert.deepEqual(got.at(-1), 'alt+x');
+  r.feed('ab'); assert.deepEqual(got.slice(-2), ['a', 'b']);
+});
+test('a pane too small to draw shows a short message instead of a wrapped frame', async () => {
+  const { drawTiny } = await import('../src/game/screens.mjs');
+  const cv = new Canvas(12, 4); drawTiny(cv, 'bugpatch: enlarge pane');
+  const text = [...cv.ov.values()].map(v => v[0]).join('');
+  assert.ok(text.startsWith('bugpatch: e')); assert.ok(text.length <= 11);
+  drawTiny(new Canvas(1, 2), 'x');
+});

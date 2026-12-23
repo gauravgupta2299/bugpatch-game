@@ -20,7 +20,7 @@ async function main() {
     if (HELP[topic]) { process.stdout.write(HELP[topic]); return 0; }
     process.stderr.write(`bugpatch: no help for "${topic}"\n\n${USAGE}`); return 2;
   }
-  if (cmd === 'emit') { (await import('../src/cli/commands.mjs')).emit(P, pos, flags); return 0; }
+  if (cmd === 'emit') { (await import('../src/cli/emit.mjs')).emit(P, pos, flags); if (flags.json) process.stdout.write('{}\n'); return 0; }
   const C = await import('../src/cli/commands.mjs');
   switch (cmd) {
     case 'garden': case 'play': {
