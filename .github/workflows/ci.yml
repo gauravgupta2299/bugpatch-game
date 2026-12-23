@@ -36,7 +36,9 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        os: [macos-latest, windows-latest]
+        # macos-15-intel: GitHub's Apple-silicon pool (macos-latest) keeps dropping queued jobs for lack of
+        # capacity; the Intel pool is separate. Apple silicon is still built and smoke-tested by every release.
+        os: [macos-15-intel, windows-latest]
         node: [22]
     runs-on: ${{ matrix.os }}
     timeout-minutes: 20
