@@ -19,7 +19,8 @@ function nightFromLogs(P) {
   return activeNight(save, Date.now());
 }
 
-export function startRemind(P, { spawn = nodeSpawn, nightAt = () => nightFromLogs(P) } = {}) {
+export function startRemind(P, { spawn = nodeSpawn, nightAt = () => nightFromLogs(P), ssh = !!(process.env.SSH_CONNECTION || process.env.SSH_CLIENT || process.env.SSH_TTY) } = {}) {
+  if (ssh) return { status: 'ssh' }; // a desktop notification would pop up on the remote machine
   try { const pid = Number(fs.readFileSync(pidFile(P), 'utf8')); if (pid && alive(pid)) return { status: 'already running' }; } catch { }
   const night = nightAt();
   if (!night) return { status: 'no limit' };
@@ -57,6 +58,7 @@ export async function runRemindCli(P, flags) {
   const r = startRemind(P);
   if (r.status === 'no limit') console.log('no rate limit right now');
   else if (r.status === 'already running') console.log('a reminder is already waiting for dawn');
+  else if (r.status === 'ssh') console.log("remind can't reach your desktop over SSH. Keep bugpatch open in a pane instead: it shows dawn and rings (bugpatch config bell on).");
   else console.log(`I'll notify you at ${fmtClock(r.until)}`);
   return 0;
 }

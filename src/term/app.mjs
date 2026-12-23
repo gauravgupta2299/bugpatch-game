@@ -14,6 +14,12 @@ import { gameFor, finishGame, gardenView, targetBedName } from '../glue.mjs';
 export const HOOKS_TIP = 'tip: run "bugpatch hooks install" for instant pause when your agent finishes';
 const MIN_W = 50, MIN_H = 18;
 export const soundOn = (cfg, flags) => !!cfg.sound && !flags.mute;
+// Only the window that saves the garden may harvest; otherwise the nectar would vanish on the next reload.
+export function harvestAction(save, writer) {
+  if (!writer) return 'another bugpatch window owns the garden · harvest there';
+  const n = harvest(save);
+  return n ? `harvested ${n} fruit · +${n * 5} nectar` : 'nothing ripe yet: fruit comes after bloom';
+}
 
 export function runApp({ mode: startMode, P, caps, cfg, flags }) {
   const out = s => { try { process.stdout.write(s); } catch { } };
@@ -80,7 +86,7 @@ export function runApp({ mode: startMode, P, caps, cfg, flags }) {
     if (mode === 'garden') {
       if (k === 'q' || k === '\x1b') quit(0);
       else if (k === 'b' || k === '\r') go('select');
-      else if (k === 'h') { const n = harvest(save); persist(); setBanner(n ? `harvested ${n} fruit · +${n * 5} nectar` : 'nothing ripe yet: fruit comes after bloom'); }
+      else if (k === 'h') { setBanner(harvestAction(save, writer)); persist(); }
       else if (k === '\t') page++;
       else if (k === 'n') { demoAt = demoAt ? null : Date.now(); full = true; }
       lastGardenDraw = 0;

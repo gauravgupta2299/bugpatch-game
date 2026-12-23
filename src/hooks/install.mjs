@@ -11,7 +11,10 @@ export const NOTIFY = path.join(HERE, 'codex-notify.mjs');
 const MARK = 'bugpatch.mjs" emit';
 const CLAUDE_HOOKS = [['UserPromptSubmit', 'prompt'], ['Stop', 'turn_end'], ['Notification', 'needs_input']];
 
-const files = P => ({ settings: path.join(P.claude, 'settings.json'), toml: path.join(P.codex, 'config.toml'), orig: path.join(P.state, 'codex-notify-original.json') });
+const files = P => ({ settings: path.join(P.claude, 'settings.json'), toml: path.join(P.codex, 'config.toml'), orig: path.join(P.state, 'codex-notify-original.json'), claudeOrig: path.join(P.state, 'claude-settings-original.json') });
+// Re-serialise JSON in the file's own style (indent + trailing newline), so diffs stay small.
+const styleOf = text => ({ indent: (text && /\n([ \t]+)"/.exec(text) || [, '  '])[1], nl: text == null || text === '' || text.endsWith('\n') });
+const stringify = (obj, st) => JSON.stringify(obj, null, st.indent) + (st.nl ? '\n' : '');
 const read = f => { try { return fs.readFileSync(f, 'utf8'); } catch { return null; } };
 // Prefer a PATH entry (e.g. /opt/homebrew/bin/node) over a versioned install path that breaks on upgrade.
 export function stableNode(execPath = process.execPath, pathEnv = process.env.PATH || '') {
@@ -51,7 +54,7 @@ function claudePlan(P, node, bin) {
     added++;
   }
   if (!added) return { change: null };
-  return { change: { file: f, label: 'Claude Code hooks', before: before ?? '', after: JSON.stringify(s, null, 2) + '\n' } };
+  return { change: { file: f, label: 'Claude Code hooks', before: before ?? '', after: stringify(s, styleOf(before)) }, original: { text: before, hadHooks: before != null && /"hooks"\s*:/.test(before) } };
 }
 
 function topLevelNotify(lines) {
@@ -82,7 +85,7 @@ export function planInstall(P, { node = stableNode(), bin = BIN } = {}) {
   const c = claudePlan(P, node, bin), x = codexPlan(P, node);
   const error = c.error || x.error;
   if (error) return { error, changes: [] };
-  return { changes: [c.change, x.change].filter(Boolean), codexOriginal: x.original || null, notes: x.skipped ? [x.skipped] : [] };
+  return { changes: [c.change, x.change].filter(Boolean), codexOriginal: x.original || null, claudeOriginal: c.original || null, notes: x.skipped ? [x.skipped] : [] };
 }
 
 function writeWithBackup(file, before, after) {
@@ -94,7 +97,9 @@ function writeWithBackup(file, before, after) {
 
 export function applyInstall(P, plan) {
   for (const c of plan.changes) {
-    if (c.label === 'Codex notify' && plan.codexOriginal) { fs.mkdirSync(P.state, { recursive: true }); fs.writeFileSync(files(P).orig, JSON.stringify(plan.codexOriginal, null, 2)); }
+    fs.mkdirSync(P.state, { recursive: true });
+    if (c.label === 'Codex notify' && plan.codexOriginal) fs.writeFileSync(files(P).orig, JSON.stringify(plan.codexOriginal, null, 2));
+    if (c.label === 'Claude Code hooks' && plan.claudeOriginal) fs.writeFileSync(files(P).claudeOrig, JSON.stringify({ ...plan.claudeOriginal, installed: c.after }));
     writeWithBackup(c.file, c.before, c.after);
   }
 }
@@ -103,15 +108,19 @@ export function planRemove(P) {
   const F = files(P), changes = [];
   const before = read(F.settings);
   if (before && before.includes(MARK.replace(/"/g, '\\"'))) {
-    try {
+    let rec = null; try { rec = JSON.parse(fs.readFileSync(F.claudeOrig, 'utf8')); } catch { }
+    if (rec && rec.installed === before) {
+      // untouched since install: put the original bytes back (or remove the file we created)
+      changes.push({ file: F.settings, label: 'Claude Code hooks', before, after: rec.text, deleteFile: rec.text == null });
+    } else try {
       const s = JSON.parse(before);
       for (const [ev] of CLAUDE_HOOKS) {
         if (!Array.isArray(s.hooks?.[ev])) continue;
         s.hooks[ev] = s.hooks[ev].filter(e => !JSON.stringify(e).includes(MARK.replace(/"/g, '\\"')));
         if (!s.hooks[ev].length) delete s.hooks[ev];
       }
-      if (s.hooks && !Object.keys(s.hooks).length) delete s.hooks;
-      changes.push({ file: F.settings, label: 'Claude Code hooks', before, after: JSON.stringify(s, null, 2) + '\n' });
+      if (s.hooks && !Object.keys(s.hooks).length && !(rec && rec.hadHooks)) delete s.hooks;
+      changes.push({ file: F.settings, label: 'Claude Code hooks', before, after: stringify(s, styleOf(before)) });
     } catch { }
   }
   const t = read(F.toml);
@@ -129,8 +138,12 @@ export function planRemove(P) {
 
 export function removeHooks(P) {
   const plan = planRemove(P);
-  for (const c of plan.changes) writeWithBackup(c.file, c.before, c.after);
+  for (const c of plan.changes) {
+    if (c.deleteFile) { fs.writeFileSync(`${c.file}.bugpatch-backup-${stamp()}`, c.before); fs.unlinkSync(c.file); }
+    else writeWithBackup(c.file, c.before, c.after);
+  }
   if (plan.changes.some(c => c.label === 'Codex notify')) try { fs.unlinkSync(files(P).orig); } catch { }
+  if (plan.changes.some(c => c.label === 'Claude Code hooks')) try { fs.unlinkSync(files(P).claudeOrig); } catch { }
   return plan;
 }
 
@@ -166,7 +179,7 @@ export async function hooksCommand(P, pos, flags) {
   if (plan.error) { console.error(`bugpatch: ${plan.error}`); return 1; }
   for (const n of plan.notes || []) console.log(`(${n})`);
   if (!plan.changes.length) { console.log(sub === 'install' ? 'hooks are already installed.' : 'no bugpatch hooks found.'); return 0; }
-  for (const c of plan.changes) console.log(`\n${c.label}: ${c.file}\n${diff(c.before, c.after)}`);
+  for (const c of plan.changes) console.log(`\n${c.label}: ${c.file}\n${c.deleteFile ? '(file created by bugpatch: will be deleted)' : diff(c.before, c.after)}`);
   if (flags['dry-run']) { console.log('\n(dry run: nothing was changed)'); return 0; }
   if (!flags.yes) {
     if (!process.stdin.isTTY) { console.log('\nre-run with --yes to apply.'); return 1; }

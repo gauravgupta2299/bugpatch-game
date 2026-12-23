@@ -127,3 +127,27 @@ test('installing from a temporary npx cache is refused', () => {
   assert.match(plan.error, /npm i -g bugpatch/);
   assert.equal(fs.existsSync(settings), false);
 });
+test('claude: a 4-space settings file without a trailing newline round-trips byte for byte', () => {
+  const { P, settings } = setup();
+  const orig = JSON.stringify({ model: 'opus', hooks: { Stop: [THEIRS] } }, null, 4);
+  fs.writeFileSync(settings, orig);
+  install(P);
+  const after = fs.readFileSync(settings, 'utf8');
+  assert.match(after, /\n {4}"model"/); assert.ok(!after.endsWith('\n'));
+  removeHooks(P);
+  assert.equal(fs.readFileSync(settings, 'utf8'), orig);
+});
+test('claude: if the user edited settings after install, remove keeps their edit and their empty hooks object', () => {
+  const { P, settings } = setup();
+  fs.writeFileSync(settings, JSON.stringify({ hooks: {} }, null, 2) + '\n');
+  install(P);
+  const s = JSON.parse(fs.readFileSync(settings, 'utf8')); s.theme = 'dark';
+  fs.writeFileSync(settings, JSON.stringify(s, null, 2) + '\n');
+  removeHooks(P);
+  assert.deepEqual(JSON.parse(fs.readFileSync(settings, 'utf8')), { hooks: {}, theme: 'dark' });
+});
+test('claude: a settings file bugpatch created is deleted again on remove', () => {
+  const { P, settings } = setup();
+  install(P); removeHooks(P);
+  assert.equal(fs.existsSync(settings), false);
+});

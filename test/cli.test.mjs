@@ -82,3 +82,10 @@ test('--mute or config sound off silences the session', async () => {
   assert.equal(soundOn({ sound: true }, { mute: true }), false);
   assert.equal(soundOn({ sound: false }, {}), false);
 });
+test('a window that does not own the save refuses to harvest instead of faking it', async () => {
+  const { harvestAction } = await import('../src/term/app.mjs');
+  const { freshSave } = await import('../src/store.mjs');
+  const s = freshSave(); s.beds.p = { plants: [{ g: 4, v: 0 }], seeds: 0, water: 0, sun: 0, compost: 0 };
+  assert.match(harvestAction(s, false), /another bugpatch window/); assert.equal(s.nectar, 0);
+  assert.match(harvestAction(s, true), /harvested 1/); assert.equal(s.nectar, 5);
+});

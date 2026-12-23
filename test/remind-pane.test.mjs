@@ -28,15 +28,15 @@ test('a second reminder is refused while the first is alive', () => {
   const P = setup(); fs.mkdirSync(P.state, { recursive: true });
   fs.writeFileSync(path.join(P.state, 'remind.pid'), String(process.pid));
   const spawned = [];
-  assert.equal(startRemind(P, { spawn: (...a) => { spawned.push(a); return { unref() { }, pid: 1 }; }, nightAt: () => ({ until: Date.now() + 60e3 }) }).status, 'already running');
+  assert.equal(startRemind(P, { ssh: false, spawn: (...a) => { spawned.push(a); return { unref() { }, pid: 1 }; }, nightAt: () => ({ until: Date.now() + 60e3 }) }).status, 'already running');
   assert.equal(spawned.length, 0);
 });
 test('no limit means nothing to wait for', () => {
-  assert.equal(startRemind(setup(), { spawn: () => { throw new Error('no'); }, nightAt: () => null }).status, 'no limit');
+  assert.equal(startRemind(setup(), { ssh: false, spawn: () => { throw new Error('no'); }, nightAt: () => null }).status, 'no limit');
 });
 test('a reminder starts detached and records its pid', () => {
   const P = setup(), spawned = [];
-  const r = startRemind(P, { spawn: (cmd, args, opts) => { spawned.push({ cmd, args, opts }); return { unref() { }, pid: 424242 }; }, nightAt: () => ({ until: Date.now() + 60e3 }) });
+  const r = startRemind(P, { ssh: false, spawn: (cmd, args, opts) => { spawned.push({ cmd, args, opts }); return { unref() { }, pid: 424242 }; }, nightAt: () => ({ until: Date.now() + 60e3 }) });
   assert.equal(r.status, 'started'); assert.ok(spawned[0].args.includes('--run')); assert.equal(spawned[0].opts.detached, true);
   assert.equal(fs.readFileSync(path.join(P.state, 'remind.pid'), 'utf8'), '424242');
 });
@@ -46,4 +46,13 @@ test('pane: tmux and zellij splits, otherwise null', () => {
   const z = paneCommand({ ZELLIJ: '0' }, ['/n', '/b']);
   assert.equal(z.cmd, 'zellij'); assert.deepEqual(z.args.slice(-2), ['/n', '/b']);
   assert.equal(paneCommand({}, ['/n']), null);
+});
+test('remind refuses over ssh (it would notify the remote machine)', () => {
+  assert.equal(startRemind(setup(), { ssh: true, spawn: () => { throw new Error('no'); }, nightAt: () => ({ until: Date.now() + 60e3 }) }).status, 'ssh');
+});
+test('windows gets a native toast through PowerShell', async () => {
+  const { notify } = await import('../src/term/notify.mjs');
+  const calls = [];
+  notify('dawn', { local: true, platform: 'win32', spawn: (c, a) => { calls.push([c, a]); return { on() { }, unref() { } }; } });
+  assert.equal(calls[0][0], 'powershell'); assert.match(calls[0][1].join(' '), /ToastNotification/);
 });

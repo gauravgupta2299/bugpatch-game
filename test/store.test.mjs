@@ -40,3 +40,11 @@ test('lock: first caller wins, second loses, stale lock is taken over', () => {
   fs.writeFileSync(f, '999999');
   assert.equal(acquireLock(f), true);
 });
+test('lock: processes racing at the same moment get exactly one writer', async () => {
+  const { spawn } = await import('node:child_process');
+  const f = path.join(tmp(), 'lock');
+  const url = new URL('../src/store.mjs', import.meta.url).href;
+  const code = `import(${JSON.stringify(url)}).then(m => { const go = ${Date.now() + 400}; while (Date.now() < go); const ok = m.acquireLock(${JSON.stringify(f)}); process.stdout.write(String(ok)); setTimeout(() => {}, 600); })`;
+  const outs = await Promise.all(Array.from({ length: 6 }, () => new Promise(ok => { let o = ''; const c = spawn(process.execPath, ['-e', code]); c.stdout.on('data', d => { o += d; }); c.on('exit', () => ok(o)); })));
+  assert.equal(outs.filter(o => o === 'true').length, 1, outs.join(','));
+});

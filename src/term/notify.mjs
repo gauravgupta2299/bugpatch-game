@@ -9,8 +9,11 @@ export function notify(msg, { tmux = false, bell = false, local = false, platfor
   if (bell) s += '\x07';
   if (local) {
     const q = clean.replace(/[\\"]/g, '');
+    const ps = q.replace(/'/g, "''");
+    const toast = `[Windows.UI.Notifications.ToastNotificationManager, Windows.UI.Notifications, ContentType = WindowsRuntime] > $null; $x = [Windows.UI.Notifications.ToastNotificationManager]::GetTemplateContent([Windows.UI.Notifications.ToastTemplateType]::ToastText02); $t = $x.GetElementsByTagName('text'); $t[0].AppendChild($x.CreateTextNode('bugpatch')) > $null; $t[1].AppendChild($x.CreateTextNode('${ps}')) > $null; [Windows.UI.Notifications.ToastNotificationManager]::CreateToastNotifier('bugpatch').Show([Windows.UI.Notifications.ToastNotification]::new($x))`;
     const cmd = platform === 'darwin' ? ['osascript', ['-e', `display notification "${q}" with title "bugpatch"`]]
-      : platform === 'linux' ? ['notify-send', ['bugpatch', clean]] : null;
+      : platform === 'linux' ? ['notify-send', ['bugpatch', clean]]
+      : platform === 'win32' ? ['powershell', ['-NoProfile', '-NonInteractive', '-c', toast]] : null;
     if (cmd) try { const ch = spawn(cmd[0], cmd[1], { stdio: 'ignore', detached: true }); ch.on('error', () => { }); ch.unref(); } catch { }
   }
   return s;

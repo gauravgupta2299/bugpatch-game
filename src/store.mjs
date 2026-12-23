@@ -33,14 +33,36 @@ export function writeConfig(file, cfg) { atomicWrite(file, JSON.stringify(cfg, n
 
 // Only one bugpatch window writes the save; the others read it.
 function alive(pid) { try { process.kill(pid, 0); return true; } catch (e) { return e.code === 'EPERM'; } }
+// Exclusive create ('wx'), so two windows starting together can't both win.
+// A lock left by a dead process is moved aside atomically and retried once.
 export function acquireLock(file, pid = process.pid) {
   fs.mkdirSync(path.dirname(file), { recursive: true });
-  try {
-    const held = Number(fs.readFileSync(file, 'utf8'));
-    if (held && held !== pid && alive(held)) return false;
-  } catch { /* no lock yet */ }
-  atomicWrite(file, String(pid));
-  return true;
+  for (let attempt = 0; attempt < 2; attempt++) {
+    try {
+      const fd = fs.openSync(file, 'wx');
+      try { fs.writeSync(fd, String(pid)); } finally { fs.closeSync(fd); }
+      return true;
+    } catch (e) {
+      if (e.code !== 'EEXIST') return false;
+    }
+    let held = 0;
+    try { held = Number(fs.readFileSync(file, 'utf8')); } catch { continue; } // vanished: retry
+    if (held === pid) return true;
+    if (held && alive(held)) return false;
+    if (!held) { // being written right now, or garbage: only clear it if it's old
+      try { if (Date.now() - fs.statSync(file).mtimeMs < 2000) return false; } catch { continue; }
+    }
+    const aside = `${file}.stale.${pid}`;
+    try { fs.renameSync(file, aside); } catch { continue; }
+    let moved = 0; try { moved = Number(fs.readFileSync(aside, 'utf8')); } catch { }
+    if (moved !== held) { // we moved someone else's fresh lock: put it back and give up
+      try { fs.linkSync(aside, file); } catch { }
+      try { fs.unlinkSync(aside); } catch { }
+      return false;
+    }
+    try { fs.unlinkSync(aside); } catch { }
+  }
+  return false;
 }
 export function releaseLock(file, pid = process.pid) {
   try { if (Number(fs.readFileSync(file, 'utf8')) === pid) fs.unlinkSync(file); } catch { }
