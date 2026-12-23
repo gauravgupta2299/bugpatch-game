@@ -13,6 +13,7 @@ import { checkAchievements, buyColour, nextColour, coloursOf, nextCost, dayKey, 
 import { stepSound } from '../game/sfx.mjs';
 import { agentPauseMsg } from '../game/text.mjs';
 import { gameFor, finishGame, gardenView, targetBedName, lookedIn } from '../glue.mjs';
+import { VERSION, updateMessage, checkForUpdate } from '../update.mjs';
 
 export const HOOKS_TIP = 'tip: run "bugpatch hooks install" for instant pause when your agent finishes';
 const MIN_W = 50, MIN_H = 18;
@@ -54,6 +55,8 @@ export function runApp({ mode: startMode, P, caps, cfg, flags }) {
   const setBanner = (s, ms = 6000) => { banner = s; bannerUntil = Date.now() + ms; lastGardenDraw = 0; };
   if (!save.hintedHooks) { setBanner(HOOKS_TIP, 15000); save.hintedHooks = true; persist(); }
   if (!writer) setBanner('another bugpatch window is saving the garden · runs here are not saved', 8000);
+  let update = updateMessage(P, VERSION, { cfg });
+  checkForUpdate(P, { cfg }).then(() => { update = updateMessage(P, VERSION, { cfg }); lastGardenDraw = 0; });
 
   let restored = false;
   const restore = () => {
@@ -191,7 +194,7 @@ export function runApp({ mode: startMode, P, caps, cfg, flags }) {
         cv.rect(0, 0, W, H * 2, HUD_BG);
         cv.text(0, 0, statusLine(save, now, demoAt).slice(0, W - 1), GREEN, HUD_BG);
         cv.text(0, 1, 'enlarge pane for the garden · q quit'.slice(0, W - 1), MUTED, HUD_BG);
-      } else drawGarden(cv, gardenView(save, now, { demoAt, ascii: !caps.unicode, lookedIn: lookedIn(P) }), now, page, banner);
+      } else drawGarden(cv, gardenView(save, now, { demoAt, ascii: !caps.unicode, lookedIn: lookedIn(P), update }), now, page, banner);
     }
     out(renderer.frame(cv, full)); full = false;
   }

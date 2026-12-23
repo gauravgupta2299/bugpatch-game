@@ -14,7 +14,7 @@ Only the latest release gets security fixes.
 
 ## Things in scope
 
-- Anything that leaks prompt text, code, file paths or commands from agent logs, or sends anything over the network.
+- Anything that leaks prompt text, code, file paths or commands from agent logs, or sends anything over the network beyond the daily version check (a plain request for bugpatch's latest version number).
 - The browser mode server: token checks, Host-header checks, path handling, and anything reachable from another site or machine.
 - `hooks install` / `remove` changing more than they show, or failing to restore a file.
 - Running something the user didn't ask for (for example through the Codex notify chain or `pane`).

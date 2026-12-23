@@ -54,7 +54,7 @@ These need a real machine, an account, or a live agent to check. The code is wri
 - [ ] Spend nectar on garden decorations too (a fence, a pond, a gnome). **good first issue**
 - [x] Gamepad support in the browser.
 - [x] Accessibility: `reduceMotion` (the browser also follows the OS setting) and `colorblind` (hazards outlined in black and white).
-- [ ] Online daily leaderboard. Would break the "no network" promise, so only as a separate opt-in tool, if ever.
+- [ ] Online daily leaderboard. Would go well beyond the one daily version check, so only as a separate opt-in tool, if ever.
 
 ### Project
 - [x] A CI job that runs the tests with networking disabled.
