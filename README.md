@@ -12,7 +12,7 @@
 ![Node 18+](https://img.shields.io/badge/node-%E2%89%A518-339933)
 ![Zero dependencies](https://img.shields.io/badge/dependencies-0-success)
 
-[Install](#install) · [Use it with your agent](#use-it-with-your-agent) · [The game](#the-game) · [Commands](#commands) · [Contributing](CONTRIBUTING.md)
+[Install](#install) · [Use it with your agent](#use-it-with-your-agent) · [The garden](#the-garden) · [The game](#the-game) · [Commands](#commands) · [Contributing](CONTRIBUTING.md)
 
 Read this in: **English** · [Español](docs/i18n/README.es.md) · [简体中文](docs/i18n/README.zh-CN.md) · [हिन्दी](docs/i18n/README.hi.md) · [日本語](docs/i18n/README.ja.md)
 
@@ -43,7 +43,6 @@ bugpatch needs Node.js 18 or newer (`node --version`); Homebrew and apt install 
 | **Homebrew** (macOS / Linux) | `brew install gauravgupta2299/bugpatch/bugpatch` | Installs Node for you, plus `man bugpatch` |
 | **Debian / Ubuntu** (apt) | see [apt repository](#apt-repository) below, then `sudo apt-get install bugpatch` | Installs your distro's Node; if that's older than 18, get one from [NodeSource](https://github.com/nodesource/distributions) |
 | **Debian / Ubuntu** (.deb) | download `bugpatch_<version>_all.deb` from [Releases](https://github.com/gauravgupta2299/bugpatch-game/releases), then `sudo apt install ./bugpatch_*_all.deb` | Same, without adding a repository |
-| **Arch Linux** (AUR) | `yay -S bugpatch` (or any AUR helper) | |
 | **Nix** | `nix run github:gauravgupta2299/bugpatch-game` | `nix profile install …` to keep it |
 | **From source** | `git clone https://github.com/gauravgupta2299/bugpatch-game && cd bugpatch-game && npm link` | For hacking on it |
 
@@ -52,10 +51,11 @@ Check it worked: `bugpatch --version`, then `bugpatch doctor`.
 ### apt repository
 
 ```sh
-curl -fsSL https://gauravgupta2299.github.io/bugpatch-game/apt/bugpatch.asc | sudo gpg --dearmor -o /usr/share/keyrings/bugpatch.gpg
-echo "deb [signed-by=/usr/share/keyrings/bugpatch.gpg] https://gauravgupta2299.github.io/bugpatch-game/apt ./" | sudo tee /etc/apt/sources.list.d/bugpatch.list
+echo "deb [trusted=yes] https://gauravgupta2299.github.io/bugpatch-game/apt ./" | sudo tee /etc/apt/sources.list.d/bugpatch.list
 sudo apt-get update && sudo apt-get install bugpatch
 ```
+
+The repository is served over HTTPS from GitHub Pages but isn't signed yet (`trusted=yes`); signing is on the [TODO list](docs/TODO.md).
 
 ## Quick start
 
@@ -85,7 +85,7 @@ bugpatch runs **beside** your agent, not inside it: agent tools like Claude Code
 
 ```sh
 bugpatch hooks install --dry-run   # see exactly what would change
-bugpatch hooks install             # Claude Code + Codex, with backups
+bugpatch hooks install             # every agent it finds, with backups
 ```
 
 **3. Optional: a status line**
@@ -121,6 +121,21 @@ Both share the same save, so play wherever you like.
 - **Terminal** (`bugpatch`): runs anywhere, including SSH and tmux. Uses half-block pixels and truecolor when available, and falls back to 256 or 16 colours or plain ASCII.
 - **Browser** (`bugpatch web`): bigger and smoother. It runs a local server bound to 127.0.0.1 with a one-time token. The side panel shows what your agents are doing live. When an agent finishes, the page can bring your terminal back to the front (macOS, local). To make it the default: `bugpatch config ui web`.
 
+## The garden
+
+Each project your agents work in is a **bed** with up to 5 plants, and your agent's real work grows them:
+
+| Your agent… | In the garden |
+|---|---|
+| sends a prompt | plants a seed (once a bed has 5 plants, extra prompts bank spare seeds) |
+| edits a file | water: one plant grows |
+| passes tests | sun: every plant in the bed grows |
+| fails tests | compost: a little growth |
+| commits | a plant jumps to bloom |
+| (time passes) | everything grows slowly, even while bugpatch is closed |
+
+Plants go sprout → leaf → bud → **bloom** → **ripe fruit**. Ripe fruit waits for you: press **`h`** to harvest it into **nectar** (5 each). A picked plant makes way for a new sprout from a spare seed, or drops back to a bud, so the garden keeps growing. A busy agent ripens a bed within the hour, and the garden says when there's fruit to pick. Nectar also comes from runs, and buys guardian colours.
+
 ## The game
 
 An endless side-scrolling flight. The world keeps coming and speeds up; you fly through it.
@@ -153,7 +168,7 @@ Terminals can't play audio, so bugpatch writes tiny synthesized WAV effects to i
 
 ## Hooks (optional)
 
-`bugpatch hooks install` adds three Claude Code hooks (prompt, stop, notification) and chains a Codex `notify` command. It always shows a diff first, writes a timestamped backup next to each file, keeps anything already there (an existing Codex `notify` keeps working), and `bugpatch hooks remove` restores the files exactly. Hooks append one line to bugpatch's own event file and print nothing. Use `--dry-run` to preview, or `--yes` to skip the prompt.
+`bugpatch hooks install` adds four Claude Code hooks (prompt, stop, notification and the session-start greeting) and chains a Codex `notify` command. It always shows a diff first, writes a timestamped backup next to each file, keeps anything already there (an existing Codex `notify` keeps working), and `bugpatch hooks remove` restores the files exactly. Hooks append one line to bugpatch's own event file and print nothing. Use `--dry-run` to preview, or `--yes` to skip the prompt.
 
 ## Commands
 
@@ -170,6 +185,7 @@ Terminals can't play audio, so bugpatch writes tiny synthesized WAV effects to i
 | `bugpatch greet` | "Your garden grew 3 blooms while you were away": Claude Code shows it when a session starts |
 | `bugpatch remind` | Wait in the background for dawn (tokens back), notify once, exit |
 | `bugpatch doctor` | What bugpatch detected: terminal, colour, unicode, sound, logs, hooks |
+| `bugpatch upgrade` | Install the newest version (npm, Homebrew or apt, whichever you used) |
 | `bugpatch config [key value]` | `sound` / `bell` / `autoFocus` / `reduceMotion` / `colorblind` / `updateCheck` `on|off`, `ui terminal|web` |
 | `bugpatch snapshot` | Print one frame (`--screen=garden|night|select|play|over --size=WxH`) |
 | `bugpatch help [command]` | Usage, or details and examples for one command (same as `bugpatch <command> --help`) |

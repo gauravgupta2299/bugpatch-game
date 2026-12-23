@@ -84,3 +84,27 @@ test('the garden shows the notice when nothing more urgent is on screen', () => 
   const b = new Canvas(100, 60); drawGarden(b, view, T, 0, 'harvested 3 fruit');
   assert.doesNotMatch(text(b), /is out/);
 });
+
+test('bugpatch upgrade runs the upgrade command for this install', async () => {
+  const { upgrade } = await import('../src/update.mjs');
+  const ran = [], out = [];
+  const code = upgrade({ bin: '/opt/homebrew/Cellar/bugpatch/0.1.1/libexec/lib/node_modules/bugpatch/bin/bugpatch.mjs', run: cmd => { ran.push(cmd); return 0; }, log: s => out.push(s) });
+  assert.equal(code, 0);
+  assert.deepEqual(ran, ['brew upgrade bugpatch']);
+  assert.match(out.join('\n'), /brew upgrade bugpatch/);
+  const npx = [];
+  assert.equal(upgrade({ bin: '/h/.npm/_npx/a/node_modules/bugpatch/bin/bugpatch.mjs', run: cmd => { npx.push(cmd); return 0; }, log: () => { } }), 0);
+  assert.deepEqual(npx, [], 'npx has nothing to upgrade: it says to run npx bugpatch@latest instead');
+  assert.equal(upgrade({ bin: '/x/bugpatch.mjs', run: () => 1, log: () => { } }), 1, 'a failed upgrade exits non-zero');
+});
+
+test('the garden asks you to harvest ripe fruit, ahead of the update notice', async () => {
+  const { gardenView } = await import('../src/glue.mjs');
+  const { freshSave } = await import('../src/store.mjs');
+  const s = freshSave(); s.beds.p = { plants: [{ g: 4, v: 0 }, { g: 4, v: 1 }, { g: 1, v: 2 }], seeds: 0, water: 0, sun: 0, compost: 0, blooms: 0, agent: 'claude', lastT: 0, lastKind: '' };
+  const v = gardenView(s, T, { update: 'bugpatch 9.0.0 is out: npm i -g bugpatch@latest' });
+  const text = cv => { const r = Array.from({ length: cv.h / 2 }, () => Array(cv.w).fill(' ')); for (const [i, [ch]] of cv.ov) r[Math.floor(i / cv.w)][i % cv.w] = ch; return r.map(x => x.join('')).join('\n'); };
+  const cv = new Canvas(100, 60); drawGarden(cv, v, T, 0, null);
+  assert.match(text(cv), /2 ripe fruit: press h to harvest \(\+10 nectar\)/);
+  assert.doesNotMatch(text(cv), /is out/);
+});

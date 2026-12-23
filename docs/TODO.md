@@ -54,6 +54,8 @@ These need a real machine, an account, or a live agent to check. The code is wri
 - [ ] Spend nectar on garden decorations too (a fence, a pond, a gnome). **good first issue**
 - [x] Gamepad support in the browser.
 - [x] Accessibility: `reduceMotion` (the browser also follows the OS setting) and `colorblind` (hazards outlined in black and white).
+- [ ] **Arch Linux (AUR):** `packaging/aur/` is ready; publishing needs an AUR account and an SSH key (see [RELEASING.md](RELEASING.md)). Add `yay -S bugpatch` back to the README once it's live.
+- [ ] **Sign the apt repository** (a GPG key as the `APT_GPG_PRIVATE_KEY` secret, see [RELEASING.md](RELEASING.md)), then switch the README from `trusted=yes` to `signed-by`.
 - [ ] Online daily leaderboard. Would go well beyond the one daily version check, so only as a separate opt-in tool, if ever.
 
 ### Project

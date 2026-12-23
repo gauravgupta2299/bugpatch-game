@@ -2,6 +2,7 @@
 // asks the npm registry for the latest version number. Nothing about you or your projects is sent.
 // Off with `bugpatch config updateCheck off`, NO_UPDATE_NOTIFIER=1, or in CI.
 import fs from 'node:fs';
+import { spawnSync } from 'node:child_process';
 import { readJson, atomicWrite } from './store.mjs';
 import { BIN } from './paths.mjs';
 
@@ -25,6 +26,14 @@ export function upgradeCommand(bin = BIN) {
   if (p.startsWith('/usr/lib/bugpatch/')) return 'sudo apt upgrade bugpatch';
   if (p.includes('/_npx/')) return 'npx bugpatch@latest';
   return 'npm i -g bugpatch@latest';
+}
+
+// `bugpatch upgrade`: runs the command above (npm, Homebrew or apt), showing its output.
+export function upgrade({ bin = BIN, run = cmd => spawnSync(cmd, { shell: true, stdio: 'inherit' }).status, log = console.log } = {}) {
+  const cmd = upgradeCommand(bin);
+  if (cmd.startsWith('npx')) { log(`bugpatch ${VERSION} is running through npx, which installs nothing to upgrade. For the newest: ${cmd}`); return 0; }
+  log(`bugpatch ${VERSION} · ${cmd}`);
+  return run(cmd) === 0 ? 0 : 1;
 }
 
 const enabled = (cfg, env) => cfg.updateCheck !== false && !env.NO_UPDATE_NOTIFIER && !env.CI;
