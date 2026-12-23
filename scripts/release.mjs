@@ -1,8 +1,9 @@
 #!/usr/bin/env node
 // Prepare a release: `npm run release` suggests the next version from the commits since the last tag;
-// `npm run release -- patch|minor|major|X.Y.Z` bumps every file that names the version, moves the
-// changelog's "Unreleased" notes under the new version, and commits that on a release/vX.Y.Z branch.
-// Merging that branch's pull request into main releases it (.github/workflows/release.yml).
+// `npm run release -- patch|minor|major|X.Y.Z`, run on an up-to-date main, bumps every file that names
+// the version, moves the changelog's "Unreleased" notes under the new version, commits that on a
+// release/vX.Y.Z branch, pushes it and opens its pull request (needs gh, logged in).
+// Merging that pull request into main releases it (.github/workflows/release.yml).
 import fs from 'node:fs';
 import path from 'node:path';
 import { execFileSync } from 'node:child_process';
@@ -60,24 +61,40 @@ export function applyRelease(root, version, date) {
 }
 
 // ── CLI
-const git = (...a) => execFileSync('git', a, { encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] }).trim();
-function main(arg) {
-  const root = path.join(path.dirname(fileURLToPath(import.meta.url)), '..');
+const run = (cmd, args) => execFileSync(cmd, args, { encoding: 'utf8', stdio: ['ignore', 'pipe', 'inherit'] }).trim();
+
+// Notes for the pull request: the new version's section of the changelog.
+const notesFor = (root, version) => {
+  const log = fs.readFileSync(path.join(root, 'CHANGELOG.md'), 'utf8');
+  const m = new RegExp(`^## ${version.replace(/\./g, '\\.')} .*\n([\\s\\S]*?)(?=^## |(?![\\s\\S]))`, 'm').exec(log);
+  return m ? m[1].trim() : '';
+};
+
+export function main(arg, { root = path.join(path.dirname(fileURLToPath(import.meta.url)), '..'), sh = run, log = console.log } = {}) {
+  const git = (...a) => sh('git', a);
   const current = JSON.parse(fs.readFileSync(path.join(root, 'package.json'), 'utf8')).version;
   let last = null; try { last = git('describe', '--tags', '--abbrev=0', '--match', 'v*'); } catch { }
   const messages = git('log', '--format=%B%x00', ...(last ? [`${last}..HEAD`] : [])).split('\0').map(s => s.trim()).filter(Boolean);
   if (!arg) {
     const s = suggestBump(messages);
-    console.log(`current version ${current}${last ? ` (last tag ${last})` : ' (never tagged)'} · ${messages.length} commits since`);
-    console.log(s ? `suggested: npm run release -- ${s}   (→ ${nextVersion(current, s)})` : 'nothing to release');
+    log(`current version ${current}${last ? ` (last tag ${last})` : ' (never tagged)'} · ${messages.length} commits since`);
+    log(s ? `suggested: npm run release -- ${s}   (→ ${nextVersion(current, s)})` : 'nothing to release');
     return 0;
   }
-  if (git('status', '--porcelain')) { console.error('commit or stash your changes first'); return 1; }
-  const version = nextVersion(current, arg), date = new Date().toISOString().slice(0, 10);
-  applyRelease(root, version, date);
-  git('switch', '-c', `release/v${version}`);
+  const version = nextVersion(current, arg), branch = `release/v${version}`;
+  // A release is cut from exactly what is on GitHub's main.
+  if (git('status', '--porcelain')) throw new Error('commit or stash your changes first');
+  if (git('branch', '--show-current') !== 'main') throw new Error('switch to main first (git switch main)');
+  git('fetch', '-q', 'origin', 'main');
+  if (git('rev-parse', 'HEAD') !== git('rev-parse', 'origin/main')) throw new Error('main differs from origin/main: git pull first');
+
+  applyRelease(root, version, new Date().toISOString().slice(0, 10));
+  git('switch', '-q', '-c', branch);
   git('commit', '-qam', `release: v${version}`);
-  console.log(`release/v${version} is ready. Push it and open a pull request into main:\n  git push -u origin release/v${version} && gh pr create --fill\nMerging it releases v${version}.`);
+  git('push', '-q', '-u', 'origin', branch);
+  const body = `${notesFor(root, version)}\n\nMerging this releases v${version}: CI builds and tests it, stages it on npm (approve it on npmjs.com with 2FA) and creates the GitHub release. Then add the Apple-silicon Mac executable (docs/RELEASING.md).`;
+  const url = sh('gh', ['pr', 'create', '--base', 'main', '--head', branch, '--title', `release: v${version}`, '--body', body]);
+  log(`${url}\nMerge it when CI is green to release v${version}.`);
   return 0;
 }
 if (process.argv[1] && fileURLToPath(import.meta.url) === path.resolve(process.argv[1])) {
