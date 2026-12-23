@@ -54,6 +54,7 @@ jobs:
 
   package:
     runs-on: ubuntu-latest
+    timeout-minutes: 20
     steps:
       - uses: actions/checkout@v7
       - uses: actions/setup-node@v7
@@ -64,12 +65,17 @@ jobs:
       - name: build and install the .deb
         run: |
           ./scripts/build-deb.sh
-          sudo apt-get install -y ./dist/bugpatch_*_all.deb
+          dpkg-deb --field dist/bugpatch_*_all.deb Depends | grep -q 'nodejs (>= 18)'
+          # Install against the Node already on the runner (apt would download Ubuntu's Node from a
+          # mirror that can take many minutes); skip the slow man-page index rebuild.
+          sudo rm -f /var/lib/man-db/auto-update
+          sudo dpkg -i --ignore-depends=nodejs dist/bugpatch_*_all.deb
           bugpatch --version
           man -w bugpatch
           BUGPATCH_HOME=$(mktemp -d) bugpatch status --line
   single-executable:
     runs-on: ubuntu-latest
+    timeout-minutes: 20
     steps:
       - uses: actions/checkout@v7
       - uses: actions/setup-node@v7
@@ -87,6 +93,7 @@ jobs:
     # bugpatch promises it never uses the network (spec §8). Run everything in a network namespace
     # that has only loopback: any outbound connection fails, so a test that needs one would fail too.
     runs-on: ubuntu-latest
+    timeout-minutes: 20
     steps:
       - uses: actions/checkout@v7
       - uses: actions/setup-node@v7
@@ -113,6 +120,7 @@ jobs:
     if: always()
     needs: [test, package, single-executable, offline]
     runs-on: ubuntu-latest
+    timeout-minutes: 20
     steps:
       - name: every job passed
         run: echo '${{ toJSON(needs) }}' | jq -e 'all(.[]; .result == "success")'
