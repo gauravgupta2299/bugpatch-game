@@ -67,3 +67,14 @@ export function acquireLock(file, pid = process.pid) {
 export function releaseLock(file, pid = process.pid) {
   try { if (Number(fs.readFileSync(file, 'utf8')) === pid) fs.unlinkSync(file); } catch { }
 }
+
+// For windows starting up: a short command (statusline, greet) may hold the lock for a moment
+// while it scans logs, so wait briefly before settling for being a read-only window.
+export function waitLock(file, ms = 2000) {
+  const end = Date.now() + ms, nap = new Int32Array(new SharedArrayBuffer(4));
+  while (!acquireLock(file)) {
+    if (Date.now() >= end) return false;
+    Atomics.wait(nap, 0, 0, 50);
+  }
+  return true;
+}

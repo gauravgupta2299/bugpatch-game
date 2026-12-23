@@ -24,7 +24,7 @@ export function startRemind(P, { spawn = nodeSpawn, nightAt = () => nightFromLog
   try { const pid = Number(fs.readFileSync(pidFile(P), 'utf8')); if (pid && alive(pid)) return { status: 'already running' }; } catch { }
   const night = nightAt();
   if (!night) return { status: 'no limit' };
-  const ch = spawn(process.execPath, [BIN, 'remind', '--run'], { detached: true, stdio: 'ignore' });
+  const ch = spawn(process.execPath, [BIN, 'remind', '--run'], { detached: true, stdio: 'ignore', windowsHide: true });
   ch.unref();
   fs.mkdirSync(P.state, { recursive: true });
   fs.writeFileSync(pidFile(P), String(ch.pid));

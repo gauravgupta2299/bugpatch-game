@@ -48,3 +48,14 @@ test('lock: processes racing at the same moment get exactly one writer', async (
   const outs = await Promise.all(Array.from({ length: 6 }, () => new Promise(ok => { let o = ''; const c = spawn(process.execPath, ['-e', code]); c.stdout.on('data', d => { o += d; }); c.on('exit', () => ok(o)); })));
   assert.equal(outs.filter(o => o === 'true').length, 1, outs.join(','));
 });
+test('waitLock: a window opening while a short command holds the lock still becomes the writer', async () => {
+  const { waitLock } = await import('../src/store.mjs');
+  const { spawn } = await import('node:child_process');
+  const d = tmp(), f = path.join(d, 'lock');
+  const holder = spawn(process.execPath, ['-e', `require('fs').writeFileSync(${JSON.stringify(f)}, String(process.pid)); setTimeout(() => require('fs').unlinkSync(${JSON.stringify(f)}), 300)`]);
+  while (!fs.existsSync(f)) await new Promise(r => setTimeout(r, 10));
+  assert.equal(waitLock(f, 3000), true);
+  releaseLock(f); holder.kill();
+  fs.writeFileSync(f, String(process.ppid)); // a live process that never lets go
+  const t0 = Date.now(); assert.equal(waitLock(f, 200), false); assert.ok(Date.now() - t0 >= 200);
+});

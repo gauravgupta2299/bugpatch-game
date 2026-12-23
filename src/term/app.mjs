@@ -1,5 +1,5 @@
 // The interactive terminal app: garden → select → game → over.
-import { loadSave, writeSave, writeConfig, acquireLock, releaseLock } from '../store.mjs';
+import { loadSave, writeSave, writeConfig, acquireLock, releaseLock, waitLock } from '../store.mjs';
 import { scanAll } from '../sensors/scan.mjs';
 import { applyEvents, tick, harvest, activeNight, statusLine } from '../world.mjs';
 import { createRenderer } from './render.mjs';
@@ -32,7 +32,7 @@ export function runApp({ mode: startMode, P, caps, cfg, flags }) {
   const out = s => { try { process.stdout.write(s); } catch { } };
   const stdin = process.stdin;
   let save = loadSave(P.save);
-  let writer = acquireLock(P.lock);
+  let writer = waitLock(P.lock);
   let readCursors = JSON.parse(JSON.stringify(save.cursors)); // non-writers track logs privately
   let mem = new Map();
   const scan = () => {

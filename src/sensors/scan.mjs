@@ -88,6 +88,10 @@ export function scanAll(save, P, mem, { inboxMax = 256 * 1024, rotate = false } 
   evs.push(...readManual(read(P.events, 0)));
   if (rotate) evs.push(...readManual(rotateInbox(P, save.cursors, inboxMax)));
   for (const k of Object.keys(save.cursors)) if (!seen.has(k)) delete save.cursors[k];
+  for (const e of evs) { e.agent = label(e.agent, 'manual'); e.project = label(e.project, 'unknown'); }
   evs.sort((a, b) => a.t - b.t);
   return evs;
 }
+
+// Agent and project names reach the terminal and the statusline: text only, no control characters, bounded.
+const label = (s, fallback) => (typeof s === 'string' && s.replace(/[\x00-\x1f\x7f-\x9f]/g, '').slice(0, 64)) || fallback;

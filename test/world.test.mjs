@@ -83,3 +83,13 @@ test('long turn: an agent busy for 30 s+ since your prompt is offered as a reaso
   applyEvents(s, [{ t: t0 + 44e3, agent: 'claude', project: 'app', kind: 'turn_end' }]);
   assert.equal(longTurn(s, t0 + 45e3), null, 'turn over');
 });
+test('a project named like an Object.prototype key is an ordinary bed', () => {
+  for (const project of ['constructor', 'toString', '__proto__']) {
+    const s = freshSave();
+    applyEvents(s, [{ t: Date.now(), agent: 'claude', project, kind: 'prompt' }]);
+    assert.ok(Object.hasOwn(s.beds, project), project);
+    assert.equal(s.beds[project].plants.length, 1);
+    assert.equal(({}).lastT, undefined);
+    assert.equal(JSON.parse(JSON.stringify(s)).beds[project].plants.length, 1);
+  }
+});

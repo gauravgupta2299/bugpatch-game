@@ -4,8 +4,9 @@ export const CAPS = { prompt: 10, edit: 30, test_pass: 12, test_fail: 12, commit
 export const VARIETY_COUNT = 4;
 const H = 3600e3, OFFLINE_CAP = 12 * H;
 
+// Own property only: a project named "constructor", "toString" or "__proto__" is a bed like any other.
 function bed(save, name) {
-  if (!save.beds[name]) save.beds[name] = { plants: [], seeds: 0, water: 0, sun: 0, compost: 0, blooms: 0, agent: '', lastT: 0, lastKind: '' };
+  if (!Object.hasOwn(save.beds, name)) Object.defineProperty(save.beds, name, { value: { plants: [], seeds: 0, water: 0, sun: 0, compost: 0, blooms: 0, agent: '', lastT: 0, lastKind: '' }, enumerable: true, writable: true, configurable: true });
   return save.beds[name];
 }
 function capOk(save, e) {

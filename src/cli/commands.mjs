@@ -13,13 +13,15 @@ import { mulberry32 } from '../game/rng.mjs';
 import { drawGame, drawGameOver, drawSelect, drawGarden } from '../game/screens.mjs';
 import { gameFor, gardenView, targetBedName } from '../glue.mjs';
 
-// Load the save and catch up on agent logs. Writes only when no app window holds the lock.
-export function refreshedSave(P, { write = true } = {}) {
+// Load the save and catch up on agent logs. Writes only when no app window holds the lock;
+// `edit` changes the save before that write, inside the lock (so no other window's save is overwritten).
+export function refreshedSave(P, { write = true, edit = null } = {}) {
   const own = write && acquireLock(P.lock);
   try {
     const save = loadSave(P.save);
     applyEvents(save, scanAll(save, P, new Map(), { rotate: own }));
     tick(save, Date.now());
+    if (edit) edit(save);
     if (own) writeSave(P.save, save);
     return save;
   } finally { if (own) releaseLock(P.lock); }
@@ -29,12 +31,15 @@ export function status(P) { return statusLine(refreshedSave(P), Date.now()); }
 
 // `bugpatch greet`: a one-line "while you were away" for an agent's session start. Quiet when nothing grew.
 export function greet(P) {
-  const save = refreshedSave(P, { write: false });
-  const all = Object.values(save.beds).flatMap(b => b.plants);
-  const now = { bloomed: all.filter(p => p.g >= 3).length, fruit: all.filter(p => p.g >= 4).length };
-  const prev = save.greet;
-  save.greet = { t: Date.now(), ...now };
-  if (acquireLock(P.lock)) { try { writeSave(P.save, save); } finally { releaseLock(P.lock); } }
+  let prev = null, now = null;
+  refreshedSave(P, {
+    edit: save => {
+      const all = Object.values(save.beds).flatMap(b => b.plants);
+      now = { bloomed: all.filter(p => p.g >= 3).length, fruit: all.filter(p => p.g >= 4).length };
+      prev = save.greet;
+      save.greet = { t: Date.now(), ...now };
+    },
+  });
   if (!prev) return null;
   const grew = now.bloomed - prev.bloomed, ripe = now.fruit - prev.fruit;
   if (grew <= 0 && ripe <= 0) return null;

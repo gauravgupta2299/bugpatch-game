@@ -3,9 +3,9 @@
 1. Move the "Unreleased" notes in `CHANGELOG.md` under a new version heading. Bump the version in `package.json`, the `.TH` line of `man/bugpatch.1`, and every file under `packaging/` (`npm test` fails until they all match).
 2. Commit, then tag and push: `git tag v0.2.0 && git push origin v0.2.0`.
 3. The `release` workflow then:
-   - runs the tests and publishes to npm (needs the `NPM_TOKEN` secret);
-   - builds `bugpatch_<version>_all.deb` and the npm tarball;
+   - runs the tests and builds `bugpatch_<version>_all.deb` and the npm tarball;
    - builds single executables on five runners: `bugpatch-linux-x64`, `bugpatch-linux-arm64`, `bugpatch-macos-arm64`, `bugpatch-macos-x64` and `bugpatch-windows-x64.exe` (each is smoke-tested);
+   - only when all of that passed, publishes to npm (needs the `NPM_TOKEN` secret);
    - creates the GitHub release with all of them plus `SHA256SUMS`, and prints the checksums the package files below need;
    - rebuilds the apt repository on the `gh-pages` branch (signed when the `APT_GPG_PRIVATE_KEY` secret is set).
 4. Update the package managers that live outside this repo, using the checksums from step 3:

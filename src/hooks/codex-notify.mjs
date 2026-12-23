@@ -21,7 +21,7 @@ try {
     const argv = Array.isArray(orig.argv) ? orig.argv.filter(a => typeof a === 'string') : [];
     const self = fileURLToPath(import.meta.url);
     if (argv.length && !argv.some(a => a === self || a.endsWith('codex-notify.mjs'))) {
-      const ch = spawn(argv[0], [...argv.slice(1), payload], { stdio: 'ignore', detached: true });
+      const ch = spawn(argv[0], [...argv.slice(1), payload], { stdio: 'ignore', detached: true, windowsHide: true });
       ch.on('error', () => { }); ch.unref();
     }
   } catch { }

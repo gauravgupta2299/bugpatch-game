@@ -148,3 +148,12 @@ test('only a caller that saves may rotate the inbox (status lines must not eat e
   scanAll(save, P, new Map(), { inboxMax: 1000 });
   assert.equal(fs.existsSync(P.events), true);
 });
+test('scanAll: agent and project names are plain text (no escape sequences), with fallbacks', () => {
+  const d = tmp();
+  const P = paths({ BUGPATCH_HOME: path.join(d, 'state'), CLAUDE_CONFIG_DIR: path.join(d, 'claude'), CODEX_HOME: path.join(d, 'codex') });
+  appendEvent(P.events, { t: 5, agent: 'x\x1b]52;c;Zm9v\x07', project: 'p\x1b[2J', kind: 'commit' });
+  appendEvent(P.events, { t: 6, project: { a: 1 }, kind: 'edit' });
+  const [a, b] = scanAll(freshSave(), P, new Map());
+  assert.equal(a.agent, 'x]52;c;Zm9v'); assert.equal(a.project, 'p[2J');
+  assert.equal(b.agent, 'manual'); assert.equal(b.project, 'unknown');
+});

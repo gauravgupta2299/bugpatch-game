@@ -6,7 +6,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { execFile } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
-import { writeSave, writeConfig, acquireLock, releaseLock, loadSave } from '../store.mjs';
+import { writeSave, writeConfig, acquireLock, releaseLock, loadSave, waitLock } from '../store.mjs';
 import { scanAll } from '../sensors/scan.mjs';
 import { applyEvents, tick } from '../world.mjs';
 import { CHARS } from '../game/art.mjs';
@@ -126,7 +126,7 @@ export function startWeb({ P, save, cfg, port = 7777, open = true, termProgram =
 // CLI entry: `bugpatch web [--port N] [--no-open]`
 export async function runWeb({ P, cfg, flags }) {
   const caps = detectCaps(process.env, flags);
-  const writer = acquireLock(P.lock);
+  const writer = waitLock(P.lock);
   const w = await startWeb({ P, save: loadSave(P.save), cfg, port: Number(flags.port) || 7777, open: !flags['no-open'], termProgram: process.env.TERM_PROGRAM, ssh: caps.ssh, writer, lockFile: P.lock });
   console.log(`bugpatch web is running (local only). Ctrl-C to stop.\n\n  ${w.url}\n`);
   if (caps.ssh) console.log(`You're on SSH. On your own machine run:\n  ssh -L ${w.port}:127.0.0.1:${w.port} <this-host>\nthen open the URL above.\n`);

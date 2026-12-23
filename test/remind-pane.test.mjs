@@ -69,3 +69,13 @@ test('notification text never becomes part of a script (quotes cannot break out)
     else assert.equal(args.at(-1), evil);
   }
 });
+test('a message that looks like an option is still just text (after --)', async () => {
+  const { notify } = await import('../src/term/notify.mjs');
+  for (const platform of ['darwin', 'linux']) {
+    const calls = [];
+    notify('-e do shell script "calc"', { local: true, platform, spawn: (c, a) => { calls.push(a); return { on() { }, unref() { } }; } });
+    const args = calls[0];
+    assert.equal(args.at(-1), '-e do shell script "calc"');
+    assert.ok(args.indexOf('--') >= 0 && args.indexOf('--') < args.length - 1, `${platform}: no -- before the message`);
+  }
+});
