@@ -126,15 +126,17 @@ export function plantCounts(save) {
 }
 
 // The agent has been busy on one turn for a while: a good moment to offer a run.
-export function longTurn(save, now, minMs = 30e3) {
-  let best = null;
+// Every agent busy for minMs+ since your prompt, longest first.
+export function longTurns(save, now, minMs = 30e3) {
+  const out = [];
   for (const [project, b] of Object.entries(save.beds)) {
     if (!b.promptT || b.lastKind === 'turn_end' || b.lastKind === 'needs_input') continue;
     if (now - b.lastT > ACTIVE_MS || now - b.promptT < minMs) continue;
-    if (!best || b.promptT < best.since) best = { agent: b.agent, project, since: b.promptT, ms: now - b.promptT };
+    out.push({ agent: b.agent, project, since: b.promptT, ms: now - b.promptT });
   }
-  return best;
+  return out.sort((a, z) => a.since - z.since);
 }
+export const longTurn = (save, now, minMs) => longTurns(save, now, minMs)[0] || null;
 
 // `play`: a link to the game, shown in place of the plain offer during a long turn (see src/play-link.mjs).
 export function statusLine(save, now, demoAt, { play = null } = {}) {
@@ -144,7 +146,7 @@ export function statusLine(save, now, demoAt, { play = null } = {}) {
   if (night) s += ` · 🌙 dawn ${fmtClock(night.until)} (${fmtDur(night.until - now)})`;
   const cu = save.usage.codex;
   if (cu && cu.resetsAt > now) s += ` · codex ${Math.round(cu.pct)}%`;
-  const lt = !night && longTurn(save, now);
-  if (lt) s += ` · ${lt.agent} working ${fmtDur(lt.ms)}${play ? ` · ${play}` : ': play while you wait'}`;
+  const lts = night ? [] : longTurns(save, now), lt = lts[0];
+  if (lt) s += ` · ${[...new Set(lts.map(t => t.agent))].join(' + ')} working ${fmtDur(lt.ms)}${play ? ` · ${play}` : ': play while you wait'}`;
   return s;
 }
