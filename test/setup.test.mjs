@@ -1,0 +1,47 @@
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
+import { paths } from '../src/paths.mjs';
+import { setupWizard } from '../src/hooks/setup.mjs';
+import { loadConfig } from '../src/store.mjs';
+
+function sandbox() {
+  const h = fs.mkdtempSync(path.join(os.tmpdir(), 'bp-setup-'));
+  const P = paths({ HOME: h, USERPROFILE: h, XDG_CONFIG_HOME: path.join(h, '.config'), BUGPATCH_HOME: path.join(h, 'state'), CODEX_HOME: path.join(h, '.codex') });
+  fs.mkdirSync(path.join(h, '.claude', 'projects'), { recursive: true });
+  fs.mkdirSync(P.codex, { recursive: true }); fs.writeFileSync(path.join(P.codex, 'config.toml'), 'model = "y"\n');
+  return { h, P };
+}
+const scripted = answers => { const asked = []; return { asked, ask: async q => { asked.push(q); return answers.shift() ?? ''; } }; };
+const quiet = () => { const out = []; return { out, log: s => out.push(String(s)) }; };
+
+test('setup wizard: lists what it found, takes a folder it missed, then asks step by step', async () => {
+  const { h, P } = sandbox();
+  const alt = path.join(h, 'work-claude'); fs.mkdirSync(alt); fs.writeFileSync(path.join(alt, 'settings.json'), '{}\n');
+  const { ask, asked } = scripted([path.join(h, 'nope'), alt, '', 'y', 'n']);
+  const { out, log } = quiet();
+  assert.equal(await setupWizard(P, {}, { ask, log, tty: true }), 0);
+  const text = out.join('\n');
+  assert.match(text, /✓ Claude Code\s+~?.*\.claude/);
+  assert.match(text, /✓ Codex/);
+  assert.match(text, /· Aider\s+not found/);
+  assert.match(text, /not a Claude Code folder/);
+  assert.deepEqual(loadConfig(P.config).claudeDirs, [alt]);
+  for (const f of [path.join(h, '.claude', 'settings.json'), path.join(alt, 'settings.json')]) assert.match(fs.readFileSync(f, 'utf8'), /emit turn_end/, f);
+  assert.match(fs.readFileSync(path.join(P.codex, 'config.toml'), 'utf8'), /codex-notify/);
+  assert.doesNotMatch(fs.readFileSync(path.join(h, '.claude', 'settings.json'), 'utf8'), /statusLine/, 'statusline was declined');
+  assert.match(text, /3\/4  the Claude Code statusline/);
+  assert.ok(asked.filter(q => /apply\?/.test(q)).length >= 2);
+});
+
+test('setup --yes takes everything it found without asking; --dry-run changes nothing', async () => {
+  const { h, P } = sandbox();
+  const { ask, asked } = scripted([]);
+  await setupWizard(P, { 'dry-run': true }, { ask, log: () => { }, tty: true });
+  assert.equal(fs.existsSync(path.join(h, '.claude', 'settings.json')), false);
+  await setupWizard(P, { yes: true }, { ask, log: () => { }, tty: true });
+  assert.equal(asked.length, 0);
+  assert.match(fs.readFileSync(path.join(h, '.claude', 'settings.json'), 'utf8'), /statusLine/);
+});

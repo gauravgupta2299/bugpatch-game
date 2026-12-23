@@ -15,7 +15,7 @@ import { agentPauseMsg } from '../game/text.mjs';
 import { gameFor, finishGame, gardenView, targetBedName, lookedIn } from '../glue.mjs';
 import { VERSION, updateMessage, checkForUpdate } from '../update.mjs';
 
-export const HOOKS_TIP = 'tip: run "bugpatch hooks install" for instant pause when your agent finishes';
+export const HOOKS_TIP = 'tip: run "bugpatch setup" to connect your agents (instant pause, statusline play link)';
 const MIN_W = 50, MIN_H = 18;
 export const soundOn = (cfg, flags) => !!cfg.sound && !flags.mute;
 // Only the window that saves the garden may harvest; otherwise the nectar would vanish on the next reload.

@@ -9,7 +9,7 @@ usage:
   bugpatch status --line   one-line status for statuslines and prompts
   bugpatch emit <kind>     record an event: prompt edit test_pass test_fail commit
                            turn_end needs_input rate_limited [--agent a] [--project p] [--minutes n]
-  bugpatch setup           one guided step: hooks + Claude Code statusline + tmux key
+  bugpatch setup           guided setup: finds your agents, then hooks, statusline, tmux key
   bugpatch hooks install   add live hooks (Claude Code, Codex, Antigravity, Aider, OpenCode) [--yes] [--dry-run]
   bugpatch hooks remove    restore exactly what was there
   bugpatch remind          wait for dawn (tokens back), notify, exit
@@ -82,17 +82,19 @@ examples:
   npm test && bugpatch emit test_pass || bugpatch emit test_fail
   bugpatch emit rate_limited --agent gemini --minutes 45
 `,
-  setup: `bugpatch setup: everything in one go, shown as a diff first.
+  setup: `bugpatch setup: a short guided setup. Each change is shown as a diff and asked about first.
 
-  · live hooks for every agent found (same as bugpatch hooks install)
-  · the Claude Code statusline (only if you don't already have one)
-  · a tmux key: prefix + B opens bugpatch in a side pane (if you use tmux)
+  1. your coding agents: what it found (every Claude Code folder: ~/.claude, ~/.claude-*,
+     CLAUDE_CONFIG_DIR), and a path for one it missed
+  2. live hooks for every agent found (same as bugpatch hooks install)
+  3. the Claude Code statusline, with a ▶ play link (only if you don't already have one)
+  4. a tmux key: prefix + B opens bugpatch in a side pane (if you use tmux)
 
 Undo all of it: bugpatch hooks remove
 
 options:
   --dry-run   show what would change, change nothing
-  --yes       don't ask
+  --yes       take everything it found, without asking
 
 examples:
   bugpatch setup --dry-run

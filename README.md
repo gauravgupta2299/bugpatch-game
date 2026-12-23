@@ -63,7 +63,7 @@ The repository is served over HTTPS from GitHub Pages but isn't signed yet (`tru
 2. Run `bugpatch`. You'll see one garden bed per project your agents have worked on.
 3. Press `b` to play. When your agent finishes a turn, a card pops up: *"claude finished · my-app"*, with **Enter** to keep playing or **b** to go back to your agent.
    In Claude Code, the statusline offers **▶ play** while your agent works: Cmd+click (Ctrl+click on Windows/Linux) opens the game in your browser, which pauses and brings your terminal back when the agent finishes. (macOS Terminal.app can't click links; there it says `play: bugpatch`. Turn it off: `bugpatch config playLink off`.)
-4. Optional: `bugpatch setup` makes that pause instant (otherwise it notices within a couple of seconds from the logs), adds the Claude Code statusline and a tmux key. It shows every change first; `bugpatch hooks remove` undoes it.
+4. Optional: `bugpatch setup` walks you through connecting your agents: it lists what it found (every Claude Code folder, Codex, Antigravity, Aider, OpenCode), asks for any folder it missed, then asks before each step: live hooks (instant pause), the Claude Code statusline and a tmux key. It shows every change first; `bugpatch hooks remove` undoes it.
 
 Works out of the box with **Claude Code** and **Codex** (it reads their session logs). `bugpatch setup` also connects **Antigravity** (Gemini CLI's successor), **Aider** and **OpenCode** through their own hook settings. Any other tool or script can join in with `bugpatch emit` (see [docs/ADAPTERS.md](docs/ADAPTERS.md)).
 
@@ -181,7 +181,7 @@ Terminals can't play audio, so bugpatch writes tiny synthesized WAV effects to i
 | `bugpatch pane` | Open bugpatch in a split pane (tmux / Zellij) |
 | `bugpatch status --line` | One-line status for statuslines, tmux bars and prompt themes |
 | `bugpatch emit <kind>` | Record an event: `prompt edit test_pass test_fail commit turn_end needs_input rate_limited` (`--agent`, `--project`, `--minutes`) |
-| `bugpatch setup` | One guided step: hooks, the Claude Code statusline and a tmux key, as a diff first |
+| `bugpatch setup` | Guided setup: finds your agents, then asks before hooks, the statusline and a tmux key (each shown as a diff) |
 | `bugpatch hooks install` / `remove` / `status` | Live hooks for Claude Code, Codex, Antigravity, Aider and OpenCode, with backup and diff |
 | `bugpatch greet` | "Your garden grew 3 blooms while you were away": Claude Code shows it when a session starts |
 | `bugpatch remind` | Wait in the background for dawn (tokens back), notify once, exit |

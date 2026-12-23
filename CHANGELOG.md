@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- **`bugpatch setup` is a guided setup.** It lists the agents it found (every Claude Code folder, Codex, Antigravity, Aider, OpenCode, tmux), takes a path for a Claude Code folder it missed, and asks before each step: live hooks, the statusline, the tmux key. Hooks and the statusline now go into **every** Claude Code folder, not only the one your shell names.
 - Each garden bed says how much fruit is ripe in words ("5 ripe"), and the statusline names every agent on a long turn ("claude + codex working 3m").
 - Garden layout: in a tall pane the beds sit in the middle instead of at the top above empty sky; in a short pane (around 14 rows) the sky shrinks so the beds still show.
 - **Play from Claude Code.** While your agent works, the Claude Code statusline shows **▶ play**: Cmd+click (Ctrl+click) opens the game in your browser, served by a local background server that starts on first need, saves the garden only while a page is open, and stops after 20 idle minutes. `bugpatch config playLink off` turns it off.

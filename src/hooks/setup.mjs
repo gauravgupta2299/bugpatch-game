@@ -1,0 +1,76 @@
+// `bugpatch setup`: a short guided setup. 1) shows the coding agents it found (and takes a Claude Code
+// folder it missed), then asks before each change: 2) live hooks, 3) the Claude Code statusline, 4) a tmux
+// key. Every change is shown as a diff first, backed up, and undone by `bugpatch hooks remove`.
+// --yes takes everything found without asking; --dry-run shows it all and changes nothing.
+import fs from 'node:fs';
+import path from 'node:path';
+import readline from 'node:readline';
+import { claudeDirs, isClaudeDir } from '../agents.mjs';
+import { loadConfig, writeConfig } from '../store.mjs';
+import { onPath } from '../proc.mjs';
+import { planInstall, applyInstall, diff } from './install.mjs';
+
+const askLine = q => new Promise(ok => { const rl = readline.createInterface({ input: process.stdin, output: process.stdout }); rl.question(q, a => { rl.close(); ok(a); }); });
+const exists = f => { try { fs.statSync(f); return true; } catch { return false; } };
+const hasTmux = P => exists(P.tmux) || exists(P.tmuxXdg) || onPath('tmux');
+const countDirs = d => { try { return fs.readdirSync(d, { withFileTypes: true }).filter(e => e.isDirectory()).length; } catch { return 0; } };
+
+function found(P) {
+  const t = d => (d.startsWith(P.home + path.sep) ? '~' + d.slice(P.home.length) : d);
+  const rows = claudeDirs(P).map(({ dir, real, aliases }) => {
+    const n = countDirs(path.join(real, 'projects'));
+    return ['✓', 'Claude Code', t(dir), `${n ? `${n} project${n > 1 ? 's' : ''}` : 'no projects yet'}${aliases.length ? ` · also reached as ${aliases.map(t).join(', ')}` : ''}`];
+  });
+  if (!rows.length) rows.push(['·', 'Claude Code', 'not found', `(hooks would go in ${t(P.claude)})`]);
+  for (const [name, f] of [['Codex', P.codex], ['Antigravity', P.antigravity], ['Aider', P.aider], ['OpenCode', P.opencode]]) {
+    rows.push(exists(f) ? ['✓', name, t(f), ''] : ['·', name, 'not found', `(looked for ${t(f)})`]);
+  }
+  rows.push(hasTmux(P) ? ['✓', 'tmux', '', ''] : ['·', 'tmux', 'not found', '']);
+  return rows.map(([m, n, w, x]) => `  ${m} ${n.padEnd(12)} ${w.padEnd(w.length > 24 ? w.length : 24)} ${x}`.trimEnd());
+}
+
+// A folder named by hand: kept in config (claudeDirs) so logs are read from it and hooks go in it.
+function addClaudeDir(P, input) {
+  const dir = path.resolve(input.replace(/^~(?=$|[\\/])/, P.home));
+  if (!isClaudeDir(dir)) return `  ✗ ${dir} is not a Claude Code folder (it has no settings.json or projects/)`;
+  const cfg = loadConfig(P.config), list = Array.isArray(cfg.claudeDirs) ? cfg.claudeDirs : [];
+  if (!list.includes(dir)) writeConfig(P.config, { ...cfg, claudeDirs: [...list, dir] });
+  return `  ✓ added ${dir}`;
+}
+
+export async function setupWizard(P, flags = {}, { ask = askLine, log = console.log, tty = !!process.stdin.isTTY } = {}) {
+  const dry = !!flags['dry-run'], yes = !!flags.yes;
+  if (!tty && !yes && !dry) { log('bugpatch setup asks before each change: run it in a terminal, or with --yes (or --dry-run to look first).'); return 1; }
+  log('bugpatch setup · 1/4  your coding agents');
+  for (const l of found(P)) log(l);
+  if (!yes && !dry) {
+    for (;;) {
+      const a = String(await ask('  A Claude Code folder I missed? Type its path, or press Enter to go on: ')).trim();
+      if (!a) break;
+      log(addClaudeDir(P, a));
+    }
+  }
+  const steps = [
+    ['2/4  live hooks: your run pauses the moment an agent finishes', {}],
+    ['3/4  the Claude Code statusline: garden stats and a ▶ play link while your agent works', { statusline: true }],
+    ['4/4  a tmux key: prefix + B opens bugpatch beside your agent', { extras: ['tmux'] }],
+  ];
+  if (dry) steps.splice(0, 3, ['everything setup would change', { statusline: true, extras: ['tmux'] }]);
+  for (const [title, opts] of steps) {
+    log(`\n${dry ? '' : 'bugpatch setup · '}${title}`);
+    const plan = planInstall(P, opts);
+    if (plan.error) { log(`  bugpatch: ${plan.error}`); return 1; }
+    for (const n of plan.notes || []) log(`  (${n})`);
+    if (!plan.changes.length) { log(opts.extras && !hasTmux(P) ? '  tmux isn\'t installed here: nothing to do.' : '  already set up.'); continue; }
+    for (const c of plan.changes) log(`\n  ${c.label}: ${c.file}\n${diff(c.before, c.after).replace(/^/gm, '    ')}`);
+    if (dry) continue;
+    if (!yes && !/^(y(es)?)?$/i.test(String(await ask('\n  apply? backups are written next to each file. [Y/n] ')).trim())) { log('  skipped.'); continue; }
+    applyInstall(P, plan);
+    const tm = plan.changes.find(c => c.agent === 'tmux');
+    log(tm ? `  done. Reload tmux: tmux source-file ${tm.file}  then press prefix + B.` : '  done.');
+  }
+  if (dry) { log('\n(dry run: nothing was changed)'); return 0; }
+  log('\nUndo any of it: bugpatch hooks remove   ·   run this again any time: bugpatch setup');
+  log('play now: bugpatch   ·   in a side pane: bugpatch pane   ·   in a browser: bugpatch web');
+  return 0;
+}

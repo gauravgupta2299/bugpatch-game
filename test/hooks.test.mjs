@@ -88,9 +88,9 @@ test('backups are written before files change', () => {
 });
 test('hooksStatus reports each agent', () => {
   const { P, toml } = setup();
-  assert.match(hooksStatus(P), /claude: not installed/);
+  assert.match(hooksStatus(P), /claude \(.*\): not installed/);
   fs.writeFileSync(toml, CODEX); install(P);
-  assert.match(hooksStatus(P), /claude: installed/); assert.match(hooksStatus(P), /codex: installed/);
+  assert.match(hooksStatus(P), /claude \(.*\): installed/); assert.match(hooksStatus(P), /codex: installed/);
 });
 test('TOML string arrays parse both quote styles and escapes', () => {
   assert.deepEqual(parseTomlStrings(`["/a b", 'c\\d', "e\\"f"]`), ['/a b', 'c\\d', 'e"f']);
@@ -237,4 +237,16 @@ test('opencode: a plugin file the user changed is left alone on remove', () => {
   const f = path.join(P.opencode, 'plugins', 'bugpatch.js');
   fs.appendFileSync(f, '\n// mine\n'); removeHooks(P);
   assert.ok(fs.readFileSync(f, 'utf8').includes('// mine'));
+});
+
+test('hooks go into every Claude Code folder, and remove takes them out of every one', () => {
+  const { d, P } = setup();
+  const work = path.join(d, '.claude-work'); fs.mkdirSync(work); fs.writeFileSync(path.join(work, 'settings.json'), '{\n  "model": "x"\n}\n');
+  const plan = install(P);
+  const files = plan.changes.filter(c => c.agent.startsWith('claude')).map(c => c.file).sort();
+  assert.deepEqual(files, [path.join(P.claude, 'settings.json'), path.join(work, 'settings.json')].sort());
+  assert.match(fs.readFileSync(path.join(work, 'settings.json'), 'utf8'), /emit turn_end --agent claude/);
+  assert.match(hooksStatus(P), /claude \(.*\.claude-work\): installed/);
+  removeHooks(P);
+  assert.equal(fs.readFileSync(path.join(work, 'settings.json'), 'utf8'), '{\n  "model": "x"\n}\n');
 });

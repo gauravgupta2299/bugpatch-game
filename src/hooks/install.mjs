@@ -75,15 +75,14 @@ export function diff(a, b) {
 
 const ask = q => new Promise(ok => { const rl = readline.createInterface({ input: process.stdin, output: process.stdout }); rl.question(q, a => { rl.close(); ok(/^y(es)?$/i.test(a.trim())); }); });
 
-export async function hooksCommand(P, pos, flags, { setup = false } = {}) {
+export async function hooksCommand(P, pos, flags) {
   const sub = pos[0] || 'status';
   if (sub === 'status') { console.log(hooksStatus(P)); return 0; }
   if (sub !== 'install' && sub !== 'remove') { console.error('usage: bugpatch hooks install|remove|status [--yes] [--dry-run]'); return 2; }
-  if (setup) console.log('bugpatch setup: live hooks for your agents, the Claude Code statusline and a tmux key (prefix + B).\nEverything is shown first, backed up, and undone by: bugpatch hooks remove');
-  const plan = sub === 'install' ? planInstall(P, setup ? { statusline: true, extras: ['tmux'] } : {}) : planRemove(P);
+  const plan = sub === 'install' ? planInstall(P) : planRemove(P);
   if (plan.error) { console.error(`bugpatch: ${plan.error}`); return 1; }
   for (const n of plan.notes || []) console.log(`(${n})`);
-  if (!plan.changes.length) { console.log(sub === 'install' ? (setup ? 'everything is already set up.' : 'hooks are already installed.') : 'no bugpatch hooks found.'); return 0; }
+  if (!plan.changes.length) { console.log(sub === 'install' ? 'hooks are already installed.' : 'no bugpatch hooks found.'); return 0; }
   for (const c of plan.changes) console.log(`\n${c.label}: ${c.file}\n${c.deleteFile ? '(file created by bugpatch: will be deleted)' : diff(c.before, c.after)}`);
   if (flags['dry-run']) { console.log('\n(dry run: nothing was changed)'); return 0; }
   if (!flags.yes) {
@@ -92,7 +91,5 @@ export async function hooksCommand(P, pos, flags, { setup = false } = {}) {
   }
   if (sub === 'install') applyInstall(P, plan); else removeHooks(P);
   console.log(sub === 'install' ? '\ndone. Your next agent turn will pause bugpatch the moment it ends. Undo: bugpatch hooks remove' : '\nremoved. Everything else was left as it was.');
-  if (setup && plan.changes.some(c => c.agent === 'tmux')) console.log('tmux: reload with  tmux source-file ' + plan.changes.find(c => c.agent === 'tmux').file + '  then press prefix + B.');
-  if (setup) console.log('play now: bugpatch   ·   in a side pane: bugpatch pane   ·   in a browser: bugpatch web');
   return 0;
 }

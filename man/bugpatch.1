@@ -56,9 +56,14 @@ Options:
 Prints nothing and always exits 0.
 .TP
 .B setup
-One guided step: live hooks, the Claude Code statusline (if you have none)
-and a tmux key (prefix + B opens a side pane).
-Shown as a diff first; undone by
+A short guided setup: lists the coding agents it found (every Claude Code
+folder: ~/.claude, ~/.claude-*, CLAUDE_CONFIG_DIR) and takes a path for one it
+missed, then asks before each step: live hooks, the Claude Code statusline (if
+you have none) and a tmux key (prefix + B opens a side pane).
+Each change is shown as a diff first;
+.B \-\-yes
+takes everything without asking;
+undone by
 .BR "bugpatch hooks remove" .
 .TP
 .BR hooks " install|remove|status"
