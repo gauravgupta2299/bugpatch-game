@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+## 0.1.1 (2026-12-23)
+
 - Releases publish to npm from CI through trusted publishing, with provenance (which commit and workflow built each version), and are tagged only after every build passed.
 
 ## 0.1.0 (2026-12-23)
