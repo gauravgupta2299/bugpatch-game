@@ -40,9 +40,9 @@ test('in a terminal without clickable links, it says how to play instead', () =>
 
 test('two refreshes at once start one server: the second sees the start under way and waits for nothing', () => {
   const P = setup(); let spawned = 0;
-  const t0 = Date.now();
   assert.equal(playLink(P, { spawn: () => { spawned++; }, waitMs: 50 }), null);
-  assert.equal(playLink(P, { spawn: () => { spawned++; }, waitMs: 500 }), null);
+  const t1 = Date.now();
+  assert.equal(playLink(P, { spawn: () => { spawned++; }, waitMs: 5000 }), null);
   assert.equal(spawned, 1);
-  assert.ok(Date.now() - t0 < 400, 'the second refresh did not wait');
+  assert.ok(Date.now() - t1 < 2500, 'the second refresh did not wait for a server');
 });
