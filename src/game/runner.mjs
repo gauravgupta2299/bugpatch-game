@@ -96,7 +96,7 @@ function collect(g, e) {
   addScore(g, base, e.x, e.y - 2);
 }
 function applyPower(g, k) {
-  say(g, POWERS[k].label);
+  say(g, POWERS[k].label); g.picked = (g.picked || 0) + 1;
   if (k === 'heart') g.lives = Math.min(g.maxLives, g.lives + 1);
   else if (k === 'shield') g.fx.shield = 15;
   else if (k === 'magnet') g.fx.magnet = 10;

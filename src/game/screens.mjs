@@ -12,7 +12,7 @@ const fmtClock = ts => new Date(ts).toLocaleTimeString([], { hour: '2-digit', mi
 // ───────────────────────────── drawing ─────────────────────────────
 export function drawGame(cv, g, now, { forceNight = false } = {}) {
   const W = cv.w, H = cv.h >> 1, gY = cv.h - 6, ch = g.ch, [cw, chh] = charSize(g);
-  cv.ox = g.shake > 0 ? Math.round(rnd(-1.5, 1.5)) : 0;
+  cv.ox = g.shake > 0 ? (hash(Math.floor(now / 40)) % 3) - 1 : 0; // deterministic shake
   const sk = drawWorld(cv, g.cam, now, gY, { forceNight, gardenPlants: g.garden });
   for (const s of g.streaks) cv.rect(s.x, s.y, s.len, 1, lerp(sk.bot, 0xffffff, 0.6), '-');
   const fr = Math.floor(now / 140) % 2;

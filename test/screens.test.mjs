@@ -42,3 +42,7 @@ test('no screen throws on a tiny 20x8 pane', () => {
   const g = game(20, 8);
   for (const f of [cv => drawGame(cv, g, T), cv => drawGameOver(cv, { ...g, over: true }, T, { nectar: 0, newBest: false }), cv => drawSelect(cv, 0, T, {}, 'b'), cv => drawGarden(cv, view({ beds: [bed] }), T, 3, 'hi')]) f(mk(20, 8));
 });
+test('screen shake after a hit draws without throwing', () => {
+  const g = game(); g.shake = 0.3; g.flash = 0.2; g.flashCol = 0xff2d2d;
+  drawGame(mk(100, 30), g, T);
+});

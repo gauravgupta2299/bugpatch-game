@@ -1,0 +1,32 @@
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { freshSave } from '../src/store.mjs';
+import { applyEvents } from '../src/world.mjs';
+import { gameFor, finishGame, gardenView } from '../src/glue.mjs';
+
+const T0 = Date.parse('2026-12-16T10:00:00Z');
+const seeded = () => { const s = freshSave(); applyEvents(s, [{ t: T0, agent: 'claude', project: 'proj', kind: 'prompt' }, { t: T0 + 1, agent: 'claude', project: 'proj', kind: 'commit' }]); return s; };
+
+test('a run flies over the most recent bed with plants', () => {
+  const g = gameFor(seeded(), 0);
+  assert.equal(g.bedName, 'proj'); assert.equal(g.garden.length, 1);
+  assert.equal(gameFor(freshSave(), 1).bedName, 'practice bed');
+});
+test('finishing pays score/25 nectar, records the best and feeds real plants, once', () => {
+  const s = seeded(), g = gameFor(s, 2), g0 = s.beds.proj.plants[0].g;
+  g.score = 260; g.caught = 4; g.over = true;
+  assert.deepEqual(finishGame(g, s), { nectar: 10, newBest: true });
+  assert.equal(s.nectar, 10); assert.equal(s.bests.nox, 260); assert.equal(s.totals.caught, 4);
+  assert.ok(s.beds.proj.plants[0].g > g0);
+  finishGame(g, s); assert.equal(s.nectar, 10);
+  const g2 = gameFor(s, 2); g2.score = 100;
+  assert.equal(finishGame(g2, s).newBest, false);
+});
+test('gardenView summarises beds without leaking the save', () => {
+  const s = seeded(); s.beds.proj.plants[0].g = 4;
+  const v = gardenView(s, T0 + 1000, {});
+  assert.equal(v.beds[0].name, 'proj'); assert.equal(v.beds[0].fruit, 1); assert.equal(v.beds[0].agent, 'claude');
+  assert.deepEqual(Object.keys(v.totals).sort(), ['compost', 'seeds', 'sun', 'water']);
+  assert.equal(v.night, null);
+  assert.ok(gardenView(s, T0, { demoAt: T0 }).night);
+});

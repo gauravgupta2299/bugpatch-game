@@ -44,9 +44,9 @@ function onPath(cmd) {
 }
 
 function pickPlayer(platform, which) {
-  if (platform === 'darwin') return which('afplay') ? f => ['afplay', [f]] : null;
-  if (platform === 'win32') return f => ['powershell', ['-NoProfile', '-c', `(New-Object Media.SoundPlayer '${f.replace(/'/g, "''")}').PlaySync()`]];
-  for (const p of ['paplay', 'pw-play', 'aplay']) if (which(p)) return f => [p, p === 'aplay' ? ['-q', f] : [f]];
+  if (platform === 'darwin') return which('afplay') ? Object.assign(f => ['afplay', [f]], { label: 'afplay' }) : null;
+  if (platform === 'win32') return Object.assign(f => ['powershell', ['-NoProfile', '-c', `(New-Object Media.SoundPlayer '${f.replace(/'/g, "''")}').PlaySync()`]], { label: 'powershell' });
+  for (const p of ['paplay', 'pw-play', 'aplay']) if (which(p)) return Object.assign(f => [p, p === 'aplay' ? ['-q', f] : [f]], { label: p });
   return null;
 }
 
@@ -62,6 +62,7 @@ export function createSound({ dir, enabled = true, ssh = false, platform = proce
   };
   const api = {
     available: !!player,
+    player: player ? player.label : null,
     enabled: enabled && !!player,
     setEnabled(on) { api.enabled = !!on && !!player; },
     play(name) {
