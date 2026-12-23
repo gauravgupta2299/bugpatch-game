@@ -30,9 +30,9 @@ function backupName(file) {
   return name;
 }
 
-export function planInstall(P, { node = stableNode(), bin = BIN, notify = NOTIFY, statusline = false, extras = [] } = {}) {
+export function planInstall(P, { node = stableNode(), bin = BIN, notify = NOTIFY, statusline = false, extras = [], step = null } = {}) {
   if (/[\\/]_npx[\\/]/.test(bin)) return { error: 'bugpatch is running from a temporary npx cache, so hooks would break when it is cleaned. Install it first: npm i -g bugpatch', changes: [] };
-  return planAdapters(P, node, bin, { notify, statusline, extras });
+  return planAdapters(P, node, bin, { notify, statusline, extras, step });
 }
 
 function writeWithBackup(file, before, after) {

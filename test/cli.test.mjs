@@ -151,7 +151,7 @@ test('setup --yes applies everything; hooks remove takes it all back', () => {
   fs.writeFileSync(path.join(d, '.tmux.conf'), 'set -g mouse on\n');
   assert.equal(run('setup', '--yes').status, 0);
   const s = JSON.parse(fs.readFileSync(path.join(env.CLAUDE_CONFIG_DIR, 'settings.json'), 'utf8'));
-  assert.match(s.statusLine.command, /bugpatch\.mjs" status --line$/);
+  assert.match(s.statusLine.command, /bugpatch\.mjs" status --line --link$/);
   assert.match(s.hooks.SessionStart[0].hooks[0].command, /bugpatch\.mjs" greet --json$/);
   assert.match(fs.readFileSync(path.join(d, '.tmux.conf'), 'utf8'), /^bind-key B split-window -h -l 45% '.*bugpatch\.mjs.*' # bugpatch$/m);
   assert.equal(run('hooks', 'remove', '--yes').status, 0);
@@ -217,4 +217,15 @@ test('emit --json (agent hooks) names the project from the cwd the agent sends o
   const ws = spawnSync(process.execPath, [BIN, 'emit', 'edit', '--agent', 'antigravity', '--json'], { env, cwd: os.tmpdir(), input: JSON.stringify({ cwd: '', workspacePaths: [repo] }), encoding: 'utf8' });
   assert.equal(ws.status, 0);
   assert.equal(JSON.parse(fs.readFileSync(path.join(env.BUGPATCH_HOME, 'events.jsonl'), 'utf8').trim().split('\n').pop()).project, 'my-repo');
+});
+
+test('status --line never prints a link or starts a server unless asked (--link, as the Claude Code statusline is set up)', () => {
+  const { env } = sandbox();
+  const now = Date.now();
+  fs.mkdirSync(env.BUGPATCH_HOME, { recursive: true });
+  fs.writeFileSync(path.join(env.BUGPATCH_HOME, 'events.jsonl'), JSON.stringify({ t: now - 45e3, agent: 'aider', project: 'demo', kind: 'prompt' }) + '\n');
+  const r = spawnSync(process.execPath, [BIN, 'status', '--line'], { env, encoding: 'utf8' });
+  assert.match(r.stdout, /aider working/);
+  assert.doesNotMatch(r.stdout, /\x1b\]8;;/);
+  assert.equal(fs.existsSync(path.join(env.BUGPATCH_HOME, 'web.json.starting')), false);
 });

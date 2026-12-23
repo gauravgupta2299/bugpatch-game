@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+- **Codex gets the same care as Claude Code:** every Codex folder (`CODEX_HOME`, `~/.codex`, `~/.codex-*`) is read and can get the notify hook, each chaining to its own previous notifier.
+- Antigravity events are named after the project the agent sends (its `cwd`), not the folder the hook happens to run in.
+- Patch watches over the garden from the corner of the sky.
+- After upgrading, run `bugpatch setup` once: the Claude Code statusline gets the ▶ play link (`status --line --link`; plain `status --line` in shell prompts and tmux never prints a link or starts a server).
 - **`bugpatch setup` is a guided setup.** It lists the agents it found (every Claude Code folder, Codex, Antigravity, Aider, OpenCode, tmux), takes a path for a Claude Code folder it missed, and asks before each step: live hooks, the statusline, the tmux key. Hooks and the statusline now go into **every** Claude Code folder, not only the one your shell names.
 - Each garden bed says how much fruit is ripe in words ("5 ripe"), and the statusline names every agent on a long turn ("claude + codex working 3m").
 - Garden layout: in a tall pane the beds sit in the middle instead of at the top above empty sky; in a short pane (around 14 rows) the sky shrinks so the beds still show.

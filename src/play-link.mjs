@@ -17,14 +17,22 @@ export function runningWeb(P) {
   } catch { return null; }
 }
 
+const STARTING_MS = 15e3;
+// Only one statusline refresh starts the server: the marker is created exclusively; a stale one is replaced.
+function claimStart(P) {
+  const f = `${P.web}.starting`;
+  try { if (Date.now() - fs.statSync(f).mtimeMs < STARTING_MS) return false; fs.unlinkSync(f); } catch { }
+  try { fs.mkdirSync(P.state, { recursive: true }); fs.closeSync(fs.openSync(f, 'wx')); return true; } catch { return false; }
+}
 const startBackground = () => spawnChild(process.execPath, [BIN, 'web', '--background'], { detached: true, stdio: 'ignore' }).unref();
 const sleep = ms => Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, ms);
 
 // The link text, or null when the server isn't up yet (the statusline's next refresh shows it).
-export function playLink(P, { env = process.env, spawn = startBackground, waitMs = 600 } = {}) {
+export function playLink(P, { env = process.env, spawn = startBackground, waitMs = 600, claim = claimStart } = {}) {
   if (NO_LINKS.has(env.TERM_PROGRAM)) return 'play: bugpatch';
   let w = runningWeb(P);
   if (!w) {
+    if (!claim(P)) return null; // another refresh is starting it
     spawn();
     for (let t = 0; !w && t < waitMs; t += 50) { sleep(50); w = runningWeb(P); }
   }

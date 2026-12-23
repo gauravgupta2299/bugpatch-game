@@ -139,6 +139,16 @@ export const SCENERY = {
 
 
 // ───────────────────────────── mascot ─────────────────────────────
+// Patch, small: the garden's corner badge (same palette as MASCOT below).
+export const MASCOT_MINI = [
+  '..G.L..',
+  '...s...',
+  '..KKK..',
+  '.RRKRR.',
+  'RKRKRKR',
+  '.RRKRR.',
+  '.K...K.',
+];
 // Patch: a ladybug with a sprout. The logo, the browser favicon, and the garden's caretaker.
 export const MASCOT = {
   spr: [

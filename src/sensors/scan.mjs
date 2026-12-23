@@ -7,7 +7,7 @@ import { readManual } from './manual.mjs';
 import { claudeDirs, codexDirs } from '../agents.mjs';
 import { printable } from '../game/text.mjs';
 
-import { HISTORY_DAYS } from '../world.mjs';
+import { HISTORY_DAYS, LOG_AGENTS } from '../world.mjs';
 export { HISTORY_DAYS };
 
 // keepDir(path) lets a caller skip whole folders (e.g. Codex's dated folders older than the history window).
@@ -73,8 +73,6 @@ export function claudeProjectRoots(P) {
   return [...roots];
 }
 const realOr = f => { try { return fs.realpathSync(f); } catch { return f; } };
-// Agents whose logs bugpatch reads: their hooks' events only time a turn (the log already counts the work).
-const LOGGED = new Set(['claude', 'codex']);
 
 // Older saves keyed positions by absolute path with a bare offset: re-key them, keep the offset.
 function migrate(cursors) {
@@ -110,14 +108,22 @@ export function scanAll(save, P, mem, { inboxMax = 256 * 1024, rotate = false } 
   migrate(save.cursors);
   const evs = [], seen = new Set([keyOf(P.events)]);
   const read = (f, s) => { seen.add(keyOf(f)); return readNewLines(f, save.cursors, s); };
-  for (const root of claudeProjectRoots(P)) for (const f of listJsonl(root, 1)) evs.push(...claudeEvents(f, read(f, since), mem));
+  // A session's log has a unique file name: the same name in a second folder is a copy (a backup), skipped.
+  const sessions = new Set(), fresh = f => { const n = path.basename(f); if (sessions.has(n)) return false; sessions.add(n); return true; };
+  for (const root of claudeProjectRoots(P)) for (const f of listJsonl(root, 1)) if (fresh(f)) evs.push(...claudeEvents(f, read(f, since), mem));
   for (const { real } of codexDirs(P)) {
-    const sessions = path.join(real, 'sessions');
-    for (const f of listJsonl(sessions, 4, recentDir(sessions, new Date(since).toISOString().slice(0, 10)))) evs.push(...codexEvents(f, read(f, since), mem));
+    const dir = path.join(real, 'sessions');
+    for (const f of listJsonl(dir, 4, recentDir(dir, new Date(since).toISOString().slice(0, 10)))) if (fresh(f)) evs.push(...codexEvents(f, read(f, since), mem));
   }
   const inbox = [...readManual(read(P.events, 0)), ...(rotate ? readManual(rotateInbox(P, save.cursors, inboxMax)) : [])];
-  for (const e of inbox) evs.push(LOGGED.has(e.agent) && e.kind === 'prompt' ? { ...e, echo: true } : e);
-  for (const k of Object.keys(save.cursors)) if (!seen.has(k)) delete save.cursors[k];
+  for (const e of inbox) evs.push(LOG_AGENTS.has(e.agent) && e.kind === 'prompt' ? { ...e, echo: true } : e);
+  // A position not seen this scan may belong to a folder only another shell can see (CLAUDE_CONFIG_DIR):
+  // keep it, stamped with the day, and drop it once unseen for the whole history window (its log is gone).
+  const today = Math.floor(Date.now() / 864e5);
+  for (const [k, c] of Object.entries(save.cursors)) {
+    if (seen.has(k)) { if (c.l != null) delete c.l; continue; }
+    if (c.l == null) c.l = today; else if (today - c.l > HISTORY_DAYS) delete save.cursors[k];
+  }
   for (const e of evs) { e.agent = label(e.agent, 'manual'); e.project = label(e.project, 'unknown'); }
   evs.sort((a, b) => a.t - b.t);
   return evs;

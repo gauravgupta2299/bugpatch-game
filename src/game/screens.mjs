@@ -1,7 +1,7 @@
 // bugpatch: every screen (game, game over, guardian select, garden). Browser-safe:
 // the garden screen takes a plain `view` object, built by whichever front end runs it.
 import { lerp, scale, hash, clamp, drawBig, HUD_BG, WHITE, MUTED, GOLD, GREEN, PINK, SOIL, SOIL_DK, GRASS, PLANK } from './canvas.mjs';
-import { CHARS, ART, POWERS, HEART, PLANT, BASE, SUN, MOON, CLOUD, plantPal, RIPE } from './art.mjs';
+import { CHARS, ART, POWERS, HEART, PLANT, BASE, SUN, MOON, CLOUD, plantPal, RIPE, MASCOT, MASCOT_MINI } from './art.mjs';
 import { drawWorld, BIOMES } from './world-draw.mjs';
 import { TOP, PX, isGood, isHazard, charSize, multiplier, pauseOptions } from './runner.mjs';
 import { fmtDur, fmtDurShort, fmtClock, fmtCountdown } from './text.mjs';
@@ -208,6 +208,7 @@ export function drawGarden(cv, view, now, page, banner) {
   // sky band: sun/moon + countdown
   const PW = 28, PH = 8, gap = 2, RG = 1; // a bed's size in cells; RG: blank rows between bed rows
   const skyRows = clamp(H - 2 - PH, 3, 6), sy = 2, msgRow = Math.min(5, skyRows - 1); // a short pane gives up sky, not beds
+  if (skyRows >= 4) cv.sprite(MASCOT_MINI, 2, 3, MASCOT.pal); // Patch keeps watch over the garden
   if (night) {
     cv.sprite(MOON, W - 9, sy + 2, BASE);
     const left = night.until - now;

@@ -49,13 +49,13 @@ const perHome = (P, agent, base, label, file) => ({ dir, real }) => ({
 });
 const claude = {
   present: () => true, // settings.json is created if missing
-  plan(P, node, bin, { statusline = false } = {}) {
+  plan(P, node, bin, { statusline = false, hooks = true } = {}) {
     const f = this.file(P), before = read(f);
     const { obj: s, bad } = parseObject(f, before);
     if (bad) return { error: `${bad}; fix it first (nothing was changed)` };
     s.hooks = s.hooks && typeof s.hooks === 'object' ? s.hooks : {};
     let added = 0;
-    for (const [ev, args] of CLAUDE_HOOKS) {
+    for (const [ev, args] of hooks ? CLAUDE_HOOKS : []) {
       const want = cmdLine(node, bin, args);
       const list = Array.isArray(s.hooks[ev]) ? s.hooks[ev] : [];
       const mine = list.filter(isOurs);
@@ -65,7 +65,7 @@ const claude = {
     }
     let note = null;
     if (statusline) {
-      const want = { type: 'command', command: cmdLine(node, bin, 'status --line') };
+      const want = { type: 'command', command: cmdLine(node, bin, 'status --line --link') };
       if (!s.statusLine || (isOurs(s.statusLine) && s.statusLine.command !== want.command)) { s.statusLine = want; added++; }
       else if (!isOurs(s.statusLine)) note = 'you already have a statusline in Claude Code; to show bugpatch in it, add the output of `bugpatch status --line` to your script';
     }
@@ -245,23 +245,31 @@ const tmux = {
 };
 
 export const adaptersFor = P => [
-  ...claudeDirs(P, { forSetup: true }).map(perHome(P, 'claude', claude, 'Claude Code hooks', 'settings.json')),
-  ...codexDirs(P).map(perHome(P, 'codex', codex, 'Codex notify', 'config.toml')),
+  ...claudeDirs(P, { forSetup: true, confirmedOnly: true }).map(perHome(P, 'claude', claude, 'Claude Code hooks', 'settings.json')),
+  ...codexDirs(P, { confirmedOnly: true }).map(perHome(P, 'codex', codex, 'Codex notify', 'config.toml')),
   antigravity, aider, opencode, tmux,
 ];
 
 // Every change to make, with the original bytes to record for each file. An adapter error stops the install.
-export function planAdapters(P, node, bin, { extras = [], ...opts } = {}) {
+// step (setup's wizard asks about each separately): 'hooks' (no statusline, no tmux), 'statusline' (only
+// that), 'tmux' (only that). Without a step: everything asked for by statusline/extras.
+const STEP = {
+  hooks: (a, o) => (a.optIn ? null : { ...o, statusline: false }),
+  statusline: (a, o) => (a.plan === claude.plan ? { ...o, statusline: true, hooks: false } : null),
+  tmux: (a, o) => (a.id === 'tmux' ? o : null),
+};
+export function planAdapters(P, node, bin, { extras = [], step = null, ...all } = {}) {
   const changes = [], notes = [];
   for (const a of adaptersFor(P)) {
-    if (a.optIn && !extras.includes(a.id)) continue;
+    const opts = step ? STEP[step](a, all) : (a.optIn && !extras.includes(a.id) ? null : all);
+    if (!opts) continue;
     if (!a.present(P)) { if (a.missing) notes.push(a.missing); continue; }
     const r = a.plan(P, node, bin, opts);
     if (r.error) return { error: r.error, changes: [], notes };
     if (r.note) notes.push(r.note);
     if (!r.change) continue;
     // Reinstalling over our own earlier install keeps the first recorded original.
-    const rec = record(P, a);
+    const rec = record(P, a, r.change.before);
     const original = rec && a.has(r.change.before) ? rec.text : r.text;
     changes.push({ ...r.change, label: a.label, agent: a.id, original: original ?? null });
   }

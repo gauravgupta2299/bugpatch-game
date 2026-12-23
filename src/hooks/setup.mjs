@@ -15,15 +15,16 @@ const exists = f => { try { fs.statSync(f); return true; } catch { return false;
 const hasTmux = P => exists(P.tmux) || exists(P.tmuxXdg) || onPath('tmux');
 const countDirs = d => { try { return fs.readdirSync(d, { withFileTypes: true }).filter(e => e.isDirectory()).length; } catch { return 0; } };
 
+const tilde = (P, d) => (d.startsWith(P.home + path.sep) ? '~' + d.slice(P.home.length) : d);
 function found(P) {
   const t = d => (d.startsWith(P.home + path.sep) ? '~' + d.slice(P.home.length) : d);
   const rows = [];
   for (const [agent, A] of Object.entries(AGENT_HOMES)) {
     const dirs = agentDirs(P, agent);
-    for (const { dir, real, aliases } of dirs) {
+    for (const { dir, real, aliases, confirmed } of dirs) {
       const n = agent === 'claude' ? countDirs(path.join(real, 'projects')) : null;
       const what = n == null ? '' : n ? `${n} project${n > 1 ? 's' : ''}` : 'no projects yet';
-      rows.push(['✓', A.label, t(dir), [what, aliases.length ? `also reached as ${aliases.map(t).join(', ')}` : ''].filter(Boolean).join(' · ')]);
+      rows.push([confirmed ? '✓' : '?', A.label, t(dir), [what, aliases.length ? `also reached as ${aliases.map(t).join(', ')}` : ''].filter(Boolean).join(' · ')]);
     }
     if (!dirs.length) rows.push(['·', A.label, 'not found', `(looked for ${t(A.env(P))} and ~/${A.base}-*)`]);
   }
@@ -50,6 +51,13 @@ export async function setupWizard(P, flags = {}, { ask = askLine, log = console.
   log('bugpatch setup · 1/4  your coding agents');
   for (const l of found(P)) log(l);
   if (!yes && !dry) {
+    // ? rows: found only by looking. A backup or copy would also match, so ask before connecting each.
+    for (const [agent, A] of Object.entries(AGENT_HOMES)) {
+      for (const d of agentDirs(P, agent).filter(x => !x.confirmed)) {
+        const a = String(await ask(`  Connect ${tilde(P, d.dir)} too? It looks like a ${A.label} folder (say n for a backup or copy). [Y/n] `)).trim();
+        if (/^(y(es)?)?$/i.test(a)) log(addAgentDir(P, d.dir));
+      }
+    }
     for (;;) {
       const a = String(await ask('  A Claude Code or Codex folder I missed? Type its path, or press Enter to go on: ')).trim();
       if (!a) break;
@@ -57,9 +65,9 @@ export async function setupWizard(P, flags = {}, { ask = askLine, log = console.
     }
   }
   const steps = [
-    ['2/4  live hooks: your run pauses the moment an agent finishes', {}],
-    ['3/4  the Claude Code statusline: garden stats and a ▶ play link while your agent works', { statusline: true }],
-    ['4/4  a tmux key: prefix + B opens bugpatch beside your agent', { extras: ['tmux'] }],
+    ['2/4  live hooks: your run pauses the moment an agent finishes', { step: 'hooks' }],
+    ['3/4  the Claude Code statusline: garden stats and a ▶ play link while your agent works', { step: 'statusline' }],
+    ['4/4  a tmux key: prefix + B opens bugpatch beside your agent', { step: 'tmux' }],
   ];
   if (dry) steps.splice(0, 3, ['everything setup would change', { statusline: true, extras: ['tmux'] }]);
   for (const [title, opts] of steps) {
@@ -67,7 +75,7 @@ export async function setupWizard(P, flags = {}, { ask = askLine, log = console.
     const plan = planInstall(P, opts);
     if (plan.error) { log(`  bugpatch: ${plan.error}`); return 1; }
     for (const n of plan.notes || []) log(`  (${n})`);
-    if (!plan.changes.length) { log(opts.extras && !hasTmux(P) ? '  tmux isn\'t installed here: nothing to do.' : '  already set up.'); continue; }
+    if (!plan.changes.length) { log(opts.step === 'tmux' && !hasTmux(P) ? '  tmux isn\'t installed here: nothing to do.' : '  already set up.'); continue; }
     for (const c of plan.changes) log(`\n  ${c.label}: ${c.file}\n${diff(c.before, c.after).replace(/^/gm, '    ')}`);
     if (dry) continue;
     if (!yes && !/^(y(es)?)?$/i.test(String(await ask('\n  apply? backups are written next to each file. [Y/n] ')).trim())) { log('  skipped.'); continue; }

@@ -3,7 +3,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { loadSave, writeSave, loadConfig, writeConfig, acquireLock, releaseLock, BOOL_KEYS } from '../store.mjs';
 import { scanAll, listJsonl, claudeProjectRoots } from '../sensors/scan.mjs';
-import { codexDirs } from '../agents.mjs';
+import { codexDirs, rememberHomes } from '../agents.mjs';
 import { tick, applyEvents, statusLine, plantCounts, totalBlooms, longTurn, activeNight } from '../world.mjs';
 import { detectCaps } from '../term/caps.mjs';
 // status, greet and config run from agent hooks and statuslines: they load only the garden code.
@@ -12,6 +12,7 @@ import { detectCaps } from '../term/caps.mjs';
 // Load the save and catch up on agent logs. Writes only when no app window holds the lock;
 // `edit` changes the save before that write, inside the lock (so no other window's save is overwritten).
 export function refreshedSave(P, { write = true, edit = null } = {}) {
+  try { rememberHomes(P); } catch { }
   const own = write && acquireLock(P.lock);
   try {
     const save = loadSave(P.save), cursors = JSON.stringify(save.cursors);
@@ -25,10 +26,10 @@ export function refreshedSave(P, { write = true, edit = null } = {}) {
 }
 
 // During a long agent turn the statusline offers the game as a link (see src/play-link.mjs).
-export async function status(P) {
+export async function status(P, { link = false } = {}) {
   const save = refreshedSave(P), now = Date.now();
   let play = null;
-  if (loadConfig(P.config).playLink && !activeNight(save, now) && longTurn(save, now)) play = (await import('../play-link.mjs')).playLink(P);
+  if (link && loadConfig(P.config).playLink && !activeNight(save, now) && longTurn(save, now)) play = (await import('../play-link.mjs')).playLink(P);
   return statusLine(save, now, null, { play });
 }
 

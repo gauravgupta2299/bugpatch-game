@@ -45,3 +45,25 @@ test('setup --yes takes everything it found without asking; --dry-run changes no
   assert.equal(asked.length, 0);
   assert.match(fs.readFileSync(path.join(h, '.claude', 'settings.json'), 'utf8'), /statusLine/);
 });
+
+test('setup wizard: a step you decline stays declined (the next step adds only its own change)', async () => {
+  const { h, P } = sandbox();
+  const { ask } = scripted(['', 'n', 'y', 'y']);
+  await setupWizard(P, {}, { ask, log: () => { }, tty: true });
+  const s = fs.readFileSync(path.join(h, '.claude', 'settings.json'), 'utf8');
+  assert.match(s, /statusLine/);
+  assert.doesNotMatch(s, /emit turn_end/, 'hooks were declined');
+  assert.doesNotMatch(fs.readFileSync(path.join(P.codex, 'config.toml'), 'utf8'), /codex-notify/);
+});
+
+test('setup wizard: a folder only found by looking (maybe a backup) is connected only if you say so', async () => {
+  const { h, P } = sandbox();
+  for (const n of ['.claude-work', '.claude-backup']) { fs.mkdirSync(path.join(h, n)); fs.writeFileSync(path.join(h, n, 'settings.json'), '{}\n'); }
+  const { ask, asked } = scripted(['n', 'y', '', 'y', 'n', 'n']); // backup: no · work: yes · no extra path · hooks · no statusline · no tmux
+  const { out, log } = quiet();
+  await setupWizard(P, {}, { ask, log, tty: true });
+  assert.match(out.join('\n'), /\? Claude Code\s+~\/\.claude-backup/);
+  assert.equal(asked.filter(q => /Connect/.test(q)).length, 2);
+  assert.match(fs.readFileSync(path.join(h, '.claude-work', 'settings.json'), 'utf8'), /emit turn_end/);
+  assert.equal(fs.readFileSync(path.join(h, '.claude-backup', 'settings.json'), 'utf8'), '{}\n', 'the backup was left alone');
+});

@@ -6,6 +6,7 @@ import path from 'node:path';
 import { spawnSync } from 'node:child_process';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { paths } from '../src/paths.mjs';
+import { loadConfig, writeConfig } from '../src/store.mjs';
 import { planInstall, applyInstall, removeHooks, hooksStatus, parseTomlStrings } from '../src/hooks/install.mjs';
 
 const ROOT = path.join(path.dirname(fileURLToPath(import.meta.url)), '..');
@@ -242,6 +243,8 @@ test('opencode: a plugin file the user changed is left alone on remove', () => {
 test('hooks go into every Claude Code folder, and remove takes them out of every one', () => {
   const { d, P } = setup();
   const work = path.join(d, '.claude-work'); fs.mkdirSync(work); fs.writeFileSync(path.join(work, 'settings.json'), '{\n  "model": "x"\n}\n');
+  assert.ok(!planInstall(P).changes.some(c => c.file.startsWith(work)), 'only found by looking (could be a backup): not touched until confirmed');
+  writeConfig(P.config, { ...loadConfig(P.config), claudeDirs: [work] }); // as setup does when you say yes
   const plan = install(P);
   const files = plan.changes.filter(c => c.agent.startsWith('claude')).map(c => c.file).sort();
   assert.deepEqual(files, [path.join(P.claude, 'settings.json'), path.join(work, 'settings.json')].sort());
@@ -258,6 +261,7 @@ test('codex: notify goes into every Codex folder; each chains to its own origina
   const out = path.join(d, 'work-out.txt');
   const mine = [process.execPath, '-e', "require('fs').writeFileSync(process.env.OUT, 'work')"];
   fs.writeFileSync(path.join(work, 'config.toml'), `notify = [${mine.map(a => JSON.stringify(a)).join(', ')}]\n`);
+  writeConfig(P.config, { ...loadConfig(P.config), codexDirs: [work] });
   install(P);
   for (const f of [path.join(P.codex, 'config.toml'), path.join(work, 'config.toml')]) assert.match(fs.readFileSync(f, 'utf8'), /codex-notify\.mjs/);
   const r = spawnSync(process.execPath, [NOTIFY, JSON.stringify({ type: 'agent-turn-complete', cwd: '/tmp/r' })], { env: { ...process.env, ...env, CODEX_HOME: work, OUT: out }, encoding: 'utf8' });
