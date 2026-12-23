@@ -52,9 +52,13 @@ export function createSound({ dir, enabled = true, ssh = false, platform = proce
   const player = ssh ? null : pickPlayer(platform, which);
   let live = 0;
   const last = new Map();
+  const ready = new Set(); // files known to exist: no disk check per sound
   const file = name => {
     const f = path.join(dir, `${name}.wav`);
-    if (!fs.existsSync(f)) { fs.mkdirSync(dir, { recursive: true }); fs.writeFileSync(f, synthWav(name)); }
+    if (!ready.has(f)) {
+      if (!fs.existsSync(f)) { fs.mkdirSync(dir, { recursive: true }); fs.writeFileSync(f, synthWav(name)); }
+      ready.add(f);
+    }
     return f;
   };
   let ps = null; // the persistent Windows player

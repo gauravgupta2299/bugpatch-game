@@ -40,7 +40,7 @@ async function main() {
     }
     case 'setup': return (await import('../src/hooks/install.mjs')).hooksCommand(P, ['install'], flags, { setup: true });
     case 'doctor': console.log(await C.doctor(P, flags)); return 0;
-    case 'snapshot': process.stdout.write(C.snapshot(P, flags)); return 0;
+    case 'snapshot': process.stdout.write(await C.snapshot(P, flags)); return 0;
     case 'config': { const r = C.config(P, pos); if (r.out) console.log(r.out); if (r.err) console.error(r.err); return r.code; }
     case 'web': { const { loadConfig } = await import('../src/store.mjs'); return (await import('../src/web/server.mjs')).runWeb({ P, cfg: loadConfig(P.config), flags }); }
     case 'hooks': return (await import('../src/hooks/install.mjs')).hooksCommand(P, pos, flags);

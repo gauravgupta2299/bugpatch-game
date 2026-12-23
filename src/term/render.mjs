@@ -20,13 +20,13 @@ export function createRenderer({ tier, unicode }) {
     return c;
   };
   const sgr = (fg, bg) => (tier === 'none' ? '' : `\x1b[0;${code(fg, false)};${code(bg, true)}m`);
-  let prev = [];
+  // What each cell showed last frame (char code, fg, bg), so only changed cells are rewritten.
+  let pch = null, pfg = null, pbg = null;
   return {
-    reset() { prev = []; },
     frame(cv, full = false) {
       const W = cv.w, H = cv.h >> 1;
       let o = full ? '\x1b[0m\x1b[2J' : '';
-      if (full || prev.length !== W * H) prev = new Array(W * H);
+      if (full || !pch || pch.length !== W * H) { pch = new Uint16Array(W * H); pfg = new Int32Array(W * H).fill(-2); pbg = new Int32Array(W * H); }
       let lf = null, lb = null, cx = -1, cy = -1;
       for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) {
         if (y === H - 1 && x === W - 1) continue; // writing the last cell would scroll the screen
@@ -39,10 +39,10 @@ export function createRenderer({ tier, unicode }) {
           if (cv.a[top] !== ' ') { ch = cv.a[top]; fg = cv.c[top]; } else if (cv.a[bot] !== ' ') { ch = cv.a[bot]; fg = cv.c[bot]; } else { ch = ' '; fg = -1; }
           bg = -1;
         }
-        if (!unicode && ch !== ' ' && !/[\x20-\x7e]/.test(ch)) ch = '#';
-        const key = ch + fg + ',' + bg;
-        if (prev[k] === key) continue;
-        prev[k] = key;
+        let cc = ch.charCodeAt(0);
+        if (!unicode && (cc < 0x20 || cc > 0x7e)) { ch = '#'; cc = 35; }
+        if (pch[k] === cc && pfg[k] === fg && pbg[k] === bg) continue;
+        pch[k] = cc; pfg[k] = fg; pbg[k] = bg;
         if (cy !== y || cx !== x) o += `\x1b[${y + 1};${x + 1}H`;
         if (fg !== lf || bg !== lb) { o += sgr(fg, bg); lf = fg; lb = bg; }
         o += ch; cx = x + 1; cy = y;

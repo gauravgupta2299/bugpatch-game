@@ -5,26 +5,20 @@ import { loadSave, writeSave, loadConfig, writeConfig, acquireLock, releaseLock,
 import { scanAll, listJsonl } from '../sensors/scan.mjs';
 import { tick, applyEvents, statusLine, plantCounts } from '../world.mjs';
 import { detectCaps } from '../term/caps.mjs';
-import { createRenderer } from '../term/render.mjs';
-import { createSound } from '../term/sound.mjs';
-import { Canvas } from '../game/canvas.mjs';
-import { CHARS, stepGame, steer, autopilot } from '../game/runner.mjs';
-import { mulberry32 } from '../game/rng.mjs';
-import { drawGame, drawGameOver, drawSelect, drawGarden } from '../game/screens.mjs';
-import { gameFor, gardenView, targetBedName, lookedIn } from '../glue.mjs';
-import { nectarFor } from '../game/progress.mjs';
-import { rasterize } from '../game/raster.mjs';
+// status, greet and config run from agent hooks and statuslines: they load only the garden code.
+// doctor and snapshot import the game and terminal code when they run.
 
 // Load the save and catch up on agent logs. Writes only when no app window holds the lock;
 // `edit` changes the save before that write, inside the lock (so no other window's save is overwritten).
 export function refreshedSave(P, { write = true, edit = null } = {}) {
   const own = write && acquireLock(P.lock);
   try {
-    const save = loadSave(P.save);
-    applyEvents(save, scanAll(save, P, new Map(), { rotate: own }));
-    tick(save, Date.now());
+    const save = loadSave(P.save), cursors = JSON.stringify(save.cursors);
+    const evs = scanAll(save, P, new Map(), { rotate: own });
+    applyEvents(save, evs);
+    tick(save, Date.now()); // growth since lastTick: skipping a write only defers it, nothing is lost
     if (edit) edit(save);
-    if (own) writeSave(P.save, save);
+    if (own && (edit || evs.length || JSON.stringify(save.cursors) !== cursors)) writeSave(P.save, save);
     return save;
   } finally { if (own) releaseLock(P.lock); }
 }
@@ -64,6 +58,7 @@ export function config(P, pos) {
 }
 
 export async function doctor(P, flags) {
+  const { createSound } = await import('../term/sound.mjs');
   const caps = detectCaps(process.env, flags);
   const save = refreshedSave(P);
   const snd = createSound({ dir: P.sounds, enabled: true, ssh: caps.ssh });
@@ -88,7 +83,11 @@ export async function doctor(P, flags) {
 }
 
 // One frame to stdout, for screenshots and tests. Never writes the save.
-export function snapshot(P, flags) {
+export async function snapshot(P, flags) {
+  const [{ createRenderer }, { Canvas }, { CHARS, stepGame, steer, autopilot }, { mulberry32 }, { drawGame, drawGameOver, drawSelect, drawGarden }, { gameFor, gardenView, targetBedName, lookedIn }, { nectarFor }, { rasterize }] = await Promise.all([
+    import('../term/render.mjs'), import('../game/canvas.mjs'), import('../game/runner.mjs'), import('../game/rng.mjs'),
+    import('../game/screens.mjs'), import('../glue.mjs'), import('../game/progress.mjs'), import('../game/raster.mjs'),
+  ]);
   const caps = detectCaps(process.env, flags);
   const [W, H] = String(flags.size || '100x30').split('x').map(n => Math.max(8, Number(n) || 0));
   const cv = new Canvas(W, H * 2), now = Date.now(), screen = flags.screen || 'garden';

@@ -190,3 +190,19 @@ test('status --line while another window saves leaves the event inbox alone', ()
   assert.equal(run('status', '--line').status, 0);
   assert.equal(fs.statSync(ev).size, line.length * 6000);
 });
+test('status rewrites the save only when something changed', async () => {
+  const { refreshedSave } = await import('../src/cli/commands.mjs');
+  const { paths } = await import('../src/paths.mjs');
+  const d = fs.mkdtempSync(path.join(os.tmpdir(), 'bp-quiet-'));
+  const P = paths({ HOME: d, BUGPATCH_HOME: path.join(d, 's'), CLAUDE_CONFIG_DIR: path.join(d, 'c'), CODEX_HOME: path.join(d, 'x') });
+  const { appendEvent } = await import('../src/sensors/manual.mjs');
+  appendEvent(P.events, { t: Date.now(), agent: 'claude', project: 'p', kind: 'prompt' });
+  refreshedSave(P);
+  const long = new Date('2020-01-01T00:00:00Z');
+  fs.utimesSync(P.save, long, long);
+  refreshedSave(P);
+  assert.equal(fs.statSync(P.save).mtimeMs, long.getTime(), 'nothing new: no write');
+  appendEvent(P.events, { t: Date.now(), agent: 'claude', project: 'p', kind: 'edit' });
+  refreshedSave(P);
+  assert.ok(fs.statSync(P.save).mtimeMs > long.getTime(), 'a new event: written');
+});

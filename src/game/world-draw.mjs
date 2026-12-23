@@ -40,12 +40,13 @@ export function drawWorld(cv, cam, now, gY, { forceNight = false, gardenPlants =
     cv.sprite(CLOUD, x - 10, 2 + (hash(i + 11) % Math.max(1, gY / 3)), { w: [lerp(sk.bot, 0xffffff, 0.8 * L), '~'] });
   }
   // far + mid hills
+  const far = scale(lerp(sk.bot, sk.hill, 0.55), L), ridge = scale(lerp(sk.hill2, 0xffffff, 0.15), L), mid = scale(sk.hill2, L);
   for (let x = 0; x < W; x++) {
     const a = x + cam * 0.1, h1 = Math.round(gY - 20 - (Math.sin(a * 0.03) * 4 + Math.sin(a * 0.071 + 1) * 2));
-    for (let y = h1; y < gY; y++) cv.px(x, y, scale(lerp(sk.bot, sk.hill, 0.55), L), ' ');
+    for (let y = h1; y < gY; y++) cv.px(x, y, far, ' ');
     const b = x + cam * 0.25, h2 = Math.round(gY - 11 - (Math.sin(b * 0.05 + 2) * 3 + Math.sin(b * 0.13) * 1.5));
-    cv.px(x, h2, scale(lerp(sk.hill2, 0xffffff, 0.15), L), ' ');
-    for (let y = h2 + 1; y < gY; y++) cv.px(x, y, scale(sk.hill2, L), ' ');
+    cv.px(x, h2, ridge, ' ');
+    for (let y = h2 + 1; y < gY; y++) cv.px(x, y, mid, ' ');
   }
   // mid props (parallax 0.5): the biome's signature scenery
   const pc = cam * 0.5, T = 16;

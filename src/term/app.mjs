@@ -161,7 +161,7 @@ export function runApp({ mode: startMode, P, caps, cfg, flags }) {
     if (now - lastSave > 15000) { lastSave = now; persist(); }
     if (banner && now > bannerUntil) { banner = null; lastGardenDraw = 0; }
     const [W, H] = size();
-    const cv = new Canvas(W, H * 2);
+    cv = cv && cv.w === W && cv.h === H * 2 ? cv.clear() : new Canvas(W, H * 2); // one canvas, reused every frame
     if (W < 20 || H < 8) {
       drawTiny(cv, 'bugpatch: enlarge pane · q quits'); // a run waits here: it only steps when drawn below
     } else if ((mode === 'game' || mode === 'select' || mode === 'over') && (W < MIN_W || H < MIN_H)) {
@@ -195,6 +195,7 @@ export function runApp({ mode: startMode, P, caps, cfg, flags }) {
     }
     out(renderer.frame(cv, full)); full = false;
   }
+  let cv = null;
   setInterval(frame, 50);
   frame();
 }

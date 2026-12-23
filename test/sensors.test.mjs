@@ -157,3 +157,16 @@ test('scanAll: agent and project names are plain text (no escape sequences), wit
   assert.equal(a.agent, 'x]52;c;Zm9v'); assert.equal(a.project, 'p[2J');
   assert.equal(b.agent, 'manual'); assert.equal(b.project, 'unknown');
 });
+test('codex date folders older than the history window are not walked, and their positions are dropped', async () => {
+  const d = fs.mkdtempSync(path.join(os.tmpdir(), 'bp-old-'));
+  const P = paths({ HOME: d, BUGPATCH_HOME: path.join(d, 's'), CLAUDE_CONFIG_DIR: path.join(d, 'c'), CODEX_HOME: path.join(d, 'x') });
+  const day = t => new Date(t).toISOString().slice(0, 10).split('-');
+  const old = path.join(P.codex, 'sessions', ...day(Date.now() - 90 * 864e5)), recent = path.join(P.codex, 'sessions', ...day(Date.now()));
+  for (const dir of [old, recent]) { fs.mkdirSync(dir, { recursive: true }); fs.writeFileSync(path.join(dir, 'rollout.jsonl'), '{}\n'); }
+  const save = freshSave();
+  save.cursors.deadbeefdeadbeef = { o: 1, i: 1 };
+  scanAll(save, P, new Map());
+  const { keyOf } = await import('../src/sensors/scan.mjs');
+  assert.deepEqual(Object.keys(save.cursors), [keyOf(path.join(recent, 'rollout.jsonl'))]); // nothing for the old folder
+  assert.ok(!('deadbeefdeadbeef' in save.cursors));
+});

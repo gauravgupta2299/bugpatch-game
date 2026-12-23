@@ -8,13 +8,14 @@ import { printable } from '../game/text.mjs';
 
 export const HISTORY_DAYS = 30;
 
-export function listJsonl(root, depth) {
+// keepDir(path) lets a caller skip whole folders (e.g. Codex's dated folders older than the history window).
+export function listJsonl(root, depth, keepDir = () => true) {
   const out = [];
   const walk = (d, n) => {
     let ents; try { ents = fs.readdirSync(d, { withFileTypes: true }); } catch { return; }
     for (const e of ents) {
       const p = path.join(d, e.name);
-      if (e.isDirectory()) { if (n > 0) walk(p, n - 1); }
+      if (e.isDirectory()) { if (n > 0 && keepDir(p)) walk(p, n - 1); }
       else if (e.isFile() && e.name.endsWith('.jsonl')) out.push(p);
     }
   };
@@ -23,7 +24,19 @@ export function listJsonl(root, depth) {
 }
 
 // Positions are stored under a short hash of the path (save.json holds no paths) as { o: offset, i: inode }.
-export const keyOf = file => crypto.createHash('sha1').update(file).digest('hex').slice(0, 16);
+const keys = new Map(); // the app and web server rescan the same paths every 1.5 s
+export const keyOf = file => {
+  let k = keys.get(file);
+  if (!k) { k = crypto.createHash('sha1').update(file).digest('hex').slice(0, 16); keys.set(file, k); }
+  return k;
+};
+
+// Codex files live in sessions/YYYY/MM/DD/: a folder wholly before `sinceDay` holds nothing recent.
+// (Its files' positions are dropped, which keeps the save small; such old sessions are not followed.)
+const recentDir = (root, sinceDay) => dir => {
+  const rel = path.relative(root, dir).split(path.sep).join('-');
+  return !/^\d{4}(-\d{2}){0,2}$/.test(rel) || rel >= sinceDay.slice(0, rel.length);
+};
 
 // Returns complete new lines since the stored position. Never consumes a partial last line.
 // A file that shrank, or was replaced by another file (new inode), is read from the start.
@@ -85,7 +98,8 @@ export function scanAll(save, P, mem, { inboxMax = 256 * 1024, rotate = false } 
   const evs = [], seen = new Set([keyOf(P.events)]);
   const read = (f, s) => { seen.add(keyOf(f)); return readNewLines(f, save.cursors, s); };
   for (const f of listJsonl(path.join(P.claude, 'projects'), 1)) evs.push(...claudeEvents(f, read(f, since), mem));
-  for (const f of listJsonl(path.join(P.codex, 'sessions'), 4)) evs.push(...codexEvents(f, read(f, since), mem));
+  const sessions = path.join(P.codex, 'sessions');
+  for (const f of listJsonl(sessions, 4, recentDir(sessions, new Date(since).toISOString().slice(0, 10)))) evs.push(...codexEvents(f, read(f, since), mem));
   evs.push(...readManual(read(P.events, 0)));
   if (rotate) evs.push(...readManual(rotateInbox(P, save.cursors, inboxMax)));
   for (const k of Object.keys(save.cursors)) if (!seen.has(k)) delete save.cursors[k];

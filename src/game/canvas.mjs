@@ -16,6 +16,7 @@ export const sprSize = s => [s[0].length, s.length];
 // ───────────────────────────── canvas (pixels + text overlay) ─────────────────────────────
 export class Canvas {
   constructor(w, h) { this.w = w; this.h = h; this.c = new Int32Array(w * h); this.a = new Array(w * h).fill(' '); this.ov = new Map(); this.ox = 0; this.oy = 0; }
+  clear() { this.c.fill(0); this.a.fill(' '); this.ov.clear(); this.ox = 0; this.oy = 0; return this; }
   px(x, y, rgb, a = ' ') { x = (x + this.ox) | 0; y = (y + this.oy) | 0; if (x < 0 || y < 0 || x >= this.w || y >= this.h) return; const i = y * this.w + x; this.c[i] = rgb; this.a[i] = a; }
   get(x, y) { x |= 0; y |= 0; return (x < 0 || y < 0 || x >= this.w || y >= this.h) ? 0 : this.c[y * this.w + x]; }
   rect(x, y, w, h, rgb, a = ' ') { for (let j = 0; j < h; j++) for (let i = 0; i < w; i++) this.px(x + i, y + j, rgb, a); }

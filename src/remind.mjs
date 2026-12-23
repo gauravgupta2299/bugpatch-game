@@ -12,14 +12,19 @@ import { notify } from './term/notify.mjs';
 
 const pidFile = P => path.join(P.state, 'remind.pid');
 
-// Current limit, read fresh from the save + any new log lines (never writes the save).
-function nightFromLogs(P) {
-  const save = loadSave(P.save);
-  applyEvents(save, scanAll(save, P, new Map()));
-  return activeNight(save, Date.now());
+// Current limit from the save plus any new log lines (never writes the save). The waiter calls it
+// every 30 s for hours: it keeps the save and positions in memory and reads only what was appended.
+function logWatcher(P) {
+  let save = null;
+  const mem = new Map();
+  return () => {
+    if (!save) save = loadSave(P.save);
+    applyEvents(save, scanAll(save, P, mem));
+    return activeNight(save, Date.now());
+  };
 }
 
-export function startRemind(P, { spawn = nodeSpawn, nightAt = () => nightFromLogs(P), ssh = detectCaps().ssh } = {}) {
+export function startRemind(P, { spawn = nodeSpawn, nightAt = logWatcher(P), ssh = detectCaps().ssh } = {}) {
   if (ssh) return { status: 'ssh' }; // a desktop notification would pop up on the remote machine
   try { const pid = Number(fs.readFileSync(pidFile(P), 'utf8')); if (pid && alive(pid)) return { status: 'already running' }; } catch { }
   const night = nightAt();
@@ -36,7 +41,7 @@ export async function runRemind(P, {
   now = Date.now,
   sleep = ms => new Promise(r => setTimeout(r, ms)),
   notifyFn = m => { process.stdout.write(notify(m, { local: true })); },
-  nightAt = () => nightFromLogs(P),
+  nightAt = logWatcher(P),
 } = {}) {
   let night = nightAt();
   try {
