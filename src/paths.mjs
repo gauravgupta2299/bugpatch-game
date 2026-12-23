@@ -1,4 +1,5 @@
 import os from 'node:os';
+import fs from 'node:fs';
 import path from 'node:path';
 
 // Where bugpatch keeps its own state, and where it finds each agent's logs.
@@ -21,5 +22,6 @@ export function paths(env = process.env, platform = process.platform, home = os.
     antigravity: path.join(home, '.gemini', 'config'),
     aider: path.join(home, '.aider.conf.yml'),
     opencode: path.join(xdgConfig, 'opencode'),
+    tmux: [path.join(home, '.tmux.conf'), path.join(xdgConfig, 'tmux', 'tmux.conf')].find(f => { try { return fs.statSync(f).isFile(); } catch { return false; } }) || path.join(home, '.tmux.conf'),
   };
 }

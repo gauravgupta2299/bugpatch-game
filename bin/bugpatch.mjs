@@ -33,6 +33,12 @@ async function main() {
       return null; // keeps running
     }
     case 'status': console.log(C.status(P)); return 0;
+    case 'greet': {
+      let msg = null; try { msg = C.greet(P); } catch { }
+      if (flags.json) process.stdout.write(JSON.stringify(msg ? { systemMessage: msg } : {}) + '\n'); else if (msg) console.log(msg);
+      return 0;
+    }
+    case 'setup': return (await import('../src/hooks/install.mjs')).hooksCommand(P, ['install'], flags, { setup: true });
     case 'doctor': console.log(await C.doctor(P, flags)); return 0;
     case 'snapshot': process.stdout.write(C.snapshot(P, flags)); return 0;
     case 'config': { const r = C.config(P, pos); if (r.out) console.log(r.out); if (r.err) console.error(r.err); return r.code; }

@@ -146,7 +146,9 @@ Terminals can't play audio, so bugpatch writes tiny synthesized WAV effects to i
 | `bugpatch pane` | Open bugpatch in a split pane (tmux / Zellij) |
 | `bugpatch status --line` | One-line status for statuslines, tmux bars and prompt themes |
 | `bugpatch emit <kind>` | Record an event: `prompt edit test_pass test_fail commit turn_end needs_input rate_limited` (`--agent`, `--project`, `--minutes`) |
-| `bugpatch hooks install` / `remove` / `status` | Live hooks for Claude Code and Codex, with backup and diff |
+| `bugpatch setup` | One guided step: hooks, the Claude Code statusline and a tmux key, as a diff first |
+| `bugpatch hooks install` / `remove` / `status` | Live hooks for Claude Code, Codex, Antigravity, Aider and OpenCode, with backup and diff |
+| `bugpatch greet` | "Your garden grew 3 blooms while you were away": Claude Code shows it when a session starts |
 | `bugpatch remind` | Wait in the background for dawn (tokens back), notify once, exit |
 | `bugpatch doctor` | What bugpatch detected: terminal, colour, unicode, sound, logs, hooks |
 | `bugpatch config [key value]` | `sound` / `bell` / `autoFocus` `on|off`, `ui terminal|web` |

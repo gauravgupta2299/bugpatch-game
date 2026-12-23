@@ -9,8 +9,8 @@ import { planMore, recordMore, planRemoveMore, forgetMore, statusMore } from './
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 export const BIN = path.resolve(HERE, '..', '..', 'bin', 'bugpatch.mjs');
 export const NOTIFY = path.join(HERE, 'codex-notify.mjs');
-const MARK = 'bugpatch.mjs" emit';
-const CLAUDE_HOOKS = [['UserPromptSubmit', 'prompt'], ['Stop', 'turn_end'], ['Notification', 'needs_input']];
+const MARK = 'bugpatch.mjs" ';
+const CLAUDE_HOOKS = [['UserPromptSubmit', 'emit prompt --agent claude'], ['Stop', 'emit turn_end --agent claude'], ['Notification', 'emit needs_input --agent claude'], ['SessionStart', 'greet --json']];
 
 const files = P => ({ settings: path.join(P.claude, 'settings.json'), toml: path.join(P.codex, 'config.toml'), orig: path.join(P.state, 'codex-notify-original.json'), claudeOrig: path.join(P.state, 'claude-settings-original.json') });
 // Re-serialise JSON in the file's own style (indent + trailing newline), so diffs stay small.
@@ -46,7 +46,7 @@ export function parseTomlStrings(s) {
   return out;
 }
 
-function claudePlan(P, node, bin) {
+function claudePlan(P, node, bin, { statusline = false } = {}) {
   const f = files(P).settings, before = read(f);
   let s = {};
   if (before !== null && before.trim()) {
@@ -56,8 +56,8 @@ function claudePlan(P, node, bin) {
   s.hooks = s.hooks && typeof s.hooks === 'object' ? s.hooks : {};
   let added = 0;
   const ours = e => JSON.stringify(e).includes(MARK.replace(/"/g, '\\"'));
-  for (const [ev, kind] of CLAUDE_HOOKS) {
-    const want = `"${node}" "${bin}" emit ${kind} --agent claude`;
+  for (const [ev, args] of CLAUDE_HOOKS) {
+    const want = `"${node}" "${bin}" ${args}`;
     const list = Array.isArray(s.hooks[ev]) ? s.hooks[ev] : (s.hooks[ev] = []);
     const mine = list.filter(ours);
     if (mine.length === 1 && mine[0].hooks?.length === 1 && mine[0].hooks[0].command === want) continue;
@@ -65,10 +65,17 @@ function claudePlan(P, node, bin) {
     s.hooks[ev].push({ hooks: [{ type: 'command', command: want }] });
     added++;
   }
-  if (!added) return { change: null };
+  let note = null;
+  if (statusline) {
+    const want = { type: 'command', command: `"${node}" "${bin}" status --line` };
+    if (!s.statusLine) { s.statusLine = want; added++; }
+    else if (JSON.stringify(s.statusLine).includes(MARK.replace(/"/g, '\\"'))) { if (s.statusLine.command !== want.command) { s.statusLine = want; added++; } }
+    else note = 'you already have a statusline in Claude Code; to show bugpatch in it, add the output of `bugpatch status --line` to your script';
+  }
+  if (!added) return { change: null, note };
   let prior = null; try { prior = JSON.parse(fs.readFileSync(files(P).claudeOrig, 'utf8')); } catch { }
-  if (prior && before && before.includes(MARK.replace(/"/g, '\\"'))) return { change: { file: f, label: 'Claude Code hooks', before, after: stringify(s, styleOf(before)) }, original: { text: prior.text, hadHooks: prior.hadHooks } };
-  return { change: { file: f, label: 'Claude Code hooks', before: before ?? '', after: stringify(s, styleOf(before)) }, original: { text: before, hadHooks: before != null && /"hooks"\s*:/.test(before) } };
+  if (prior && before && before.includes(MARK.replace(/"/g, '\\"'))) return { note, change: { file: f, label: 'Claude Code hooks', before, after: stringify(s, styleOf(before)) }, original: { text: prior.text, hadHooks: prior.hadHooks } };
+  return { note, change: { file: f, label: 'Claude Code hooks', before: before ?? '', after: stringify(s, styleOf(before)) }, original: { text: before, hadHooks: before != null && /"hooks"\s*:/.test(before) } };
 }
 
 function topLevelNotify(lines) {
@@ -97,13 +104,13 @@ function codexPlan(P, node, notify = NOTIFY) {
   return { change: { file: f, label: 'Codex notify', before, after: `${ours}\n${before}` }, original: { line: null, argv: [] } };
 }
 
-export function planInstall(P, { node = stableNode(), bin = BIN, notify = NOTIFY } = {}) {
+export function planInstall(P, { node = stableNode(), bin = BIN, notify = NOTIFY, statusline = false, extras = [] } = {}) {
   if (/[\\/]_npx[\\/]/.test(bin)) return { error: 'bugpatch is running from a temporary npx cache, so hooks would break when it is cleaned. Install it first: npm i -g bugpatch', changes: [] };
-  const c = claudePlan(P, node, bin), x = codexPlan(P, node, notify);
+  const c = claudePlan(P, node, bin, { statusline }), x = codexPlan(P, node, notify);
   const error = c.error || x.error;
   if (error) return { error, changes: [] };
-  const m = planMore(P, node, bin);
-  return { changes: [c.change, x.change, ...m.changes].filter(Boolean), codexOriginal: x.original || null, claudeOriginal: c.original || null, notes: [...(x.skipped ? [x.skipped] : []), ...m.notes] };
+  const m = planMore(P, node, bin, extras);
+  return { changes: [c.change, x.change, ...m.changes].filter(Boolean), codexOriginal: x.original || null, claudeOriginal: c.original || null, notes: [...(c.note ? [c.note] : []), ...(x.skipped ? [x.skipped] : []), ...m.notes] };
 }
 
 function writeWithBackup(file, before, after) {
@@ -138,6 +145,7 @@ export function planRemove(P) {
         s.hooks[ev] = s.hooks[ev].filter(e => !JSON.stringify(e).includes(MARK.replace(/"/g, '\\"')));
         if (!s.hooks[ev].length) delete s.hooks[ev];
       }
+      if (s.statusLine && JSON.stringify(s.statusLine).includes(MARK.replace(/"/g, '\\"'))) delete s.statusLine;
       if (s.hooks && !Object.keys(s.hooks).length && !(rec && rec.hadHooks)) delete s.hooks;
       changes.push({ file: F.settings, label: 'Claude Code hooks', before, after: stringify(s, styleOf(before)) });
     } catch { }
@@ -192,14 +200,15 @@ export function diff(a, b) {
 
 const ask = q => new Promise(ok => { const rl = readline.createInterface({ input: process.stdin, output: process.stdout }); rl.question(q, a => { rl.close(); ok(/^y(es)?$/i.test(a.trim())); }); });
 
-export async function hooksCommand(P, pos, flags) {
+export async function hooksCommand(P, pos, flags, { setup = false } = {}) {
   const sub = pos[0] || 'status';
   if (sub === 'status') { console.log(hooksStatus(P)); return 0; }
   if (sub !== 'install' && sub !== 'remove') { console.error('usage: bugpatch hooks install|remove|status [--yes] [--dry-run]'); return 2; }
-  const plan = sub === 'install' ? planInstall(P) : planRemove(P);
+  if (setup) console.log('bugpatch setup: live hooks for your agents, the Claude Code statusline and a tmux key (prefix + B).\nEverything is shown first, backed up, and undone by: bugpatch hooks remove');
+  const plan = sub === 'install' ? planInstall(P, setup ? { statusline: true, extras: ['tmux'] } : {}) : planRemove(P);
   if (plan.error) { console.error(`bugpatch: ${plan.error}`); return 1; }
   for (const n of plan.notes || []) console.log(`(${n})`);
-  if (!plan.changes.length) { console.log(sub === 'install' ? 'hooks are already installed.' : 'no bugpatch hooks found.'); return 0; }
+  if (!plan.changes.length) { console.log(sub === 'install' ? (setup ? 'everything is already set up.' : 'hooks are already installed.') : 'no bugpatch hooks found.'); return 0; }
   for (const c of plan.changes) console.log(`\n${c.label}: ${c.file}\n${c.deleteFile ? '(file created by bugpatch: will be deleted)' : diff(c.before, c.after)}`);
   if (flags['dry-run']) { console.log('\n(dry run: nothing was changed)'); return 0; }
   if (!flags.yes) {
@@ -208,5 +217,7 @@ export async function hooksCommand(P, pos, flags) {
   }
   if (sub === 'install') applyInstall(P, plan); else removeHooks(P);
   console.log(sub === 'install' ? '\ndone. Your next agent turn will pause bugpatch the moment it ends. Undo: bugpatch hooks remove' : '\nremoved. Everything else was left as it was.');
+  if (setup && plan.changes.some(c => c.agent === 'tmux')) console.log('tmux: reload with  tmux source-file ' + plan.changes.find(c => c.agent === 'tmux').file + '  then press prefix + B.');
+  if (setup) console.log('play now: bugpatch   ·   in a side pane: bugpatch pane   ·   in a browser: bugpatch web');
   return 0;
 }

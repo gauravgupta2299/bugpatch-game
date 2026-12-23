@@ -55,8 +55,15 @@ Options:
 .IR n .
 Prints nothing and always exits 0.
 .TP
+.B setup
+One guided step: live hooks, the Claude Code statusline (if you have none)
+and a tmux key (prefix + B opens a side pane).
+Shown as a diff first; undone by
+.BR "bugpatch hooks remove" .
+.TP
 .BR hooks " install|remove|status"
-Add or remove optional live hooks for Claude Code and Codex.
+Add or remove optional live hooks for Claude Code and Codex, and for
+Antigravity, Aider and OpenCode when their configuration exists.
 Shows a diff and writes a backup first;
 .B remove
 restores the files exactly.
@@ -67,6 +74,14 @@ Options:
 .B remind
 Wait in the background until the usage limit resets, send one desktop
 notification and exit.
+.TP
+.B greet
+Print one line about what grew since the last greeting
+(nothing if nothing grew).
+With
+.BR \-\-json ,
+print a JSON object for hook runners.
+Installed as Claude Code's SessionStart hook.
 .TP
 .B doctor
 Report the detected terminal, colours, unicode, multiplexer, SSH, sound player,

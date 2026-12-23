@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { freshSave } from '../src/store.mjs';
-import { applyEvents, tick, activeNight, harvest, bedsByRecency, bedStatus, statusLine, MAX_PLANTS } from '../src/world.mjs';
+import { applyEvents, tick, activeNight, harvest, bedsByRecency, bedStatus, statusLine, longTurn, MAX_PLANTS } from '../src/world.mjs';
 
 const H = 3600e3, T0 = Date.parse('2026-12-16T10:00:00Z');
 const ev = (kind, i = 0, extra = {}) => ({ t: T0 + i * 1000, agent: 'claude', project: 'p', kind, ...extra });
@@ -70,4 +70,16 @@ test('statusLine mentions dawn during a limit', () => {
   const s = freshSave(); applyEvents(s, [ev('rate_limited', 0, { until: T0 + 2 * H })]);
   assert.match(statusLine(s, T0 + H), /dawn/);
   assert.match(statusLine(freshSave(), T0), /bugpatch/);
+});
+
+test('long turn: an agent busy for 30 s+ since your prompt is offered as a reason to play', () => {
+  const s = freshSave(), t0 = Date.now() - 45e3;
+  applyEvents(s, [{ t: t0, agent: 'claude', project: 'app', kind: 'prompt' }, { t: t0 + 40e3, agent: 'claude', project: 'app', kind: 'edit' }]);
+  const lt = longTurn(s, t0 + 45e3);
+  assert.deepEqual([lt.agent, lt.project], ['claude', 'app']); assert.ok(lt.ms >= 45e3);
+  assert.match(statusLine(s, t0 + 45e3), /claude working 0m 45s/);
+  assert.equal(longTurn(s, t0 + 20e3), null, 'too short');
+  assert.equal(longTurn(s, t0 + 40e3 + 130e3), null, 'gone quiet');
+  applyEvents(s, [{ t: t0 + 44e3, agent: 'claude', project: 'app', kind: 'turn_end' }]);
+  assert.equal(longTurn(s, t0 + 45e3), null, 'turn over');
 });

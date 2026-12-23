@@ -25,6 +25,7 @@ export function applyEvents(save, events) {
     if (e.kind === 'usage') { const u = save.usage[e.agent]; if (!u || e.t >= u.t) save.usage[e.agent] = { t: e.t, pct: e.pct, resetsAt: e.resetsAt }; continue; }
     const b = bed(save, e.project);
     if (e.t >= b.lastT) { b.lastT = e.t; b.lastKind = e.kind; b.agent = e.agent; }
+    if (e.kind === 'prompt' && e.t >= (b.promptT || 0)) b.promptT = e.t;
     if (!capOk(save, e)) continue;
     const ps = b.plants;
     const pick = () => (ps.length ? ps[(b.water + b.sun + b.compost) % ps.length] : null);
@@ -82,6 +83,17 @@ export function bedStatus(b, save, now) {
 export const fmtDur = ms => { ms = Math.max(0, ms); const h = Math.floor(ms / H), m = Math.floor(ms / 60e3) % 60, s = Math.floor(ms / 1000) % 60; return h ? `${h}h ${String(m).padStart(2, '0')}m` : `${m}m ${String(s).padStart(2, '0')}s`; };
 export const fmtClock = ts => new Date(ts).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
 
+// The agent has been busy on one turn for a while: a good moment to offer a run.
+export function longTurn(save, now, minMs = 30e3) {
+  let best = null;
+  for (const [project, b] of Object.entries(save.beds)) {
+    if (!b.promptT || b.lastKind === 'turn_end' || b.lastKind === 'needs_input') continue;
+    if (now - b.lastT > 120e3 || now - b.promptT < minMs) continue;
+    if (!best || b.promptT < best.since) best = { agent: b.agent, project, since: b.promptT, ms: now - b.promptT };
+  }
+  return best;
+}
+
 export function statusLine(save, now, demoAt) {
   const night = activeNight(save, now, demoAt);
   const all = Object.values(save.beds).flatMap(b => b.plants);
@@ -90,5 +102,7 @@ export function statusLine(save, now, demoAt) {
   if (night) s += ` · 🌙 dawn ${fmtClock(night.until)} (${fmtDur(night.until - now)})`;
   const cu = save.usage.codex;
   if (cu && cu.resetsAt > now) s += ` · codex ${Math.round(cu.pct)}%`;
+  const lt = !night && longTurn(save, now);
+  if (lt) s += ` · ${lt.agent} working ${fmtDur(lt.ms)}: play while you wait`;
   return s;
 }

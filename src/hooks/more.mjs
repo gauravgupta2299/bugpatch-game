@@ -100,11 +100,36 @@ const opencode = {
   has: text => text.startsWith('// bugpatch:'),
 };
 
-export const MORE = [antigravity, aider, opencode];
+// ── tmux (only via `bugpatch setup`): prefix + B opens bugpatch in a side pane.
+const onPath = cmd => (process.env.PATH || '').split(path.delimiter).some(d => d && exists(path.join(d, cmd)));
+const TMUX_END = ' # bugpatch';
+const tmux = {
+  id: 'tmux', label: 'tmux key (prefix + B)', optIn: true,
+  file: P => P.tmux,
+  present: P => exists(P.tmux) || onPath('tmux'),
+  plan(P, node, bin) {
+    const f = this.file(P), before = read(f) ?? '';
+    if (/'/.test(node + bin)) return { note: 'tmux: the install path has a quote in it; add the key by hand (docs/ADAPTERS.md)' };
+    const line = `bind-key B split-window -h -l 45% '"${node}" "${bin}"'${TMUX_END}`;
+    const lines = before.split('\n'), i = lines.findIndex(l => l.endsWith(TMUX_END));
+    if (i >= 0) {
+      if (lines[i] === line) return {};
+      lines[i] = line;
+      return { change: { file: f, before, after: lines.join('\n') }, keepRecord: true };
+    }
+    if (/^\s*bind(-key)?\s+(-\S+\s+)*B\s/m.test(before)) return { note: `tmux: prefix + B is already bound in ${f}; skipped` };
+    return { change: { file: f, before, after: (before && !before.endsWith('\n') ? before + '\n' : before) + line + '\n' }, text: exists(f) ? before : null };
+  },
+  strip(text) { const lines = text.split('\n').filter(l => !l.endsWith(TMUX_END)); return lines.join('\n'); },
+  has: text => text.split('\n').some(l => l.endsWith(TMUX_END)),
+};
 
-export function planMore(P, node, bin) {
+export const MORE = [antigravity, aider, opencode, tmux];
+
+export function planMore(P, node, bin, extras = []) {
   const changes = [], notes = [];
   for (const a of MORE) {
+    if (a.optIn && !extras.includes(a.id)) continue;
     if (!a.present(P)) continue;
     const r = a.plan(P, node, bin);
     if (r.note) notes.push(r.note);
@@ -137,7 +162,7 @@ export function planRemoveMore(P) {
 export const forgetMore = (P, id) => { try { fs.unlinkSync(recFile(P, id)); } catch { } };
 
 export function statusMore(P) {
-  return MORE.map(a => {
+  return MORE.filter(a => !a.optIn || exists(a.file(P))).map(a => {
     const t = read(a.file(P));
     return `${a.id}: ${t != null && a.has(t) ? 'installed' : a.present(P) ? 'not installed' : 'not found'}`;
   }).join(' · ');

@@ -224,8 +224,10 @@ export function drawGarden(cv, view, now, page, banner) {
   cv.rect(0, (H - 1) * 2, W, 2, HUD_BG);
   const foot = ` [b] play  [h] harvest  [tab] beds ${pg + 1}/${pages}  [n] preview night  [m] sound  [q] quit `;
   cv.text(0, H - 1, foot.slice(0, W - 1), MUTED, HUD_BG);
-  if (banner) cv.textC(top - 1, ` ${banner} `, 0x0d1117, GOLD);
+  const offer = !banner && view.longTurn ? `${view.longTurn.agent} is on a long turn (${fmtDurShort(view.longTurn.ms)}): press b to play` : null;
+  if (banner || offer) cv.textC(top - 1, ` ${banner || offer} `, 0x0d1117, GOLD);
 }
+const fmtDurShort = ms => ms >= 60e3 ? `${Math.floor(ms / 60e3)}m` : `${Math.floor(ms / 1000)}s`;
 
 
 // Panes too small for any screen: one line of text, nothing that could wrap.

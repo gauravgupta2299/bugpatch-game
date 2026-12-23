@@ -1,7 +1,7 @@
 // Glue between the garden save and a game run. Pure (no I/O): callers persist.
 import { newGame, CHARS } from './game/runner.mjs';
 import { MAX_PLANTS } from './game/art.mjs';
-import { activeNight, bedsByRecency, bedStatus } from './world.mjs';
+import { activeNight, bedsByRecency, bedStatus, longTurn } from './world.mjs';
 
 export function gameFor(save, ci, rng) {
   const target = bedsByRecency(save).find(([, b]) => b.plants.length);
@@ -36,5 +36,5 @@ export function gardenView(save, now, { demoAt = null, lookedIn = '', ascii = fa
     return { name, agent: b.agent, status: bedStatus(b, save, now), plants: b.plants.slice(0, MAX_PLANTS).map(p => ({ g: p.g, v: p.v })), fruit: b.plants.filter(p => p.g >= 4).length };
   });
   const usage = save.usage.codex && save.usage.codex.resetsAt > now ? save.usage.codex : null;
-  return { beds, totals, nectar: save.nectar, night: activeNight(save, now, demoAt), usage, bests: save.bests || {}, lookedIn, ascii };
+  return { beds, totals, nectar: save.nectar, night: activeNight(save, now, demoAt), usage, bests: save.bests || {}, lookedIn, ascii, longTurn: longTurn(save, now) };
 }

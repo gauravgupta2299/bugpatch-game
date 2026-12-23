@@ -114,7 +114,7 @@ test('the man page is shipped, lint-clean and covers every command', () => {
   assert.ok(pkg.files.includes('man')); assert.equal(pkg.man, './man/bugpatch.1');
   const man = fs.readFileSync(path.join(ROOT, 'man', 'bugpatch.1'), 'utf8');
   assert.match(man, new RegExp(`\\.TH BUGPATCH 1 .*${pkg.version}`));
-  for (const c of ['play', 'web', 'pane', 'status', 'emit', 'hooks', 'remind', 'doctor', 'config', 'snapshot', 'help']) assert.match(man, new RegExp(`^\\.B(?:R)? ${c}\\b`, 'm'), c);
+  for (const c of ['play', 'web', 'pane', 'status', 'emit', 'hooks', 'remind', 'doctor', 'config', 'snapshot', 'help', 'setup', 'greet']) assert.match(man, new RegExp(`^\\.B(?:R)? ${c}\\b`, 'm'), c);
   const lint = spawnSync('mandoc', ['-T', 'lint', '-W', 'warning', path.join(ROOT, 'man', 'bugpatch.1')], { encoding: 'utf8' });
   if (!lint.error) assert.equal(lint.stdout + lint.stderr, '', 'mandoc lint');
 });
@@ -126,4 +126,42 @@ test('emit loads only what it needs (no renderer, game or web code)', () => {
   walk(path.join(ROOT, 'src', 'cli', 'emit.mjs'));
   for (const f of seen) assert.ok(!/[/\\](term|game|web|hooks)[/\\]|commands\.mjs$/.test(f), f);
   assert.match(fs.readFileSync(BIN, 'utf8'), /cmd === 'emit'\) \{[^}]*src\/cli\/emit\.mjs/);
+});
+test('greet: quiet the first time, then tells you what grew since', () => {
+  const { env, run } = sandbox();
+  assert.equal(run('greet', '--json').stdout, '{}\n');
+  const ev = path.join(env.BUGPATCH_HOME, 'events.jsonl'), t = Date.now();
+  fs.appendFileSync(ev, [{ t, agent: 'claude', project: 'app', kind: 'prompt' }, { t: t + 1, agent: 'claude', project: 'app', kind: 'commit' }].map(e => JSON.stringify(e)).join('\n') + '\n');
+  const msg = JSON.parse(run('greet', '--json').stdout).systemMessage;
+  assert.match(msg, /your garden grew 1 bloom while you were away/);
+  assert.equal(run('greet', '--json').stdout, '{}\n');
+  assert.match(run('greet').stdout, /^$/);
+});
+test('setup --dry-run lists hooks, statusline and the tmux key, changing nothing', () => {
+  const { d, env, run } = sandbox();
+  fs.writeFileSync(path.join(d, '.tmux.conf'), 'set -g mouse on\n');
+  const r = run('setup', '--dry-run');
+  assert.equal(r.status, 0, r.stderr);
+  assert.match(r.stdout, /Claude Code hooks/); assert.match(r.stdout, /statusLine/); assert.match(r.stdout, /bind-key B split-window/);
+  assert.equal(fs.existsSync(path.join(env.CLAUDE_CONFIG_DIR, 'settings.json')), false);
+  assert.equal(fs.readFileSync(path.join(d, '.tmux.conf'), 'utf8'), 'set -g mouse on\n');
+});
+test('setup --yes applies everything; hooks remove takes it all back', () => {
+  const { d, env, run } = sandbox();
+  fs.writeFileSync(path.join(d, '.tmux.conf'), 'set -g mouse on\n');
+  assert.equal(run('setup', '--yes').status, 0);
+  const s = JSON.parse(fs.readFileSync(path.join(env.CLAUDE_CONFIG_DIR, 'settings.json'), 'utf8'));
+  assert.match(s.statusLine.command, /bugpatch\.mjs" status --line$/);
+  assert.match(s.hooks.SessionStart[0].hooks[0].command, /bugpatch\.mjs" greet --json$/);
+  assert.match(fs.readFileSync(path.join(d, '.tmux.conf'), 'utf8'), /^bind-key B split-window -h -l 45% '.*bugpatch\.mjs.*' # bugpatch$/m);
+  assert.equal(run('hooks', 'remove', '--yes').status, 0);
+  assert.equal(fs.existsSync(path.join(env.CLAUDE_CONFIG_DIR, 'settings.json')), false);
+  assert.equal(fs.readFileSync(path.join(d, '.tmux.conf'), 'utf8'), 'set -g mouse on\n');
+});
+test('setup keeps an existing statusline and says how to add bugpatch to it', () => {
+  const { env, run } = sandbox();
+  fs.writeFileSync(path.join(env.CLAUDE_CONFIG_DIR, 'settings.json'), JSON.stringify({ statusLine: { type: 'command', command: 'mine.sh' } }));
+  const r = run('setup', '--yes');
+  assert.match(r.stdout, /already have a statusline/);
+  assert.equal(JSON.parse(fs.readFileSync(path.join(env.CLAUDE_CONFIG_DIR, 'settings.json'), 'utf8')).statusLine.command, 'mine.sh');
 });

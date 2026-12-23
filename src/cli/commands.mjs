@@ -24,6 +24,23 @@ export function refreshedSave(P, { write = true } = {}) {
 
 export function status(P) { return statusLine(refreshedSave(P), Date.now()); }
 
+// `bugpatch greet`: a one-line "while you were away" for an agent's session start. Quiet when nothing grew.
+export function greet(P) {
+  const save = refreshedSave(P, { write: false });
+  const all = Object.values(save.beds).flatMap(b => b.plants);
+  const now = { bloomed: all.filter(p => p.g >= 3).length, fruit: all.filter(p => p.g >= 4).length };
+  const prev = save.greet;
+  save.greet = { t: Date.now(), ...now };
+  if (acquireLock(P.lock)) { try { writeSave(P.save, save); } finally { releaseLock(P.lock); } }
+  if (!prev) return null;
+  const grew = now.bloomed - prev.bloomed, ripe = now.fruit - prev.fruit;
+  if (grew <= 0 && ripe <= 0) return null;
+  const parts = [];
+  if (grew > 0) parts.push(`grew ${grew} bloom${grew === 1 ? '' : 's'}`);
+  if (ripe > 0) parts.push(`ripened ${ripe} fruit`);
+  return `🌱 bugpatch: your garden ${parts.join(' and ')} while you were away. Play: bugpatch`;
+}
+
 const BOOL_KEYS = ['sound', 'bell', 'autoFocus'];
 export function config(P, pos) {
   const cfg = loadConfig(P.config);

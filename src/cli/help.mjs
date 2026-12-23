@@ -9,9 +9,11 @@ usage:
   bugpatch status --line   one-line status for statuslines and prompts
   bugpatch emit <kind>     record an event: prompt edit test_pass test_fail commit
                            turn_end needs_input rate_limited [--agent a] [--project p] [--minutes n]
-  bugpatch hooks install   add live hooks (Claude Code, Codex) with backup + diff [--yes] [--dry-run]
+  bugpatch setup           one guided step: hooks + Claude Code statusline + tmux key
+  bugpatch hooks install   add live hooks (Claude Code, Codex, Antigravity, Aider, OpenCode) [--yes] [--dry-run]
   bugpatch hooks remove    restore exactly what was there
   bugpatch remind          wait for dawn (tokens back), notify, exit
+  bugpatch greet           "your garden grew…" line for an agent's session start [--json]
   bugpatch doctor          what bugpatch detected about your setup
   bugpatch config [k v]    sound|bell|autoFocus on|off · ui terminal|web
   bugpatch snapshot        print one frame (--screen=garden|night|select|play|over --size=WxH)
@@ -74,10 +76,38 @@ examples:
   npm test && bugpatch emit test_pass || bugpatch emit test_fail
   bugpatch emit rate_limited --agent gemini --minutes 45
 `,
+  setup: `bugpatch setup: everything in one go, shown as a diff first.
+
+  · live hooks for every agent found (same as bugpatch hooks install)
+  · the Claude Code statusline (only if you don't already have one)
+  · a tmux key: prefix + B opens bugpatch in a side pane (if you use tmux)
+
+Undo all of it: bugpatch hooks remove
+
+options:
+  --dry-run   show what would change, change nothing
+  --yes       don't ask
+
+examples:
+  bugpatch setup --dry-run
+  bugpatch setup
+`,
+  greet: `bugpatch greet: one line about what grew since the last greeting, for an agent's session start.
+Prints nothing when nothing grew. bugpatch hooks install wires it to Claude Code's SessionStart.
+
+options:
+  --json      print {"systemMessage": "..."} (or {}) for hook runners that read JSON
+
+examples:
+  bugpatch greet
+  bugpatch greet --json
+`,
   hooks: `bugpatch hooks install|remove|status: optional live hooks, so a run pauses the moment your agent finishes.
 
-install   adds Claude Code hooks (UserPromptSubmit, Stop, Notification) to settings.json and
-          chains a Codex notify command in config.toml (your existing notifier keeps working).
+install   adds Claude Code hooks (UserPromptSubmit, Stop, Notification, SessionStart) to settings.json,
+          chains a Codex notify command in config.toml (your existing notifier keeps working), and,
+          when they are installed: an Antigravity hooks.json entry, Aider's notifications_command
+          (~/.aider.conf.yml) and an OpenCode plugin (~/.config/opencode/plugins/bugpatch.js).
           Shows a diff first and writes a timestamped backup next to each file.
 remove    restores exactly what was there.
 status    shows what is installed.

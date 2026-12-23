@@ -46,3 +46,10 @@ test('screen shake after a hit draws without throwing', () => {
   const g = game(); g.shake = 0.3; g.flash = 0.2; g.flashCol = 0xff2d2d;
   drawGame(mk(100, 30), g, T);
 });
+test('garden offers a run while an agent is on a long turn', () => {
+  const cv = new Canvas(120, 68);
+  drawGarden(cv, { beds: [], totals: { seeds: 0, water: 0, sun: 0, compost: 0 }, nectar: 0, night: null, usage: null, bests: {}, lookedIn: '', ascii: false, longTurn: { agent: 'codex', project: 'x', ms: 95e3 } }, Date.now(), 0, null);
+  const rows = new Map(); for (const [k, [ch]] of cv.ov) { const y = Math.floor(k / cv.w); rows.set(y, (rows.get(y) || []).concat([[k % cv.w, ch]])); }
+  const text = [...rows.values()].map(r => r.sort((a, b) => a[0] - b[0]).map(c => c[1]).join('')).join('\n');
+  assert.match(text, /codex is on a long turn \(1m\): press b to play/);
+});
