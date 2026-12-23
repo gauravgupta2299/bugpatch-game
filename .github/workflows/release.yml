@@ -125,6 +125,8 @@ jobs:
     permissions:
       contents: write
     steps:
+      - uses: actions/checkout@v7
+        with: { sparse-checkout: packaging/pages, persist-credentials: false }
       - uses: actions/download-artifact@v8
         with: { name: npm-deb, path: dist }
       - name: build the repository
@@ -132,6 +134,7 @@ jobs:
           KEY: ${{ secrets.APT_GPG_PRIVATE_KEY }}
         run: |
           mkdir -p site/apt && cp dist/*.deb site/apt/
+          cp packaging/pages/index.html site/   # a front page, so the site's address isn't a 404
           cd site/apt
           dpkg-scanpackages --multiversion . /dev/null > Packages && gzip -k9 Packages
           # The Release index apt reads (written here: apt-ftparchive is no longer on the runner image).

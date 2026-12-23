@@ -11,6 +11,7 @@
 [![License: Apache-2.0](https://img.shields.io/badge/license-Apache--2.0-blue)](LICENSE)
 ![Node 18+](https://img.shields.io/badge/node-%E2%89%A518-339933)
 ![Zero dependencies](https://img.shields.io/badge/dependencies-0-success)
+[![Commits since the last release](https://img.shields.io/github/commits-since/gauravgupta2299/bugpatch-game/latest)](https://github.com/gauravgupta2299/bugpatch-game/releases)
 
 [Install](#install) · [Use it with your agent](#use-it-with-your-agent) · [The garden](#the-garden) · [The game](#the-game) · [Commands](#commands) · [Contributing](CONTRIBUTING.md)
 
