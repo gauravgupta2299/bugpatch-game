@@ -2,7 +2,8 @@ name: release
 # Releases a version: when a pull request that bumps package.json's version (npm run release) is merged
 # into main, this tags it; a tag like v0.1.0 pushed by hand releases that version too.
 # Builds the npm tarball, the .deb and single executables for five platforms; publishes to npm through
-# trusted publishing (no token: npm checks that this file, release.yml, in this repository, is publishing);
+# trusted publishing, staged for a maintainer's 2FA approval (no token: npm checks that this file,
+# release.yml, in this repository, is publishing);
 # attaches everything to a GitHub release, and refreshes the apt repository on GitHub Pages.
 # Secrets: APT_GPG_PRIVATE_KEY (optional: signs the apt repository). No npm secret.
 on:
@@ -108,7 +109,9 @@ jobs:
         with:
           node-version: 24   # trusted publishing needs npm 11.5.1 or later; Node 22 ships npm 10
           registry-url: https://registry.npmjs.org
-      - run: npm publish --access public
+      # Staged: the version waits on npmjs.com until a maintainer approves it with 2FA (the trusted
+      # publisher is set to stage only). Approve at https://www.npmjs.com/package/bugpatch.
+      - run: npm stage publish --access public
 
   release:
     # After npm took the version, or when it was already there.

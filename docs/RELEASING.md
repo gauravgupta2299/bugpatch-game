@@ -8,7 +8,7 @@ Versions follow [semver](https://semver.org): **patch** (0.1.1) for fixes, **min
 4. The `release` workflow then:
    - runs the tests and builds `bugpatch_<version>_all.deb` and the npm tarball;
    - builds single executables on five runners: `bugpatch-linux-x64`, `bugpatch-linux-arm64`, `bugpatch-macos-arm64`, `bugpatch-macos-x64` and `bugpatch-windows-x64.exe` (each is smoke-tested);
-   - only when all of that passed, publishes to npm through trusted publishing: no token, and a provenance badge on npm saying which commit and workflow built it (a version already on npm is skipped);
+   - only when all of that passed, stages the version on npm through trusted publishing: no token, and a provenance badge on npm saying which commit and workflow built it (a version already on npm is skipped). **Approve it** on https://www.npmjs.com/package/bugpatch with your 2FA; until then `npm i -g bugpatch` still installs the previous version;
    - tags the version and creates the GitHub release with all of them plus `SHA256SUMS`, and prints the checksums the package files below need;
    - rebuilds the apt repository on the `gh-pages` branch (signed when the `APT_GPG_PRIVATE_KEY` secret is set).
 5. Update the package managers that live outside this repo, using the checksums from step 4:
@@ -28,7 +28,7 @@ Versions follow [semver](https://semver.org): **patch** (0.1.1) for fixes, **min
 
 ## One-time setup
 
-- **npm** (done for `bugpatch`): publish once by hand (`npm publish --access public`) to create the package. Then on npmjs.com → the package → Settings → Trusted Publisher → GitHub Actions: this repository, workflow `release.yml`, "Allow npm publish" ticked; and under Publishing access, require 2FA and disallow tokens. No secret is needed. A failed release run can be re-run: nothing is tagged until every build passed.
+- **npm** (done for `bugpatch`): publish once by hand (`npm publish --access public`) to create the package. Then on npmjs.com → the package → Settings → Trusted Publisher → GitHub Actions: this repository, workflow `release.yml`, "Allow npm publish" left unticked, so CI can only stage a version and a maintainer approves it with 2FA; and under Publishing access, require 2FA and disallow tokens. No secret is needed. A failed release run can be re-run: nothing is tagged until every build passed.
 - **Homebrew:** create a public repo named `homebrew-bugpatch` containing `Formula/bugpatch.rb`.
 - **apt:** turn on GitHub Pages for the `gh-pages` branch. For a signed repository, make a GPG key just for this (`gpg --quick-gen-key "bugpatch apt" default default never`) and save `gpg --armor --export-secret-keys` as the `APT_GPG_PRIVATE_KEY` secret. Without the key the README's apt instructions need `[trusted=yes]` instead of `signed-by`.
 - **AUR:** create an AUR account with your SSH key; the first push to `aur@aur.archlinux.org:bugpatch.git` creates the package.
