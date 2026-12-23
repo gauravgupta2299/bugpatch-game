@@ -4,6 +4,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import readline from 'node:readline';
 import { fileURLToPath } from 'node:url';
+import { planMore, recordMore, planRemoveMore, forgetMore, statusMore } from './more.mjs';
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 export const BIN = path.resolve(HERE, '..', '..', 'bin', 'bugpatch.mjs');
@@ -101,7 +102,8 @@ export function planInstall(P, { node = stableNode(), bin = BIN, notify = NOTIFY
   const c = claudePlan(P, node, bin), x = codexPlan(P, node, notify);
   const error = c.error || x.error;
   if (error) return { error, changes: [] };
-  return { changes: [c.change, x.change].filter(Boolean), codexOriginal: x.original || null, claudeOriginal: c.original || null, notes: x.skipped ? [x.skipped] : [] };
+  const m = planMore(P, node, bin);
+  return { changes: [c.change, x.change, ...m.changes].filter(Boolean), codexOriginal: x.original || null, claudeOriginal: c.original || null, notes: [...(x.skipped ? [x.skipped] : []), ...m.notes] };
 }
 
 function writeWithBackup(file, before, after) {
@@ -116,6 +118,7 @@ export function applyInstall(P, plan) {
     fs.mkdirSync(P.state, { recursive: true });
     if (c.label === 'Codex notify' && plan.codexOriginal) fs.writeFileSync(files(P).orig, JSON.stringify(plan.codexOriginal, null, 2));
     if (c.label === 'Claude Code hooks' && plan.claudeOriginal) fs.writeFileSync(files(P).claudeOrig, JSON.stringify({ ...plan.claudeOriginal, installed: c.after }));
+    if (c.agent) recordMore(P, c);
     writeWithBackup(c.file, c.before, c.after);
   }
 }
@@ -149,6 +152,7 @@ export function planRemove(P) {
       changes.push({ file: F.toml, label: 'Codex notify', before: t, after: rest.join('\n') });
     }
   }
+  changes.push(...planRemoveMore(P));
   return { changes };
 }
 
@@ -160,6 +164,7 @@ export function removeHooks(P) {
   }
   if (plan.changes.some(c => c.label === 'Codex notify')) try { fs.unlinkSync(files(P).orig); } catch { }
   if (plan.changes.some(c => c.label === 'Claude Code hooks')) try { fs.unlinkSync(files(P).claudeOrig); } catch { }
+  for (const c of plan.changes) if (c.agent) forgetMore(P, c.agent);
   return plan;
 }
 
@@ -167,7 +172,7 @@ export function hooksStatus(P) {
   const F = files(P), s = read(F.settings), t = read(F.toml);
   const claude = s && s.includes(MARK.replace(/"/g, '\\"')) ? 'installed' : 'not installed';
   const codex = t == null ? 'no config' : t.includes('codex-notify.mjs') ? 'installed' : 'not installed';
-  return `claude: ${claude} · codex: ${codex}`;
+  return `claude: ${claude} · codex: ${codex} · ${statusMore(P)}`;
 }
 
 // Minimal line diff (LCS) for the preview.

@@ -12,8 +12,9 @@ const ROOT = path.join(path.dirname(fileURLToPath(import.meta.url)), '..');
 const NOTIFY = path.join(ROOT, 'src', 'hooks', 'codex-notify.mjs');
 function setup() {
   const d = fs.mkdtempSync(path.join(os.tmpdir(), 'bp-hooks-'));
-  const env = { BUGPATCH_HOME: path.join(d, 's'), CLAUDE_CONFIG_DIR: path.join(d, 'c'), CODEX_HOME: path.join(d, 'x') };
+  const env = { HOME: d, BUGPATCH_HOME: path.join(d, 's'), CLAUDE_CONFIG_DIR: path.join(d, 'c'), CODEX_HOME: path.join(d, 'x') };
   const P = paths(env);
+  assert.ok(P.antigravity.startsWith(d) && P.aider.startsWith(d) && P.opencode.startsWith(d));
   fs.mkdirSync(P.claude, { recursive: true }); fs.mkdirSync(P.codex, { recursive: true });
   return { d, P, env, settings: path.join(P.claude, 'settings.json'), toml: path.join(P.codex, 'config.toml') };
 }
@@ -169,4 +170,69 @@ test('hooks pointing at an old bugpatch location are updated in place', () => {
   assert.ok(!s.includes('/old/place')); assert.equal(JSON.parse(s).hooks.Stop.length, 1);
   assert.ok(!fs.readFileSync(toml, 'utf8').includes('/old/place'));
   removeHooks(P); assert.equal(fs.readFileSync(toml, 'utf8'), CODEX);
+});
+
+// ── more agents ──
+const AG_THEIRS = { 'my-lint': { PostToolUse: [{ matcher: 'run_command', hooks: [{ type: 'command', command: './lint.sh' }] }] } };
+test('antigravity: a named bugpatch entry is added to hooks.json and removed again', () => {
+  const { P } = setup();
+  fs.mkdirSync(P.antigravity, { recursive: true });
+  const f = path.join(P.antigravity, 'hooks.json');
+  fs.writeFileSync(f, JSON.stringify(AG_THEIRS, null, 2) + '\n');
+  install(P);
+  const h = JSON.parse(fs.readFileSync(f, 'utf8'));
+  assert.deepEqual(h['my-lint'], AG_THEIRS['my-lint']);
+  assert.equal(h.bugpatch.PostToolUse[0].matcher, 'write_file|edit_file');
+  assert.match(h.bugpatch.PostToolUse[0].hooks[0].command, /emit edit --agent antigravity --json$/);
+  assert.match(h.bugpatch.Stop[0].command, /emit turn_end --agent antigravity --json$/);
+  assert.equal(planInstall(P).changes.length, 0);
+  assert.match(hooksStatus(P), /antigravity: installed/);
+  removeHooks(P);
+  assert.equal(fs.readFileSync(f, 'utf8'), JSON.stringify(AG_THEIRS, null, 2) + '\n');
+});
+test('antigravity: skipped when not installed; hooks.json created when its config folder exists', () => {
+  const { P } = setup();
+  assert.ok(!planInstall(P).changes.some(c => /Antigravity/.test(c.label)));
+  fs.mkdirSync(P.antigravity, { recursive: true }); install(P);
+  assert.ok(fs.existsSync(path.join(P.antigravity, 'hooks.json')));
+  removeHooks(P); assert.equal(fs.existsSync(path.join(P.antigravity, 'hooks.json')), false);
+});
+test('emit --json prints {} so JSON-reading hook runners are happy', () => {
+  const { env } = setup();
+  const r = spawnSync(process.execPath, [path.join(ROOT, 'bin', 'bugpatch.mjs'), 'emit', 'edit', '--agent', 'antigravity', '--json'], { env: { ...process.env, ...env }, encoding: 'utf8' });
+  assert.equal(r.stdout, '{}\n'); assert.equal(r.status, 0);
+});
+test('aider: notifications_command is added to .aider.conf.yml and removed again', () => {
+  const { P } = setup();
+  const orig = 'model: sonnet\nauto-commits: false\n';
+  fs.writeFileSync(P.aider, orig); install(P);
+  const y = fs.readFileSync(P.aider, 'utf8');
+  assert.ok(y.startsWith(orig)); assert.match(y, /^notifications: true$/m);
+  assert.match(y, /^notifications_command: '".+" ".+bugpatch\.mjs" emit turn_end --agent aider'$/m);
+  assert.equal(planInstall(P).changes.length, 0);
+  removeHooks(P); assert.equal(fs.readFileSync(P.aider, 'utf8'), orig);
+});
+test('aider: an existing notifications_command is never overwritten', () => {
+  const { P } = setup();
+  fs.writeFileSync(P.aider, 'notifications_command: say done\n');
+  const plan = planInstall(P);
+  assert.equal(plan.changes.some(c => /Aider/.test(c.label)), false);
+  assert.ok(plan.notes.some(n => /aider.*notifications_command/i.test(n)));
+});
+test('opencode: a plugin file is written to the global plugins folder and removed again', async () => {
+  const { P } = setup();
+  fs.mkdirSync(P.opencode, { recursive: true }); install(P);
+  const f = path.join(P.opencode, 'plugins', 'bugpatch.js'), src = fs.readFileSync(f, 'utf8');
+  assert.match(src, /session\.idle/); assert.match(src, /'--agent', 'opencode'/);
+  const mod = await import(`file://${f}?${Date.now()}`);
+  const hooks = await Object.values(mod)[0]({});
+  assert.equal(typeof hooks.event, 'function');
+  removeHooks(P); assert.equal(fs.existsSync(f), false);
+});
+test('opencode: a plugin file the user changed is left alone on remove', () => {
+  const { P } = setup();
+  fs.mkdirSync(P.opencode, { recursive: true }); install(P);
+  const f = path.join(P.opencode, 'plugins', 'bugpatch.js');
+  fs.appendFileSync(f, '\n// mine\n'); removeHooks(P);
+  assert.ok(fs.readFileSync(f, 'utf8').includes('// mine'));
 });

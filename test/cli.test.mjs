@@ -12,7 +12,7 @@ const FIX = path.join(ROOT, 'test', 'fixtures');
 
 function sandbox() {
   const d = fs.mkdtempSync(path.join(os.tmpdir(), 'bp-cli-'));
-  const env = { ...process.env, BUGPATCH_HOME: path.join(d, 'state'), CLAUDE_CONFIG_DIR: path.join(d, 'claude'), CODEX_HOME: path.join(d, 'codex'), NO_COLOR: undefined, TMUX: '' };
+  const env = { ...process.env, HOME: d, USERPROFILE: d, XDG_CONFIG_HOME: '', BUGPATCH_HOME: path.join(d, 'state'), CLAUDE_CONFIG_DIR: path.join(d, 'claude'), CODEX_HOME: path.join(d, 'codex'), NO_COLOR: undefined, TMUX: '' };
   delete env.NO_COLOR;
   fs.mkdirSync(path.join(env.CLAUDE_CONFIG_DIR, 'projects', 'p'), { recursive: true });
   fs.copyFileSync(path.join(FIX, 'claude', 'session.jsonl'), path.join(env.CLAUDE_CONFIG_DIR, 'projects', 'p', 's.jsonl'));
