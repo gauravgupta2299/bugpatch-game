@@ -88,7 +88,7 @@ export function main(arg, { root = path.join(path.dirname(fileURLToPath(import.m
   git('switch', '-q', '-c', branch);
   git('commit', '-qam', `release: v${version}`);
   git('push', '-q', '-u', 'origin', branch);
-  const body = `${notesFor(root, version)}\n\nMerging this releases v${version}: CI builds and tests it, stages it on npm (approve it on npmjs.com with 2FA) and creates the GitHub release. Then add the Apple-silicon Mac executable (docs/RELEASING.md).`;
+  const body = `${notesFor(root, version)}\n\nMerging this releases v${version}: CI builds and tests it, stages it on npm (approve it on npmjs.com with 2FA) and creates the GitHub release.`;
   const url = sh('gh', ['pr', 'create', '--base', 'main', '--head', branch, '--title', `release: v${version}`, '--body', body]);
   log(`${url}\nMerge it when CI is green to release v${version}.`);
   return 0;
