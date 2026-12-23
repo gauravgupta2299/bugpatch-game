@@ -45,7 +45,7 @@ async function main() {
     case 'config': { const r = C.config(P, pos); if (r.out) console.log(r.out); if (r.err) console.error(r.err); return r.code; }
     case 'web': { const { loadConfig } = await import('../src/store.mjs'); return (await import('../src/web/server.mjs')).runWeb({ P, cfg: loadConfig(P.config), flags }); }
     case 'hooks': return (await import('../src/hooks/install.mjs')).hooksCommand(P, pos, flags);
-    case 'remind': return (await import('../src/remind.mjs')).runRemind(P, flags);
+    case 'remind': return (await import('../src/remind.mjs')).runRemindCli(P, flags);
     case 'pane': return (await import('../src/pane.mjs')).runPane(flags);
     default: process.stderr.write(`bugpatch: unknown command "${cmd}"\n\n${USAGE}`); return 2;
   }
