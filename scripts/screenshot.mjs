@@ -21,13 +21,15 @@ const CRC = Array.from({ length: 256 }, (_, n) => { let c = n; for (let k = 0; k
 const crc32 = b => { let c = 0xffffffff; for (const x of b) c = CRC[(c ^ x) & 255] ^ (c >>> 8); return (c ^ 0xffffffff) >>> 0; };
 const chunk = (type, data) => { const l = Buffer.alloc(4); l.writeUInt32BE(data.length); const td = Buffer.concat([Buffer.from(type), data]); const c = Buffer.alloc(4); c.writeUInt32BE(crc32(td)); return Buffer.concat([l, td, c]); };
 
-function png(cv, k = S) {
-  const { w, h, px } = rasterize(cv, k), raw = Buffer.alloc(h * (w * 3 + 1));
+// `clear`: a colour written as fully transparent (RGBA output), for the logo's round badge.
+function png(cv, k = S, clear = null) {
+  const { w, h, px } = rasterize(cv, k), ch = clear == null ? 3 : 4, raw = Buffer.alloc(h * (w * ch + 1));
   for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
-    const o = y * (w * 3 + 1) + 1 + x * 3, rgb = px[y * w + x];
+    const o = y * (w * ch + 1) + 1 + x * ch, rgb = px[y * w + x];
     raw[o] = (rgb >> 16) & 255; raw[o + 1] = (rgb >> 8) & 255; raw[o + 2] = rgb & 255;
+    if (ch === 4) raw[o + 3] = rgb === clear ? 0 : 255;
   }
-  const hdr = Buffer.alloc(13); hdr.writeUInt32BE(w, 0); hdr.writeUInt32BE(h, 4); hdr[8] = 8; hdr[9] = 2;
+  const hdr = Buffer.alloc(13); hdr.writeUInt32BE(w, 0); hdr.writeUInt32BE(h, 4); hdr[8] = 8; hdr[9] = ch === 4 ? 6 : 2;
   return Buffer.concat([Buffer.from([137, 80, 78, 71, 13, 10, 26, 10]), chunk('IHDR', hdr), chunk('IDAT', zlib.deflateSync(raw)), chunk('IEND', Buffer.alloc(0))]);
 }
 
@@ -51,10 +53,15 @@ for (const [name, draw] of Object.entries(shots)) {
   fs.writeFileSync(path.join(OUT, `${name}.png`), png(cv));
   console.log(`docs/img/${name}.png`);
 }
-// the logo: Patch on a sky tile
+// the logo: Patch on a round sky badge, transparent around it (reads on light and dark pages)
 {
-  const sw = MASCOT.spr[0].length, sh = MASCOT.spr.length, cv = new Canvas(sw + 4, sh + 4);
-  cv.rect(0, 0, cv.w, cv.h, 0xbfe6ff); cv.sprite(MASCOT.spr, 2, 2, MASCOT.pal);
-  fs.writeFileSync(path.join(OUT, 'logo.png'), png(cv, 16)); console.log('docs/img/logo.png');
+  const sw = MASCOT.spr[0].length, sh = MASCOT.spr.length, n = Math.max(sw, sh) + 7, CLEAR = 0xff00ff;
+  const cv = new Canvas(n, n), c = (n - 1) / 2;
+  for (let y = 0; y < n; y++) for (let x = 0; x < n; x++) {
+    const d = Math.hypot(x - c, y - c);
+    cv.px(x, y, d <= c - 0.2 ? 0xbfe6ff : d <= c + 0.5 ? 0x56d364 : CLEAR);
+  }
+  cv.sprite(MASCOT.spr, Math.floor((n - sw) / 2), Math.floor((n - sh) / 2), MASCOT.pal);
+  fs.writeFileSync(path.join(OUT, 'logo.png'), png(cv, 16, CLEAR)); console.log('docs/img/logo.png');
 }
 cleanup();
