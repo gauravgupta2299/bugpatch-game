@@ -39,16 +39,21 @@ bugpatch is plain Node.js (≥ 18, ES modules, no dependencies). One codebase dr
 | `src/world.mjs` | Garden simulation: pure functions over the save |
 | `src/glue.mjs` | Between the garden and a run: which bed you fly over, payouts, the garden view |
 | `src/game/*` | Everything visual and the game itself. **No Node APIs** (served to the browser as-is) |
+| `src/game/progress.mjs` | Trophies, the daily seeded run, guardian colours: pure functions over the save, shared by both front ends |
+| `src/game/pad.mjs` | Gamepad mapping for the browser |
 | `src/term/*` | Terminal only: capabilities, renderer, keys, sound, notifications, the app loop |
 | `src/web/*` | Local server and the browser page |
-| `src/hooks/*` | `hooks install/remove` and the Codex notify wrapper |
+| `src/hooks/install.mjs` | `hooks install/remove/status` and `setup` for Claude Code and Codex |
+| `src/hooks/more.mjs` | The same for Antigravity, Aider, OpenCode and the tmux key |
+| `src/hooks/codex-notify.mjs` | Codex notify wrapper (chains your previous notifier) |
+| `src/cli/emit.mjs` | `bugpatch emit`, kept tiny: it imports only what it needs |
 | `src/remind.mjs`, `src/pane.mjs` | Dawn reminder, split-pane launcher |
 
 ## Key decisions
 
 - **Pixels, not characters.** Screens draw into a `Canvas` of RGB pixels (plus a text overlay). The terminal packs two vertical pixels into each cell with `▀` (foreground = top, background = bottom) and rewrites only cells that changed. The browser draws the same buffer onto a `<canvas>`.
 - **Time, not background processes.** Growth, offline catch-up and night all come from timestamps. Nothing runs while bugpatch is closed (except `remind`, which you opt into and which exits after one notification).
-- **Read-only sensing.** Logs are read from a stored byte offset. Partial last lines wait for the next read, and a truncated (rotated) file is re-read from the start. Files older than 30 days are skipped on first sight.
+- **Read-only sensing.** Logs are read from a stored byte offset, keyed by a hash of the path (the save holds no paths) together with the file's inode. Partial last lines wait for the next read; a truncated or replaced file is re-read from the start; positions for deleted files are dropped. Files older than 30 days are skipped on first sight. The `bugpatch emit` inbox is rotated once it is read and grows past 256 KB.
 - **One writer.** The first window takes `<state>/writer.lock` (a pid file). Other windows read the save every 5 s and never write it; they take over when the writer exits.
 - **Deterministic game.** All randomness in a run goes through `g.rng` (seeded `mulberry32` in tests and the soak script), so a seed plus inputs replays exactly.
 - **Rate-limit caps.** Per project and hour: 10 prompts, 30 edits, 12 test results, 6 commits count toward the garden, so a runaway loop can't flood it.
@@ -57,4 +62,5 @@ bugpatch is plain Node.js (≥ 18, ES modules, no dependencies). One codebase dr
 
 - `npm test`: unit and integration tests (`node:test`), including CLI runs against temp dirs, the web server over real HTTP, hooks against temp config files, and the WAV format.
 - `npm run soak`: a bot plays 30 seeded runs per guardian and fails on any exception.
-- `node scripts/screenshot.mjs`: regenerates `docs/img/*.png` from sample data.
+- `node scripts/screenshot.mjs` and `node scripts/demo.mjs`: regenerate `docs/img/` (PNGs, the logo and the demo GIF) from sample data.
+- CI also runs the whole suite inside a network namespace with only loopback (the `offline` job), and builds and runs a single executable without Node on `PATH`.

@@ -6,6 +6,12 @@
 - `bugpatch help <command>`, `<command> --help`, `-h`, `--version` / `-v`, and a man page (`man bugpatch`).
 - Packaging: Homebrew formula (tap), `.deb` build for apt, npm metadata.
 - docs/TODO.md with known issues and planned features.
+- **Agents:** `bugpatch setup` (hooks + Claude Code statusline + tmux key, one diff); hooks for Antigravity, Aider and OpenCode; a "your garden grew" greeting on Claude Code session start (`bugpatch greet`); the garden and statusline offer a run when an agent is on a long turn.
+- **Game:** three new areas (desert bloom, snowy garden, rooftops) with scorpions, hail and pigeons; a daily seeded run (`tab`, or `play --daily`); 13 trophies and a trophy shelf (`t`); guardian colours bought with nectar; gamepad support in the browser; `reduceMotion` and `colorblind` settings.
+- **Mascot:** Patch the ladybug, as the logo and the browser favicon.
+- **Packaging:** standalone executables (no Node needed) for Linux, macOS and Windows; apt repository; Scoop, winget, AUR and Nix files.
+- **Project:** offline CI job, an animated demo, README quick-starts in Spanish, Simplified Chinese, Hindi and Japanese.
+- **Fixes:** `emit` starts faster; the events inbox no longer grows forever; saved log positions are hashed, pruned when logs disappear, and notice replaced files; backups never overwrite each other; hooks are updated when bugpatch moves; Esc or q ends a paused browser run; a browser window takes over saving when the terminal one quits; very narrow panes show a short message; split escape sequences are read correctly; Windows sound uses one PowerShell process and is checked for first.
 
 ## 0.1.0 (2026-12-23)
 

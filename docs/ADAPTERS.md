@@ -36,15 +36,33 @@ bugpatch emit <kind> [--agent name] [--project name] [--minutes n]
 
 It appends one line to `<state>/events.jsonl` and exits 0 silently, even on errors, so it is safe in hooks. `--project` defaults to the current git repo's name. `--minutes` sets how long a `rate_limited` night lasts (default 120).
 
+## Through the agent's own hooks (`bugpatch hooks install`)
+
+These agents don't get a log reader; their hook settings tell bugpatch instead. `hooks install` (and `setup`) adds each one only if that agent's config exists, shows the diff, keeps a backup, and `hooks remove` puts the original bytes back.
+
+| Agent | File | What bugpatch adds | Events |
+|---|---|---|---|
+| **Claude Code** | `~/.claude/settings.json` | `UserPromptSubmit`, `Stop`, `Notification`, `SessionStart` (the "garden grew" greeting) | prompt, turn end, needs you |
+| **Codex** | `~/.codex/config.toml` | `notify = [node, codex-notify.mjs]`, which calls your previous `notify` too | turn end |
+| **Antigravity** (Gemini CLI's successor) | `~/.gemini/config/hooks.json` | a hook named `bugpatch`: `PostToolUse` on `write_file\|edit_file`, and `Stop` | edit, turn end |
+| **Aider** | `~/.aider.conf.yml` | `notifications: true` and `notifications_command` | turn end (reply ready) |
+| **OpenCode** | `~/.config/opencode/plugins/bugpatch.js` | a plugin listening for `session.idle`, `file.edited` and permission events | turn end, edit, needs you |
+| **tmux** (`setup` only) | `~/.tmux.conf` | `bind-key B split-window … bugpatch` | prefix + B opens a pane |
+
+Notes:
+
+- **Antigravity** hooks print `{}` (`emit … --json`), since Antigravity reads hook output as JSON. It has no "prompt submitted" or "needs input" event yet.
+- **Aider**: if your config already sets `notifications_command`, bugpatch leaves it alone and tells you; add `bugpatch emit turn_end --agent aider` to your own command instead.
+- **OpenCode** event names come from its plugin docs; if a release renames them, `bugpatch hooks install` again after updating bugpatch.
+- **Cursor CLI** and **Amp**: not built in. Cursor's hooks (`~/.cursor/hooks.json`) can call `bugpatch emit turn_end --agent cursor` from a `stop` hook. Amp has no hook setting yet; use the wrapper below.
+
 ### Recipes
 
-**Aider**: wrap the command, or use its notifications:
+**Any CLI agent**: wrap the command:
 
 ```sh
 alias aider='bugpatch emit prompt --agent aider; command aider; bugpatch emit turn_end --agent aider'
 ```
-
-**Gemini CLI**: hooks in `~/.gemini/settings.json` (if your version supports hooks), or the same wrapper alias as above.
 
 **Your own scripts and CI**:
 

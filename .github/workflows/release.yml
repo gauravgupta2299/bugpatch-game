@@ -1,6 +1,7 @@
 name: release
-# Push a tag like v0.1.0 to publish to npm and attach the .deb to a GitHub release.
-# Needs the repository secret NPM_TOKEN (an npm automation token).
+# Push a tag like v0.1.0 to: publish to npm, build the .deb and single executables for five platforms,
+# attach everything to a GitHub release, and refresh the apt repository on GitHub Pages.
+# Secrets: NPM_TOKEN (required). APT_GPG_PRIVATE_KEY (optional: signs the apt repository).
 on:
   push:
     tags: ['v*']
@@ -8,7 +9,7 @@ permissions:
   contents: write
   id-token: write
 jobs:
-  release:
+  npm:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -23,11 +24,74 @@ jobs:
         env:
           NODE_AUTH_TOKEN: ${{ secrets.NPM_TOKEN }}
       - run: ./scripts/build-deb.sh
-      - run: npm pack
+      - run: npm pack && mv bugpatch-*.tgz dist/
+      - uses: actions/upload-artifact@v4
+        with: { name: npm-deb, path: dist/* }
+
+  sea:
+    # single executables for machines without Node (official Node builds carry the SEA fuse)
+    strategy:
+      matrix:
+        os: [ubuntu-latest, ubuntu-24.04-arm, macos-latest, macos-15-intel, windows-latest]
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22 }
+      - run: node scripts/build-sea.mjs
+      - name: smoke test
+        shell: bash
+        run: |
+          exe=$(ls dist/bugpatch-*)
+          "$exe" --version
+          BUGPATCH_HOME=$(mktemp -d) "$exe" status --line
+      - uses: actions/upload-artifact@v4
+        with: { name: 'sea-${{ matrix.os }}', path: dist/* }
+
+  release:
+    needs: [npm, sea]
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with: { path: dist, merge-multiple: true }
       - name: GitHub release
         env:
           GH_TOKEN: ${{ github.token }}
-        run: gh release create "$GITHUB_REF_NAME" dist/*.deb bugpatch-*.tgz --title "$GITHUB_REF_NAME" --notes-file <(sed -n "/^## ${GITHUB_REF_NAME#v}/,/^## /p" CHANGELOG.md | sed '$d')
-      - name: sha256 for the Homebrew formula
         run: |
-          curl -fsSL "https://registry.npmjs.org/bugpatch/-/bugpatch-${GITHUB_REF_NAME#v}.tgz" | sha256sum
+          cd dist && sha256sum * > SHA256SUMS && cat SHA256SUMS && cd ..
+          gh release create "$GITHUB_REF_NAME" dist/* --title "$GITHUB_REF_NAME" --notes-file <(sed -n "/^## ${GITHUB_REF_NAME#v}/,/^## /p" CHANGELOG.md | sed '$d')
+      - name: checksums for the Homebrew, Scoop, winget and AUR files (see docs/RELEASING.md)
+        run: |
+          echo "npm tarball: $(sha256sum dist/bugpatch-*.tgz | cut -d' ' -f1)"
+          echo "windows exe: $(sha256sum dist/bugpatch-windows-x64.exe | cut -d' ' -f1)"
+
+  apt:
+    # An apt repository on the gh-pages branch: https://<owner>.github.io/<repo>/apt
+    needs: release
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/download-artifact@v4
+        with: { name: npm-deb, path: dist }
+      - name: build the repository
+        env:
+          KEY: ${{ secrets.APT_GPG_PRIVATE_KEY }}
+        run: |
+          mkdir -p site/apt && cp dist/*.deb site/apt/
+          cd site/apt
+          dpkg-scanpackages --multiversion . /dev/null > Packages && gzip -k9 Packages
+          apt-ftparchive -o APT::FTPArchive::Release::Origin=bugpatch -o APT::FTPArchive::Release::Label=bugpatch release . > Release
+          if [ -n "$KEY" ]; then
+            echo "$KEY" | gpg --batch --import
+            gpg --batch --yes --armor --detach-sign -o Release.gpg Release
+            gpg --batch --yes --clearsign -o InRelease Release
+            gpg --armor --export > bugpatch.asc
+          fi
+      - name: publish to gh-pages
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          cd site
+          git init -q -b gh-pages && git add -A
+          git -c user.name=github-actions -c user.email=github-actions@users.noreply.github.com commit -qm "apt repository for ${GITHUB_REF_NAME}"
+          git push -qf "https://x-access-token:${GH_TOKEN}@github.com/${GITHUB_REPOSITORY}.git" gh-pages

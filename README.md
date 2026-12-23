@@ -34,26 +34,40 @@ It runs in your terminal (any terminal, over SSH, in tmux) or in your browser. Z
 
 ## Install
 
-Everything needs Node.js 18 or newer (`node --version`). bugpatch itself has no dependencies.
+Most options need Node.js 18 or newer (`node --version`); the standalone binaries don't. bugpatch itself has no dependencies.
 
 | How | Command | Notes |
 |---|---|---|
 | **npx** (try it, nothing installed) | `npx bugpatch` | Hooks need a permanent install |
 | **npm** | `npm i -g bugpatch` | Also works with `pnpm add -g` and `bun add -g` |
 | **Homebrew** (macOS / Linux) | `brew install gauravgupta2299/bugpatch/bugpatch` | Installs Node for you, plus `man bugpatch` |
-| **Debian / Ubuntu** (.deb) | download `bugpatch_<version>_all.deb` from [Releases](https://github.com/gauravgupta2299/bugpatch-game/releases), then `sudo apt install ./bugpatch_*_all.deb` | Needs Node 18+ from your distro or [NodeSource](https://github.com/nodesource/distributions) |
+| **Debian / Ubuntu** (apt) | see [apt repository](#apt-repository) below, then `sudo apt-get install bugpatch` | Needs Node 18+ from your distro or [NodeSource](https://github.com/nodesource/distributions) |
+| **Debian / Ubuntu** (.deb) | download `bugpatch_<version>_all.deb` from [Releases](https://github.com/gauravgupta2299/bugpatch-game/releases), then `sudo apt install ./bugpatch_*_all.deb` | Same, without adding a repository |
+| **Windows** (Scoop) | `scoop install https://raw.githubusercontent.com/gauravgupta2299/bugpatch-game/main/packaging/scoop/bugpatch.json` | Standalone, no Node needed |
+| **Windows** (winget) | `winget install gauravgupta2299.bugpatch` | Once the manifest is accepted into winget-pkgs |
+| **Arch Linux** (AUR) | `yay -S bugpatch` (or any AUR helper) | |
+| **Nix** | `nix run github:gauravgupta2299/bugpatch-game` | `nix profile install …` to keep it |
+| **Standalone binary** | download `bugpatch-<os>-<arch>` from [Releases](https://github.com/gauravgupta2299/bugpatch-game/releases) | Linux, macOS and Windows; no Node needed (about 100 MB, it carries Node inside) |
 | **From source** | `git clone https://github.com/gauravgupta2299/bugpatch-game && cd bugpatch-game && npm link` | For hacking on it |
 
 Check it worked: `bugpatch --version`, then `bugpatch doctor`.
+
+### apt repository
+
+```sh
+curl -fsSL https://gauravgupta2299.github.io/bugpatch-game/apt/bugpatch.asc | sudo gpg --dearmor -o /usr/share/keyrings/bugpatch.gpg
+echo "deb [signed-by=/usr/share/keyrings/bugpatch.gpg] https://gauravgupta2299.github.io/bugpatch-game/apt ./" | sudo tee /etc/apt/sources.list.d/bugpatch.list
+sudo apt-get update && sudo apt-get install bugpatch
+```
 
 ## Quick start
 
 1. Open a second terminal pane next to your agent (or run `bugpatch pane` inside tmux / Zellij).
 2. Run `bugpatch`. You'll see one garden bed per project your agents have worked on.
 3. Press `b` to play. When your agent finishes a turn, the run pauses with *"claude finished · my-app"*.
-4. Optional: `bugpatch hooks install` makes that pause instant (otherwise it notices within a couple of seconds from the logs).
+4. Optional: `bugpatch setup` makes that pause instant (otherwise it notices within a couple of seconds from the logs), adds the Claude Code statusline and a tmux key. It shows every change first; `bugpatch hooks remove` undoes it.
 
-Works out of the box with **Claude Code** and **Codex** (it reads their session logs). Any other tool or script can join in with `bugpatch emit` (see [docs/ADAPTERS.md](docs/ADAPTERS.md)).
+Works out of the box with **Claude Code** and **Codex** (it reads their session logs). `bugpatch setup` also connects **Antigravity** (Gemini CLI's successor), **Aider** and **OpenCode** through their own hook settings. Any other tool or script can join in with `bugpatch emit` (see [docs/ADAPTERS.md](docs/ADAPTERS.md)).
 
 ## Use it with your agent
 
