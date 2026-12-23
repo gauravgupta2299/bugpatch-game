@@ -25,6 +25,14 @@ function capOk(save, e) {
 const variety = (b, name, i) => (name.length * 7 + i * 3 + b.blooms) % VARIETIES.length;
 function plant(b, name) { b.plants.push({ g: 0, v: variety(b, name, b.plants.length) }); }
 
+// A recount (see SAVE_VERSION in store.mjs) re-reads history for the counters only.
+function count(b, kind) {
+  if (kind === 'prompt' && b.plants.length >= MAX_PLANTS) b.seeds++;
+  else if (kind === 'edit') b.water++;
+  else if (kind === 'test_pass') b.sun++;
+  else if (kind === 'test_fail') b.compost++;
+  else if (kind === 'commit') b.blooms++;
+}
 export function applyEvents(save, events) {
   for (const e of events) {
     if (e.kind === 'rate_limited') { save.limits[e.agent] = { at: e.t, until: e.until || e.t + 5 * H }; continue; }
@@ -33,7 +41,8 @@ export function applyEvents(save, events) {
     const b = bed(save, e.project);
     if (e.t >= b.lastT) { b.lastT = e.t; b.lastKind = e.kind; b.agent = e.agent; }
     if (e.kind === 'prompt' && e.t >= (b.promptT || 0)) b.promptT = e.t;
-    if (!capOk(save, e)) continue;
+    if (e.echo || !capOk(save, e)) continue;
+    if (save.recount) { count(b, e.kind); continue; }
     const ps = b.plants;
     const pick = () => (ps.length ? ps[(b.water + b.sun + b.compost) % ps.length] : null);
     switch (e.kind) {
@@ -49,6 +58,7 @@ export function applyEvents(save, events) {
       }
     }
   }
+  delete save.recount; // one batch: the first scan after loading reads the whole history
   const keepHour = Math.floor(Date.now() / H) - 48;
   for (const k of Object.keys(save.caps)) if (+k.split('|').pop() < keepHour) delete save.caps[k];
 }

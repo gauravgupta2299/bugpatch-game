@@ -59,3 +59,19 @@ test('waitLock: a window opening while a short command holds the lock still beco
   fs.writeFileSync(f, String(process.ppid)); // a live process that never lets go
   const t0 = Date.now(); assert.equal(waitLock(f, 200), false); assert.ok(Date.now() - t0 >= 200);
 });
+
+test('a save from before the counting fix recounts its history once, keeping plants, fruit and nectar', () => {
+  const d = fs.mkdtempSync(path.join(os.tmpdir(), 'bp-recount-')), f = path.join(d, 'save.json');
+  const old = { ...freshSave(), v: 1, nectar: 383, cursors: { abc: { o: 9, i: 1 } }, caps: { x: 1 },
+    beds: { p: { plants: [{ g: 4, v: 0 }], blooms: 413, seeds: 640, water: 900, sun: 80, compost: 20, lastT: 5 } } };
+  fs.writeFileSync(f, JSON.stringify(old));
+  const s = loadSave(f);
+  assert.equal(s.v, 2);
+  assert.equal(s.recount, true);
+  assert.deepEqual(s.cursors, {});
+  assert.deepEqual(s.caps, {});
+  assert.deepEqual([s.beds.p.blooms, s.beds.p.seeds, s.beds.p.water, s.beds.p.sun, s.beds.p.compost], [0, 0, 0, 0, 0]);
+  assert.deepEqual(s.beds.p.plants, [{ g: 4, v: 0 }]);
+  assert.equal(s.nectar, 383);
+  assert.equal(freshSave().v, 2);
+});

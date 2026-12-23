@@ -4,7 +4,7 @@ import path from 'node:path';
 export function freshSave() {
   const now = Date.now();
   return {
-    v: 1, created: now, lastTick: now, nectar: 0, beds: {}, limits: {}, usage: {}, caps: {}, cursors: {},
+    v: SAVE_VERSION, created: now, lastTick: now, nectar: 0, beds: {}, limits: {}, usage: {}, caps: {}, cursors: {},
     totals: { caught: 0, harvested: 0 }, bests: {}, lastChar: 0, hintedHooks: false,
   };
 }
@@ -18,9 +18,20 @@ export function atomicWrite(file, text) {
   fs.renameSync(tmp, file);
 }
 
+// v2: a log reached by two names was counted again on every switch. Older saves recount their history once
+// (the counters only: plants, fruit and nectar stay as they are).
+export const SAVE_VERSION = 2;
+function upgrade(s) {
+  if (s.v < 2) {
+    for (const b of Object.values(s.beds)) Object.assign(b, { blooms: 0, seeds: 0, water: 0, sun: 0, compost: 0 });
+    Object.assign(s, { cursors: {}, caps: {}, recount: true });
+  }
+  s.v = SAVE_VERSION;
+  return s;
+}
 export function loadSave(file) {
   const d = readJson(file);
-  return d && typeof d === 'object' ? { ...freshSave(), ...d } : freshSave();
+  return d && typeof d === 'object' ? upgrade({ ...freshSave(), v: 1, ...d }) : freshSave();
 }
 export function writeSave(file, save) { atomicWrite(file, JSON.stringify(save)); }
 

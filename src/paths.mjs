@@ -13,6 +13,7 @@ export function paths(env = process.env, platform = process.platform, home = os.
     || (platform === 'win32' && env.LOCALAPPDATA ? path.join(env.LOCALAPPDATA, 'bugpatch') : null)
     || path.join(env.XDG_STATE_HOME || path.join(home, '.local', 'state'), 'bugpatch');
   return {
+    home,
     state,
     save: path.join(state, 'save.json'),
     events: path.join(state, 'events.jsonl'),

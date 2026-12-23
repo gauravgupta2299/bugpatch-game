@@ -2,7 +2,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { loadSave, writeSave, loadConfig, writeConfig, acquireLock, releaseLock, BOOL_KEYS } from '../store.mjs';
-import { scanAll, listJsonl } from '../sensors/scan.mjs';
+import { scanAll, listJsonl, claudeProjectRoots } from '../sensors/scan.mjs';
 import { tick, applyEvents, statusLine, plantCounts, totalBlooms } from '../world.mjs';
 import { detectCaps } from '../term/caps.mjs';
 // status, greet and config run from agent hooks and statuslines: they load only the garden code.
@@ -65,7 +65,7 @@ export async function doctor(P, flags) {
   try { const pid = Number(fs.readFileSync(P.lock, 'utf8')); if (pid) lock = `held by pid ${pid}`; } catch { }
   let hooks = 'unknown';
   try { hooks = (await import('../hooks/install.mjs')).hooksStatus(P); } catch { }
-  const env = process.env, nf = d => listJsonl(d, 4).length;
+  const env = process.env, nf = d => listJsonl(d, 4).length, roots = claudeProjectRoots(P);
   return [
     `platform      ${process.platform} ${os.release()} · node ${process.version}`,
     `terminal      TERM=${env.TERM || '-'} COLORTERM=${env.COLORTERM || '-'} TERM_PROGRAM=${env.TERM_PROGRAM || '-'}${env.WT_SESSION ? ' (Windows Terminal)' : ''}`,
@@ -73,7 +73,7 @@ export async function doctor(P, flags) {
     `multiplexer   ${caps.mux || 'none'}    ssh: ${caps.ssh ? 'yes' : 'no'}`,
     `size          ${process.stdout.columns || '?'}x${process.stdout.rows || '?'}`,
     `sound         ${snd.available ? `on via ${snd.player}` : caps.ssh ? 'off (ssh session)' : 'off (no audio player found)'} · config: ${loadConfig(P.config).sound ? 'on' : 'off'}`,
-    `claude logs   ${path.join(P.claude, 'projects')} (${nf(path.join(P.claude, 'projects'))} files)`,
+    ...(roots.length ? roots.map(r => `claude logs   ${r} (${nf(r)} files)`) : [`claude logs   none found (looked in ${P.claude} and ~/.claude-*)`]),
     `codex logs    ${path.join(P.codex, 'sessions')} (${nf(path.join(P.codex, 'sessions'))} files)`,
     `hooks         ${hooks}`,
     `state         ${P.state} · lock ${lock}`,

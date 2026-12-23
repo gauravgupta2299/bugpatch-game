@@ -8,7 +8,7 @@ import { paths } from '../src/paths.mjs';
 import { Canvas } from '../src/game/canvas.mjs';
 import { drawGarden } from '../src/game/screens.mjs';
 
-const P = () => paths({ BUGPATCH_HOME: fs.mkdtempSync(path.join(os.tmpdir(), 'bp-upd-')) });
+const P = () => { const d = fs.mkdtempSync(path.join(os.tmpdir(), 'bp-upd-')); return paths({ HOME: d, BUGPATCH_HOME: d }); };
 const T = Date.UTC(2027, 0, 10, 12);
 const registry = (version, calls = []) => async (url, opts) => {
   calls.push({ url, opts });
