@@ -52,12 +52,12 @@
 <div id="err"></div>
 <script type="module">
 import { Canvas } from '/game/canvas.mjs';
-import { newGame, stepGame, steer, ability, agentAssist, CHARS } from '/game/runner.mjs';
+import { stepGame, steer, ability, agentAssist, autopilot, CHARS } from '/game/runner.mjs';
 import { drawGame, drawGameOver, drawSelect } from '/game/screens.mjs';
-import { playWeb } from '/game/sfx.mjs';
+import { playWeb, stepSound } from '/game/sfx.mjs';
 import { MASCOT } from '/game/art.mjs';
-import { mulberry32 } from '/game/rng.mjs';
-import { runStats, dayKey, dailySeed, setupRun } from '/game/progress.mjs';
+import { runStats, dayKey, dailyBest, startRun, nectarFor } from '/game/progress.mjs';
+import { fmtClock, agentPauseMsg } from '/game/text.mjs';
 import { readPad } from '/game/pad.mjs';
 { // favicon: Patch, drawn from the same sprite as the logo
   const w = MASCOT.spr[0].length, h = MASCOT.spr.length, c = document.createElement('canvas');
@@ -92,18 +92,13 @@ let actx = null;
 const play = name => { if (!$('sound').checked) return; try { actx = actx || new AudioContext(); playWeb(actx, name); } catch { } };
 $('sound').checked = state.sound !== false;
 $('autofocus').checked = state.autoFocus !== false;
-$('sound').onchange = () => api('/sound', { on: $('sound').checked });
-$('autofocus').onchange = () => api('/autofocus', { on: $('autofocus').checked });
+$('sound').onchange = () => api('/config', { key: 'sound', on: $('sound').checked });
+$('autofocus').onchange = () => api('/config', { key: 'autoFocus', on: $('autofocus').checked });
 let prev = null;
 function soundDiff(g) {
-  const p = prev;
-  prev = { caught: g.caught, lives: g.lives, picked: g.picked || 0, biome: g.biome, near: g.nearMiss };
-  if (!p) return;
-  if (g.lives < p.lives) play('hurt');
-  else if ((g.picked || 0) > p.picked) play('pick');
-  else if (g.biome > p.biome) play('area');
-  else if (g.nearMiss > p.near) play('close');
-  else if (g.caught > p.caught) play('eat');
+  const [name, snap] = stepSound(prev, g);
+  prev = snap;
+  if (name) play(name);
 }
 
 // ── input: real key-down/up, so movement is smooth ──
@@ -147,13 +142,13 @@ async function colour(action) {
 function start() {
   api('/char', { i: sel });
   const day = daily ? dayKey() : null;
-  game = newGame(sel, state.plants || [], state.bedName, (state.bests || {})[CHARS[sel].id], day ? mulberry32(dailySeed(day)) : Math.random);
-  setupRun(game, { daily: day, colour: (state.colours || {})[CHARS[sel].id] || 0 });
+  const id = CHARS[sel].id;
+  game = startRun(sel, { plants: state.plants || [], bedName: state.bedName, best: (state.bests || {})[id], daily: day, colour: (state.colours || {})[id] || 0 });
   info = null; prev = null; mode = 'game'; play('select');
 }
 async function finish() {
   mode = 'over'; play('over');
-  info = { nectar: Math.floor(game.score / 25), newBest: game.score > ((state.bests || {})[game.ch.id] || 0) };
+  info = { nectar: nectarFor(game.score), newBest: game.score > ((state.bests || {})[game.ch.id] || 0) };
   try {
     const r = await api('/result', { char: game.ch.id, score: game.score, caught: game.caught, stats: runStats(game) });
     info = r; state = await api('/state');
@@ -168,14 +163,14 @@ function clearTitle() { if (titleTimer) { clearInterval(titleTimer); titleTimer 
 function feed(e) {
   const ul = $('feed'); if (ul.firstChild && ul.firstChild.textContent.startsWith('nothing yet')) ul.innerHTML = '';
   const li = document.createElement('li');
-  li.innerHTML = `${new Date(e.t).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })} <em>${esc(e.agent)}</em> ${esc(NAMES[e.kind] || e.kind)} <span class="hint">· ${esc(e.project)}</span>`;
+  li.innerHTML = `${fmtClock(e.t)} <em>${esc(e.agent)}</em> ${esc(NAMES[e.kind] || e.kind)} <span class="hint">· ${esc(e.project)}</span>`;
   ul.prepend(li); while (ul.children.length > 30) ul.lastChild.remove();
 }
 function onAgent(e) {
   feed(e);
   if (mode === 'game' && game && !game.over) agentAssist(game, e);
   if (e.kind === 'turn_end' || e.kind === 'needs_input') {
-    const msg = `${e.agent} ${e.kind === 'needs_input' ? 'needs your input' : 'finished'} · ${e.project}`;
+    const msg = agentPauseMsg(e);
     if (mode === 'game' && game && !game.over) game.paused = msg;
     play('agent'); flashTitle(msg);
     if (window.Notification && Notification.permission === 'granted' && document.hidden) new Notification('bugpatch', { body: msg });
@@ -197,7 +192,7 @@ setInterval(() => {
   if (n && n.until > Date.now()) {
     const ms = n.until - Date.now(), h = Math.floor(ms / 3600e3), m = Math.floor(ms / 60e3) % 60, s = Math.floor(ms / 1000) % 60;
     el.style.display = 'block';
-    el.innerHTML = `🌙 <b>${esc(n.agent)}</b> is out of tokens<big>${h ? h + 'h ' : ''}${String(m).padStart(2, '0')}m ${String(s).padStart(2, '0')}s</big>dawn at ${new Date(n.until).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}`;
+    el.innerHTML = `🌙 <b>${esc(n.agent)}</b> is out of tokens<big>${h ? h + 'h ' : ''}${String(m).padStart(2, '0')}m ${String(s).padStart(2, '0')}s</big>dawn at ${fmtClock(n.until)}`;
   } else el.style.display = 'none';
 }, 1000);
 $('notif').onclick = () => Notification.requestPermission().then(p => { $('notif').textContent = p === 'granted' ? 'notifications on ✓' : 'notifications blocked'; });
@@ -251,16 +246,15 @@ function frame(t) {
   pollPad();
   if (mode === 'select') {
     const today = dayKey(now), id = CHARS[sel].id;
-    drawSelect(cv, sel, now, state.bests || {}, state.bedName, { daily, dailyBest: state.daily && state.daily.day === today ? state.daily.best : 0, colours: state.colours || {}, nextCost: (state.nextCost || {})[id] ?? null, nectar: state.nectar || 0 });
+    drawSelect(cv, sel, now, state.bests || {}, state.bedName, { daily, dailyBest: dailyBest(state, today), colours: state.colours || {}, nextCost: (state.nextCost || {})[id] ?? null, nectar: state.nectar || 0 });
     if (note && now < noteUntil) cv.textC(Math.floor(H2 / 2) - 4, ` ${note} `, 0x0d1117, 0xe3b341);
   }
   else if (mode === 'game') {
     const g = game;
     if (DEMO && !g.paused) {
       held.clear();
-      const danger = g.ents.find(e => ['wasp', 'spider', 'bramble', 'frog', 'moth', 'web'].includes(e.type) && e.x > g.px - 4 && e.x < g.px + 34 && Math.abs(e.y - g.py) < 12);
-      const food = g.ents.find(e => ['pollen', 'nectar', 'star', 'power'].includes(e.type) && e.x > g.px);
-      if (danger) held.add(danger.y > g.py ? 'U' : 'D'); else if (food && Math.abs(food.y - g.py - 3) > 2) held.add(food.y < g.py + 3 ? 'U' : 'D');
+      const { dy, danger } = autopilot(g);
+      if (dy) held.add(dy < 0 ? 'U' : 'D');
       if (danger && Math.random() < 0.05) ability(g);
       g.lives = Math.max(g.lives, 1);
     }

@@ -1,8 +1,8 @@
-// Turns a bugpatch Canvas into RGB pixels (text cells drawn with the built-in 3x5 font). Shared by
-// scripts/screenshot.mjs and scripts/demo.mjs.
-import { FONT } from '../src/game/canvas.mjs';
+// Turns a bugpatch Canvas into RGB pixels, S output pixels per canvas pixel (text cells drawn with
+// the built-in 3x5 font). Used by `snapshot --ppm`, scripts/screenshot.mjs and scripts/demo.mjs. Browser-safe.
+import { FONT } from './canvas.mjs';
 
-// returns { w, h, get(x, y) -> 0xRRGGBB }
+// returns { w, h, px: Int32Array of 0xRRGGBB }
 export function rasterize(cv, S) {
   const w = cv.w * S, h = cv.h * S, px = new Int32Array(w * h);
   for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) px[y * w + x] = cv.c[Math.floor(y / S) * cv.w + Math.floor(x / S)];

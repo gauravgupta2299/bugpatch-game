@@ -1,4 +1,6 @@
 // bugpatch: pixel canvas, colours and the 3x5 pixel font. Browser-safe (no Node APIs).
+import { CONTROL } from './text.mjs';
+
 // ───────────────────────────── helpers ─────────────────────────────
 export const lerp = (a, b, t) => {
   const r = ((a >> 16) & 255) + ((((b >> 16) & 255) - ((a >> 16) & 255)) * t);
@@ -36,7 +38,7 @@ export class Canvas {
     }
   }
   ring(cx, cy, r, rgb, a = 'o') { for (let t = 0; t < 6.283; t += 1 / Math.max(2, r)) this.px(cx + Math.cos(t) * r, cy + Math.sin(t) * r * 0.85, rgb, a); }
-  text(x, y, s, fg, bg = null) { x = Math.round(x); y = Math.round(y); for (let i = 0; i < s.length; i++) if (x + i >= 0 && x + i < this.w && y >= 0 && y * 2 < this.h) this.ov.set(y * this.w + x + i, [s[i], fg, bg]); }
+  text(x, y, s, fg, bg = null) { x = Math.round(x); y = Math.round(y); s = String(s).replace(CONTROL, ''); for (let i = 0; i < s.length; i++) if (x + i >= 0 && x + i < this.w && y >= 0 && y * 2 < this.h) this.ov.set(y * this.w + x + i, [s[i], fg, bg]); }
   textC(y, s, fg, bg) { this.text(Math.max(0, Math.floor((this.w - s.length) / 2)), y, s, fg, bg); }
   dim(f) { for (let i = 0; i < this.c.length; i++) this.c[i] = scale(this.c[i], f); for (const v of this.ov.values()) if (v[2] != null) v[2] = scale(v[2], f); }
   wash(rgb, f) { for (let i = 0; i < this.c.length; i++) this.c[i] = lerp(this.c[i], rgb, f); }

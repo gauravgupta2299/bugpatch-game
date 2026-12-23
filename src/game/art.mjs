@@ -18,12 +18,12 @@ export const PLANT = [
   ['.P.P.', 'PPYPP', '.P.P.', '..G..', 'LLG..', '..GLL', '..G..', '..G..'],
   ['.LLL.', 'LFLLL', 'LLLFL', 'LFLLL', '.LGL.', '..G..', '..G..', '..G..'],
 ];
-export const STUMP = ['.B.B.', 'BBBBB'];
 export const SUN = ['.SSS.', 'SSSSS', 'SSSSS', 'SSSSS', '.SSS.'];
 export const BIGSUN = ['..SSS..', '.SSSSS.', 'SSSSSSS', 'SSSSSSS', 'SSSSSSS', '.SSSSS.', '..SSS..'];
 export const MOON = ['.MMM.', 'MMM..', 'MM...', 'MMM..', '.MMM.'];
 export const CLOUD = ['..www...', '.wwwwww.', 'wwwwwwww'];
 export const MAX_PLANTS = 5;
+export const BLOOM = 3, RIPE = 4; // growth stages: a plant blooms at 3 and bears fruit at 4
 
 export function plantPal(v, wilt = 0) {
   const V = VARIETIES[v % VARIETIES.length];

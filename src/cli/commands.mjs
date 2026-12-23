@@ -1,17 +1,19 @@
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import { loadSave, writeSave, loadConfig, writeConfig, acquireLock, releaseLock } from '../store.mjs';
+import { loadSave, writeSave, loadConfig, writeConfig, acquireLock, releaseLock, BOOL_KEYS } from '../store.mjs';
 import { scanAll, listJsonl } from '../sensors/scan.mjs';
-import { tick, applyEvents, statusLine } from '../world.mjs';
+import { tick, applyEvents, statusLine, plantCounts } from '../world.mjs';
 import { detectCaps } from '../term/caps.mjs';
 import { createRenderer } from '../term/render.mjs';
 import { createSound } from '../term/sound.mjs';
 import { Canvas } from '../game/canvas.mjs';
-import { stepGame, steer } from '../game/runner.mjs';
+import { CHARS, stepGame, steer, autopilot } from '../game/runner.mjs';
 import { mulberry32 } from '../game/rng.mjs';
 import { drawGame, drawGameOver, drawSelect, drawGarden } from '../game/screens.mjs';
-import { gameFor, gardenView, targetBedName } from '../glue.mjs';
+import { gameFor, gardenView, targetBedName, lookedIn } from '../glue.mjs';
+import { nectarFor } from '../game/progress.mjs';
+import { rasterize } from '../game/raster.mjs';
 
 // Load the save and catch up on agent logs. Writes only when no app window holds the lock;
 // `edit` changes the save before that write, inside the lock (so no other window's save is overwritten).
@@ -34,8 +36,8 @@ export function greet(P) {
   let prev = null, now = null;
   refreshedSave(P, {
     edit: save => {
-      const all = Object.values(save.beds).flatMap(b => b.plants);
-      now = { bloomed: all.filter(p => p.g >= 3).length, fruit: all.filter(p => p.g >= 4).length };
+      const { bloomed, fruit } = plantCounts(save);
+      now = { bloomed, fruit };
       prev = save.greet;
       save.greet = { t: Date.now(), ...now };
     },
@@ -49,7 +51,6 @@ export function greet(P) {
   return `🌱 bugpatch: your garden ${parts.join(' and ')} while you were away. Play: bugpatch`;
 }
 
-const BOOL_KEYS = ['sound', 'bell', 'autoFocus', 'reduceMotion', 'colorblind'];
 export function config(P, pos) {
   const cfg = loadConfig(P.config);
   const show = () => Object.entries(cfg).map(([k, v]) => `${k}: ${v === true ? 'on' : v === false ? 'off' : v}`).join('\n');
@@ -57,7 +58,7 @@ export function config(P, pos) {
   const [k, v] = pos;
   if (BOOL_KEYS.includes(k) && ['on', 'off'].includes(v)) cfg[k] = v === 'on';
   else if (k === 'ui' && ['terminal', 'web'].includes(v)) cfg.ui = v;
-  else return { code: 2, err: 'usage: bugpatch config [sound|bell|autoFocus|reduceMotion|colorblind on|off] [ui terminal|web]' };
+  else return { code: 2, err: `usage: bugpatch config [${BOOL_KEYS.join('|')} on|off] [ui terminal|web]` };
   writeConfig(P.config, cfg);
   return { code: 0, out: show() };
 }
@@ -92,25 +93,25 @@ export function snapshot(P, flags) {
   const [W, H] = String(flags.size || '100x30').split('x').map(n => Math.max(8, Number(n) || 0));
   const cv = new Canvas(W, H * 2), now = Date.now(), screen = flags.screen || 'garden';
   const save = refreshedSave(P, { write: false });
-  const ci = Math.min(2, Math.max(0, Number(flags.char) || 0));
-  if (screen === 'select') drawSelect(cv, ci, now, save.bests || {}, targetBedName(save));
+  const ci = Math.min(CHARS.length - 1, Math.max(0, Number(flags.char) || 0));
+  if (screen === 'select') drawSelect(cv, ci, now, save.bests, targetBedName(save));
   else if (screen === 'play' || screen === 'over') {
     const g = gameFor(save, ci, mulberry32(Number(flags.seed) || 1));
-    for (let i = 0; i < 800; i++) { // a crude autopilot so the frame has something in it
-      const tg = g.ents.find(e => ['pollen', 'nectar', 'star', 'power'].includes(e.type) && e.x > g.px);
-      if (tg) steer(g, 0, Math.sign(tg.y - g.py));
+    for (let i = 0; i < 800; i++) { // fly a little so the frame has something in it
+      const { dy } = autopilot(g);
+      if (dy) steer(g, 0, dy);
       stepGame(g, W, H * 2, 0.05); g.lives = Math.max(g.lives, 2);
     }
-    if (screen === 'over') { g.over = true; drawGameOver(cv, g, now, { nectar: Math.floor(g.score / 25), newBest: true }); }
+    if (screen === 'over') { g.over = true; drawGameOver(cv, g, now, { nectar: nectarFor(g.score), newBest: true }); }
     else drawGame(cv, g, now);
   } else {
     const demoAt = screen === 'night' ? now - 10 * 60e3 : null;
-    drawGarden(cv, gardenView(save, now, { demoAt, ascii: !caps.unicode, lookedIn: `${P.claude} and ${P.codex}` }), now, 0, null);
+    drawGarden(cv, gardenView(save, now, { demoAt, ascii: !caps.unicode, lookedIn: lookedIn(P) }), now, 0, null);
   }
   if (typeof flags.ppm === 'string') {
-    const S = 6, img = Buffer.alloc(W * S * cv.h * S * 3); let i = 0;
-    for (let y = 0; y < cv.h * S; y++) for (let x = 0; x < W * S; x++) { const c = cv.c[Math.floor(y / S) * W + Math.floor(x / S)]; img[i++] = (c >> 16) & 255; img[i++] = (c >> 8) & 255; img[i++] = c & 255; }
-    fs.writeFileSync(flags.ppm, Buffer.concat([Buffer.from(`P6 ${W * S} ${cv.h * S} 255\n`), img]));
+    const { w, h, px } = rasterize(cv, 6), img = Buffer.alloc(w * h * 3);
+    px.forEach((c, i) => { img[3 * i] = (c >> 16) & 255; img[3 * i + 1] = (c >> 8) & 255; img[3 * i + 2] = c & 255; });
+    fs.writeFileSync(flags.ppm, Buffer.concat([Buffer.from(`P6 ${w} ${h} 255\n`), img]));
   }
   if (caps.tier !== 'none') return createRenderer(caps).frame(cv, true) + '\x1b[0m\n';
   const rows = Array.from({ length: H }, () => Array(W).fill(' '));

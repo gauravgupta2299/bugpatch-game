@@ -79,8 +79,11 @@ test('results pay nectar, track bests and persist', async () => {
 test('the mute switch is saved to config', async () => {
   const { P } = setup(), w = await start(P);
   try {
-    await req(w.port, `/sound?t=${w.token}`, { method: 'POST', body: { on: false } });
+    await req(w.port, `/config?t=${w.token}`, { method: 'POST', body: { key: 'sound', on: false } });
     assert.equal(loadConfig(P.config).sound, false);
+    await req(w.port, `/config?t=${w.token}`, { method: 'POST', body: { key: 'colorblind', on: true } });
+    assert.equal(loadConfig(P.config).colorblind, true);
+    assert.equal((await req(w.port, `/config?t=${w.token}`, { method: 'POST', body: { key: 'ui', on: true } })).status, 400);
   } finally { await w.close(); }
 });
 test('close() frees the port', async () => {

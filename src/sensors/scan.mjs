@@ -4,6 +4,7 @@ import path from 'node:path';
 import { claudeEvents } from './claude.mjs';
 import { codexEvents } from './codex.mjs';
 import { readManual } from './manual.mjs';
+import { printable } from '../game/text.mjs';
 
 export const HISTORY_DAYS = 30;
 
@@ -94,4 +95,4 @@ export function scanAll(save, P, mem, { inboxMax = 256 * 1024, rotate = false } 
 }
 
 // Agent and project names reach the terminal and the statusline: text only, no control characters, bounded.
-const label = (s, fallback) => (typeof s === 'string' && s.replace(/[\x00-\x1f\x7f-\x9f]/g, '').slice(0, 64)) || fallback;
+const label = (s, fallback) => (typeof s === 'string' && printable(s)) || fallback;

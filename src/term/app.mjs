@@ -1,7 +1,7 @@
 // The interactive terminal app: garden → select → game → over.
 import { loadSave, writeSave, writeConfig, acquireLock, releaseLock, waitLock } from '../store.mjs';
 import { scanAll } from '../sensors/scan.mjs';
-import { applyEvents, tick, harvest, activeNight, statusLine } from '../world.mjs';
+import { applyEvents, tick, harvest, activeNight, statusLine, NECTAR_PER_FRUIT } from '../world.mjs';
 import { createRenderer } from './render.mjs';
 import { createKeyReader } from './input.mjs';
 import { createSound } from './sound.mjs';
@@ -9,8 +9,10 @@ import { notify } from './notify.mjs';
 import { Canvas, HUD_BG, GOLD, MUTED, WHITE, GREEN } from '../game/canvas.mjs';
 import { CHARS, stepGame, steer, ability, agentAssist } from '../game/runner.mjs';
 import { drawGame, drawGameOver, drawSelect, drawGarden, drawTiny, drawTrophies } from '../game/screens.mjs';
-import { checkAchievements, buyColour, nextColour, colourOf, nextCost, dayKey, trophies } from '../game/progress.mjs';
-import { gameFor, finishGame, gardenView, targetBedName } from '../glue.mjs';
+import { checkAchievements, buyColour, nextColour, coloursOf, nextCost, dayKey, dailyBest, trophies } from '../game/progress.mjs';
+import { stepSound } from '../game/sfx.mjs';
+import { agentPauseMsg } from '../game/text.mjs';
+import { gameFor, finishGame, gardenView, targetBedName, lookedIn } from '../glue.mjs';
 
 export const HOOKS_TIP = 'tip: run "bugpatch hooks install" for instant pause when your agent finishes';
 const MIN_W = 50, MIN_H = 18;
@@ -21,7 +23,7 @@ export function harvestAction(save, writer) {
   const n = harvest(save);
   if (!n) return 'nothing ripe yet: fruit comes after bloom';
   const got = checkAchievements(save, null);
-  return `harvested ${n} fruit · +${n * 5} nectar${got.length ? ` · trophy: ${got.map(a => a.name).join(', ')}` : ''}`;
+  return `harvested ${n} fruit · +${n * NECTAR_PER_FRUIT} nectar${got.length ? ` · trophy: ${got.map(a => a.name).join(', ')}` : ''}`;
 }
 export function colourAction(save, writer, id, action) {
   if (!writer) return 'another bugpatch window owns the garden · change colours there';
@@ -113,7 +115,7 @@ export function runApp({ mode: startMode, P, caps, cfg, flags }) {
     } else if (mode === 'game') {
       const g = game;
       if (k === 'q' || k === '\x1b') { g.over = true; endRun(); return; }
-      if (g.paused) { if (g.paused !== 'pane too small') g.paused = null; return; }
+      if (g.paused) { g.paused = null; return; }
       if (left) steer(g, -1, 0); else if (right) steer(g, 1, 0);
       else if (up) steer(g, 0, -1); else if (down) steer(g, 0, 1);
       else if (k === ' ') ability(g);
@@ -124,14 +126,9 @@ export function runApp({ mode: startMode, P, caps, cfg, flags }) {
   stdin.on('data', d => keys.feed(d));
 
   function gameSounds(g) {
-    const p = prevSnd;
-    prevSnd = { caught: g.caught, lives: g.lives, picked: g.picked || 0, biome: g.biome, nearMiss: g.nearMiss };
-    if (!p) return;
-    if (g.lives < p.lives) sound.play('hurt');
-    else if ((g.picked || 0) > p.picked) sound.play('pick');
-    else if (g.biome > p.biome) sound.play('area');
-    else if (g.nearMiss > p.nearMiss) sound.play('close');
-    else if (g.caught > p.caught) sound.play('eat');
+    const [name, snap] = stepSound(prevSnd, g);
+    prevSnd = snap;
+    if (name) sound.play(name);
   }
 
   function frame() {
@@ -147,10 +144,11 @@ export function runApp({ mode: startMode, P, caps, cfg, flags }) {
       const evs = scan();
       tick(save, now);
       if (mode === 'game' && game && !game.over) {
-        for (const e of evs) if (e.t >= gameStartWall - 2000) agentAssist(game, e);
-        const e = evs.find(e => (e.kind === 'turn_end' || e.kind === 'needs_input') && e.t >= gameStartWall - 2000);
+        const mine = evs.filter(e => e.t >= gameStartWall - 2000); // events from this run (plus a little slack)
+        for (const e of mine) agentAssist(game, e);
+        const e = mine.find(e => e.kind === 'turn_end' || e.kind === 'needs_input');
         if (e && !game.paused) {
-          game.paused = `${e.agent} ${e.kind === 'needs_input' ? 'needs your input' : 'finished'} · ${e.project}`;
+          game.paused = agentPauseMsg(e);
           sound.play('agent');
           if (cfg.bell) out('\x07');
         }
@@ -165,21 +163,18 @@ export function runApp({ mode: startMode, P, caps, cfg, flags }) {
     const [W, H] = size();
     const cv = new Canvas(W, H * 2);
     if (W < 20 || H < 8) {
-      drawTiny(cv, 'bugpatch: enlarge pane · q quits');
-      if (mode === 'game' && game && !game.paused) game.paused = 'pane too small';
+      drawTiny(cv, 'bugpatch: enlarge pane · q quits'); // a run waits here: it only steps when drawn below
     } else if ((mode === 'game' || mode === 'select' || mode === 'over') && (W < MIN_W || H < MIN_H)) {
       cv.rect(0, 0, W, H * 2, HUD_BG);
       cv.text(0, 0, `bugpatch needs at least ${MIN_W}x${MIN_H}`.slice(0, W - 1), GOLD, HUD_BG);
       cv.text(0, 1, `this pane is ${W}x${H} · enlarge it · q back`.slice(0, W - 1), MUTED, HUD_BG);
-      if (mode === 'game' && game && !game.paused) game.paused = 'pane too small';
     } else if (mode === 'select') {
       const today = dayKey(now), id = CHARS[sel].id;
-      drawSelect(cv, sel, now, save.bests || {}, targetBedName(save), { daily: dailyOn, dailyBest: save.daily && save.daily.day === today ? save.daily.best : 0, colours: Object.fromEntries(CHARS.map(c => [c.id, colourOf(save, c.id)])), nextCost: nextCost(save, id), nectar: save.nectar });
+      drawSelect(cv, sel, now, save.bests || {}, targetBedName(save), { daily: dailyOn, dailyBest: dailyBest(save, today), colours: coloursOf(save), nextCost: nextCost(save, id), nectar: save.nectar });
       if (banner) cv.textC(Math.max(1, H - 4), ` ${banner} `, 0x0d1117, GOLD);
     } else if (mode === 'trophies') drawTrophies(cv, trophies(save));
     else if (mode === 'game') {
       const g = game;
-      if (g.paused === 'pane too small') g.paused = null;
       if (!g.paused) { stepGame(g, W, H * 2, dt); gameSounds(g); }
       if (g.over) { endRun(); return; }
       drawGame(cv, g, now, { forceNight: !!activeNight(save, now, demoAt), reduceMotion: !!cfg.reduceMotion, colorblind: !!cfg.colorblind });
@@ -196,7 +191,7 @@ export function runApp({ mode: startMode, P, caps, cfg, flags }) {
         cv.rect(0, 0, W, H * 2, HUD_BG);
         cv.text(0, 0, statusLine(save, now, demoAt).slice(0, W - 1), GREEN, HUD_BG);
         cv.text(0, 1, 'enlarge pane for the garden · q quit'.slice(0, W - 1), MUTED, HUD_BG);
-      } else drawGarden(cv, gardenView(save, now, { demoAt, ascii: !caps.unicode, lookedIn: `${P.claude} and ${P.codex}` }), now, page, banner);
+      } else drawGarden(cv, gardenView(save, now, { demoAt, ascii: !caps.unicode, lookedIn: lookedIn(P) }), now, page, banner);
     }
     out(renderer.frame(cv, full)); full = false;
   }

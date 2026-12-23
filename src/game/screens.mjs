@@ -1,14 +1,12 @@
 // bugpatch: every screen (game, game over, guardian select, garden). Browser-safe:
 // the garden screen takes a plain `view` object, built by whichever front end runs it.
-import { lerp, scale, hash, clamp, Canvas, FONT, drawBig, bigTextWidth, HUD_BG, WHITE, MUTED, GOLD, GREEN, PINK, SOIL, SOIL_DK, GRASS, PLANK } from './canvas.mjs';
-import { CHARS, ART, POWERS, HEART, SCENERY, PLANT, BASE, SUN, MOON, CLOUD, plantPal, MAX_PLANTS } from './art.mjs';
-import { drawWorld, skyAt, BIOMES } from './world-draw.mjs';
-import { TOP, PX, isGood, isHazard } from './runner.mjs';
+import { lerp, scale, hash, clamp, drawBig, HUD_BG, WHITE, MUTED, GOLD, GREEN, PINK, SOIL, SOIL_DK, GRASS, PLANK } from './canvas.mjs';
+import { CHARS, ART, POWERS, HEART, PLANT, BASE, SUN, MOON, CLOUD, plantPal, RIPE } from './art.mjs';
+import { drawWorld, BIOMES } from './world-draw.mjs';
+import { TOP, PX, isGood, isHazard, charSize, multiplier } from './runner.mjs';
+import { fmtDur, fmtDurShort, fmtClock, fmtCountdown } from './text.mjs';
 import { skinPal, COLOURS } from './progress.mjs';
 
-const charSize = g => [g.ch.frames[0][0].length, g.ch.frames[0].length];
-const fmtDur = ms => { ms = Math.max(0, ms); const h = Math.floor(ms / 3600e3), m = Math.floor(ms / 60e3) % 60, s = Math.floor(ms / 1000) % 60; return h ? `${h}h ${String(m).padStart(2, '0')}m` : `${m}m ${String(s).padStart(2, '0')}s`; };
-const fmtClock = ts => new Date(ts).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
 
 // ───────────────────────────── drawing ─────────────────────────────
 // opts: forceNight (garden is resting), reduceMotion (no shake, flash or flicker), colorblind (hazards get a black/white outline)
@@ -60,7 +58,7 @@ export function drawGame(cv, g, now, { forceNight = false, reduceMotion = false,
 function drawHud(cv, g) {
   const W = cv.w, H = cv.h >> 1;
   cv.rect(0, 0, W, TOP, HUD_BG);
-  const mult = Math.min(5, 1 + Math.floor(g.combo / 5)) * (g.fx.golden > 0 ? 2 : 1);
+  const mult = multiplier(g);
   const left = ` SCORE ${String(g.score).padStart(6, '0')}   ${String(Math.floor(g.cam / PX)).padStart(5, ' ')} m   BEST ${String(Math.max(g.best, g.score)).padStart(6, '0')}`;
   cv.text(0, 0, left.slice(0, W - 1), WHITE, HUD_BG);
   const right = (g.combo > 1 ? `STREAK ${g.combo} x${mult}  ` : '') + `${g.ch.name} ${g.ch.ability} ${g.cd > 0 ? '…' : 'READY'} `;
@@ -172,13 +170,8 @@ function drawSky(cv, y0, h, night, t, weather) {
     }
   }
 }
-function drawBigText(cv, s, cx, y, col) {
-  let w = 0; for (const ch of s) w += (FONT[ch] ? FONT[ch][0].length : 3) + 1;
-  let x = Math.round(cx - w / 2);
-  for (const ch of s) { const g = FONT[ch]; if (!g) { x += 4; continue; } cv.sprite(g, x, y, { '#': [col, '#'] }); x += g[0].length + 1; }
-}
 function drawPlant(cv, p, x, groundY, wilted = false) {
-  const st = Math.max(0, Math.min(4, Math.floor(p.g)));
+  const st = clamp(Math.floor(p.g), 0, RIPE);
   const spr = PLANT[st];
   cv.sprite(spr, x, groundY - spr.length, plantPal(p.v, wilted ? 1 : 0));
 }
@@ -203,8 +196,7 @@ export function drawGarden(cv, view, now, page, banner) {
   if (night) {
     cv.sprite(MOON, W - 9, sy + 2, BASE);
     const left = night.until - now;
-    const big = left >= 3600e3 ? `${Math.floor(left / 3600e3)}:${String(Math.floor(left / 60e3) % 60).padStart(2, '0')}` : `${Math.floor(left / 60e3)}:${String(Math.floor(left / 1000) % 60).padStart(2, '0')}`;
-    drawBigText(cv, big, W / 2, sy + 2, 0xffe08a);
+    drawBig(cv, fmtCountdown(left), W / 2, sy + 2, 0xffe08a, 1, null);
     cv.textC(5, ` night · ${night.agent} is out of tokens · dawn at ${fmtClock(night.until)} (in ${fmtDur(left)}) `, 0xc9d1d9, 0x161b33);
   } else {
     cv.sprite(SUN, W - 9, sy + 2, BASE);
@@ -255,7 +247,6 @@ export function drawGarden(cv, view, now, page, banner) {
   const offer = !banner && view.longTurn ? `${view.longTurn.agent} is on a long turn (${fmtDurShort(view.longTurn.ms)}): press b to play` : null;
   if (banner || offer) cv.textC(top - 1, ` ${banner || offer} `, 0x0d1117, GOLD);
 }
-const fmtDurShort = ms => ms >= 60e3 ? `${Math.floor(ms / 60e3)}m` : `${Math.floor(ms / 1000)}s`;
 
 
 // Panes too small for any screen: one line of text, nothing that could wrap.

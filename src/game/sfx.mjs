@@ -22,3 +22,12 @@ export function playWeb(ctx, name) {
     o.connect(g).connect(ctx.destination); o.start(t); o.stop(t + d + 0.02);
   }
 }
+
+// Which sound a game step calls for, compared with the previous snapshot. Returns [name or null, snapshot].
+export function stepSound(p, g) {
+  const snap = { caught: g.caught, lives: g.lives, picked: g.picked, biome: g.biome, nearMiss: g.nearMiss };
+  if (!p) return [null, snap];
+  const name = g.lives < p.lives ? 'hurt' : g.picked > p.picked ? 'pick' : g.biome > p.biome ? 'area'
+    : g.nearMiss > p.nearMiss ? 'close' : g.caught > p.caught ? 'eat' : null;
+  return [name, snap];
+}

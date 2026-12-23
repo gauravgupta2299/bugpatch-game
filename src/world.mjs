@@ -1,8 +1,12 @@
-// The garden simulation: pure functions over the save. No I/O (also loadable in a browser).
-export const MAX_PLANTS = 5;
+// The garden simulation: pure functions over the save. No I/O.
+import { MAX_PLANTS, BLOOM, RIPE, VARIETIES } from './game/art.mjs';
+import { fmtDur, fmtClock } from './game/text.mjs';
+
+export { MAX_PLANTS, fmtDur, fmtClock };
 export const CAPS = { prompt: 10, edit: 30, test_pass: 12, test_fail: 12, commit: 6 };
-export const VARIETY_COUNT = 4;
+export const NECTAR_PER_FRUIT = 5;
 const H = 3600e3, OFFLINE_CAP = 12 * H;
+const ACTIVE_MS = 120e3; // a bed with an event this recent counts as being worked on
 
 // Own property only: a project named "constructor", "toString" or "__proto__" is a bed like any other.
 function bed(save, name) {
@@ -16,7 +20,7 @@ function capOk(save, e) {
   return save.caps[k] <= CAPS[e.kind];
 }
 function plant(b, name) {
-  b.plants.push({ g: 0, v: (name.length * 7 + b.plants.length * 3 + b.blooms) % VARIETY_COUNT });
+  b.plants.push({ g: 0, v: (name.length * 7 + b.plants.length * 3 + b.blooms) % VARIETIES.length });
 }
 
 export function applyEvents(save, events) {
@@ -32,13 +36,13 @@ export function applyEvents(save, events) {
     const pick = () => (ps.length ? ps[(b.water + b.sun + b.compost) % ps.length] : null);
     switch (e.kind) {
       case 'prompt': if (ps.length < MAX_PLANTS) plant(b, e.project); else b.seeds++; break;
-      case 'edit': { b.water++; const p = pick(); if (p) p.g = Math.min(4, p.g + 0.25); break; }
-      case 'test_pass': b.sun++; for (const p of ps) p.g = Math.min(4, p.g + 0.3); break;
-      case 'test_fail': { b.compost++; const p = pick(); if (p) p.g = Math.min(4, p.g + 0.08); break; }
+      case 'edit': { b.water++; const p = pick(); if (p) p.g = Math.min(RIPE, p.g + 0.25); break; }
+      case 'test_pass': b.sun++; for (const p of ps) p.g = Math.min(RIPE, p.g + 0.3); break;
+      case 'test_fail': { b.compost++; const p = pick(); if (p) p.g = Math.min(RIPE, p.g + 0.08); break; }
       case 'commit': {
         b.blooms++;
-        const cand = ps.filter(p => p.g < 3).sort((a, z) => z.g - a.g)[0];
-        if (cand) cand.g = Math.max(3, cand.g + 1);
+        const cand = ps.filter(p => p.g < BLOOM).sort((a, z) => z.g - a.g)[0];
+        if (cand) cand.g = Math.max(BLOOM, cand.g + 1);
         break;
       }
     }
@@ -60,15 +64,15 @@ export function tick(save, now, demoAt) {
   const night = activeNight(save, now, demoAt);
   const nightBoost = night ? dt / Math.max(H, night.until - night.at) : 0;
   for (const b of Object.values(save.beds)) for (const p of b.plants) {
-    p.g = Math.min(4, p.g + 0.03 * hours + nightBoost + (p.g < 1 ? 0.1 * hours : 0));
+    p.g = Math.min(RIPE, p.g + 0.03 * hours + nightBoost + (p.g < 1 ? 0.1 * hours : 0));
   }
   if (now > save.lastTick) save.lastTick = now;
 }
 
 export function harvest(save) {
   let n = 0;
-  for (const b of Object.values(save.beds)) for (const p of b.plants) if (p.g >= 4) { p.g = 2; n++; }
-  save.nectar += n * 5; save.totals.harvested += n;
+  for (const b of Object.values(save.beds)) for (const p of b.plants) if (p.g >= RIPE) { p.g = 2; n++; }
+  save.nectar += n * NECTAR_PER_FRUIT; save.totals.harvested += n;
   return n;
 }
 
@@ -77,19 +81,26 @@ export const bedsByRecency = save => Object.entries(save.beds).sort((a, b) => b[
 export function bedStatus(b, save, now) {
   if (save.limits[b.agent] && save.limits[b.agent].until > now) return 'resting (limit)';
   if (b.lastKind === 'needs_input') return 'needs you';
-  if (now - b.lastT < 120e3 && b.lastKind !== 'turn_end') return 'working…';
+  if (now - b.lastT < ACTIVE_MS && b.lastKind !== 'turn_end') return 'working…';
   return 'idle';
 }
 
-export const fmtDur = ms => { ms = Math.max(0, ms); const h = Math.floor(ms / H), m = Math.floor(ms / 60e3) % 60, s = Math.floor(ms / 1000) % 60; return h ? `${h}h ${String(m).padStart(2, '0')}m` : `${m}m ${String(s).padStart(2, '0')}s`; };
-export const fmtClock = ts => new Date(ts).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+// How many plants are in bloom (BLOOM ≤ g < RIPE), have bloomed (g ≥ BLOOM) and bear fruit (g ≥ RIPE).
+export function plantCounts(save) {
+  const c = { blooms: 0, bloomed: 0, fruit: 0 };
+  for (const b of Object.values(save.beds)) for (const p of b.plants) {
+    if (p.g >= BLOOM) c.bloomed++;
+    if (p.g >= RIPE) c.fruit++; else if (p.g >= BLOOM) c.blooms++;
+  }
+  return c;
+}
 
 // The agent has been busy on one turn for a while: a good moment to offer a run.
 export function longTurn(save, now, minMs = 30e3) {
   let best = null;
   for (const [project, b] of Object.entries(save.beds)) {
     if (!b.promptT || b.lastKind === 'turn_end' || b.lastKind === 'needs_input') continue;
-    if (now - b.lastT > 120e3 || now - b.promptT < minMs) continue;
+    if (now - b.lastT > ACTIVE_MS || now - b.promptT < minMs) continue;
     if (!best || b.promptT < best.since) best = { agent: b.agent, project, since: b.promptT, ms: now - b.promptT };
   }
   return best;
@@ -97,8 +108,7 @@ export function longTurn(save, now, minMs = 30e3) {
 
 export function statusLine(save, now, demoAt) {
   const night = activeNight(save, now, demoAt);
-  const all = Object.values(save.beds).flatMap(b => b.plants);
-  const fruit = all.filter(p => p.g >= 4).length, blooms = all.filter(p => p.g >= 3 && p.g < 4).length;
+  const { fruit, blooms } = plantCounts(save);
   let s = `🌱 bugpatch · ${blooms} blooms · ${fruit} fruit · ${save.nectar} nectar`;
   if (night) s += ` · 🌙 dawn ${fmtClock(night.until)} (${fmtDur(night.until - now)})`;
   const cu = save.usage.codex;

@@ -1,7 +1,11 @@
 // bugpatch: progression that both front ends share. Pure functions over plain save objects. Browser-safe.
 // Achievements, the daily seeded run, and guardian colours bought with nectar.
 import { CHARS } from './art.mjs';
-import { PX } from './runner.mjs';
+import { PX, newGame } from './runner.mjs';
+import { mulberry32 } from './rng.mjs';
+
+export const NECTAR_PER_POINTS = 25;
+export const nectarFor = score => Math.floor(score / NECTAR_PER_POINTS);
 
 // ───────────────────────────── achievements ─────────────────────────────
 // `r` is a finished run's stats (runStats), or null when checking after a harvest or purchase.
@@ -29,7 +33,7 @@ export function checkAchievements(save, run) {
 }
 export const trophies = save => ({ got: Object.keys(save.achievements || {}).filter(id => ACHIEVEMENTS.some(a => a.id === id)).length, total: ACHIEVEMENTS.length, list: ACHIEVEMENTS.map(a => ({ name: a.name, desc: a.desc, got: !!(save.achievements || {})[a.id] })) });
 
-export const runStats = g => ({ char: g.ch.id, score: g.score, m: Math.floor(g.cam / PX), caught: g.caught, smashed: g.smashed, nearMiss: g.nearMiss, maxCombo: g.maxCombo || 0, biome: g.biome, daily: g.daily || null });
+export const runStats = g => ({ char: g.ch.id, score: g.score, m: Math.floor(g.cam / PX), caught: g.caught, smashed: g.smashed, nearMiss: g.nearMiss, maxCombo: g.maxCombo, biome: g.biome, daily: g.daily || null });
 
 // ───────────────────────────── daily run ─────────────────────────────
 export const dayKey = (now = Date.now()) => new Date(now).toISOString().slice(0, 10); // UTC, so everyone shares a course
@@ -41,6 +45,7 @@ export function recordDaily(save, day, score) {
   if (newBest) save.daily.best = score;
   return { day, best: save.daily.best, newBest };
 }
+export const dailyBest = (save, day) => (save.daily && save.daily.day === day ? save.daily.best : 0);
 
 // ───────────────────────────── colours ─────────────────────────────
 export const COLOURS = [
@@ -68,6 +73,7 @@ export function skinPal(pal, i) {
 }
 const skin = (save, id) => { save.skins = save.skins || {}; return save.skins[id] = save.skins[id] || { owned: [0], on: 0 }; };
 export const colourOf = (save, id) => ((save.skins || {})[id] || { on: 0 }).on;
+export const coloursOf = save => Object.fromEntries(CHARS.map(c => [c.id, colourOf(save, c.id)]));
 export function buyColour(save, id) {
   const k = skin(save, id), i = COLOURS.findIndex((c, j) => !k.owned.includes(j));
   if (i < 0) return 'every colour unlocked';
@@ -88,4 +94,9 @@ export function setupRun(g, { daily = null, colour = 0 } = {}) {
   g.daily = daily;
   if (colour) g.ch = { ...g.ch, pal: skinPal(g.ch.pal, colour), trail: hueShift(g.ch.trail, COLOURS[colour].hue) };
   return g;
+}
+
+// A new run for guardian `ci` over a bed's plants: the daily seed (or `rng`), then the chosen colour.
+export function startRun(ci, { plants = [], bedName = 'practice bed', best = 0, daily = null, colour = 0, rng = Math.random } = {}) {
+  return setupRun(newGame(ci, plants, bedName, best, daily ? mulberry32(dailySeed(daily)) : rng), { daily, colour });
 }

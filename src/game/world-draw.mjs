@@ -1,6 +1,6 @@
 // bugpatch: the scrolling world (sky, hills, biome props, ground). Browser-safe.
 import { lerp, scale, hash, clamp } from './canvas.mjs';
-import { MOON, CLOUD, PLANT, SCENERY, plantPal } from './art.mjs';
+import { MOON, CLOUD, PLANT, SCENERY, BIGSUN, plantPal } from './art.mjs';
 
 // ───────────────────────────── biomes ─────────────────────────────
 export const BIOME_LEN = 2600; // world px per biome (~325 m)
@@ -32,7 +32,7 @@ export function drawWorld(cv, cam, now, gY, { forceNight = false, gardenPlants =
     const a = clamp((0.85 - L) / 0.3, 0, 1);
     for (let i = 0; i < W * gY / 50; i++) { const r = hash(i + 7), x = ((r % (W + 40)) - cam * 0.02) % (W + 40); if (Math.floor(now / 500 + i) % 13) cv.px(x < 0 ? x + W + 40 : x, (r >>> 8) % Math.max(1, gY - 16), lerp(sk.top, (r & 1) ? 0xe6edf3 : 0x8b949e, a), '.'); }
   }
-  if (L >= 0.75) cv.sprite(['..SSS..', '.SSSSS.', 'SSSSSSS', 'SSSSSSS', 'SSSSSSS', '.SSSSS.', '..SSS..'], W * 0.8, 3 + (1 - L) * 30, { S: [lerp(0xff6b3d, 0xffe066, clamp((L - 0.75) * 4, 0, 1)), 'O'] });
+  if (L >= 0.75) cv.sprite(BIGSUN, W * 0.8, 3 + (1 - L) * 30, { S: [lerp(0xff6b3d, 0xffe066, clamp((L - 0.75) * 4, 0, 1)), 'O'] });
   else cv.sprite(MOON, W * 0.78, 4, { M: [0xf5f0d0, 'C'] });
   // clouds (very slow)
   for (let i = 0; i < 4 + (W > 120 ? 2 : 0); i++) {

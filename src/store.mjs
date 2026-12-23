@@ -24,6 +24,8 @@ export function loadSave(file) {
 }
 export function writeSave(file, save) { atomicWrite(file, JSON.stringify(save)); }
 
+// The on/off settings (`bugpatch config <key> on|off`, and the browser's switches).
+export const BOOL_KEYS = ['sound', 'bell', 'autoFocus', 'reduceMotion', 'colorblind'];
 const CONFIG_DEFAULTS = { sound: true, bell: false, autoFocus: true, ui: 'terminal', reduceMotion: false, colorblind: false };
 export function loadConfig(file) {
   const d = readJson(file);

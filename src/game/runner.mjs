@@ -12,22 +12,24 @@ export const PX = 8;  // world px per metre
 export function newGame(ci, realPlants, bedName, best, rng = Math.random) {
   const ch = CHARS[ci];
   return {
-    rng, ch, ci, bedName, garden: realPlants.slice(0, MAX_PLANTS).map(r => ({ g: Math.max(2, r.g), v: r.v })),
+    rng, ch, bedName, garden: realPlants.slice(0, MAX_PLANTS).map(r => ({ g: Math.max(2, r.g), v: r.v })),
     plants: realPlants.slice(0, MAX_PLANTS).map(r => ({ real: r, dead: false })), // for the save glue
     ents: [], parts: [], pops: [], streaks: [],
     px: 10, py: 0, vx: 0, vy: 0, placed: false, ix: 0, iy: 0, ixT: 0, iyT: 0,
     lives: ch.lives, maxLives: Math.max(ch.lives, 6), inv: 0, cd: 0, dashT: 0, pulseFx: 0, stuck: 0,
-    score: 0, distPts: 0, cam: 0, speed: 24, combo: 0, comboT: 0, best: best || 0, caught: 0, nearMiss: 0, smashed: 0, bossKills: 0,
+    score: 0, distPts: 0, cam: 0, speed: 24, combo: 0, comboT: 0, best: best || 0, caught: 0, nearMiss: 0, smashed: 0, picked: 0, maxCombo: 0,
     biome: 0, nextPat: 40, nextPower: 700, fx: { shield: 0, magnet: 0, golden: 0, boost: 0 }, flash: 0, flashCol: 0xffffff, shake: 0,
-    t: 0, over: false, paused: null, msg: 'fly! grab glowing pollen · dodge anything with a stinger', msgT: 4, assistCd: 0, W: 80, gY: 40, wave: 1, banner: null, bannerT: 0,
+    t: 0, over: false, paused: null, msg: 'fly! grab glowing pollen · dodge anything with a stinger', msgT: 4, assistCd: 0, W: 80, gY: 40, banner: null, bannerT: 0,
   };
 }
-const charSize = g => [g.ch.frames[0][0].length, g.ch.frames[0].length];
+export const charSize = g => [g.ch.frames[0][0].length, g.ch.frames[0].length];
 function say(g, s, t = 2.5) { g.msg = s; g.msgT = t; }
 function pop(g, x, y, txt, col = 0xffffff, life = 0.9) { g.pops.push({ x, y, txt, col, life }); }
 function burst(g, x, y, col, n = 8, sp = 14) { for (let i = 0; i < n; i++) { const a = g.rng() * 6.283, s = rnd(g, sp * 0.4, sp); g.parts.push({ x, y, vx: Math.cos(a) * s, vy: Math.sin(a) * s * 0.7, life: rnd(g, 0.25, 0.6), col }); } }
-export const isHazard = e => ['wasp', 'spider', 'bramble', 'frog', 'moth', 'scorpion', 'hail', 'pigeon'].includes(e.type);
-export const isGood = e => ['pollen', 'nectar', 'star'].includes(e.type);
+const HAZARDS = new Set(['wasp', 'spider', 'bramble', 'frog', 'moth', 'scorpion', 'hail', 'pigeon']), GOOD = new Set(['pollen', 'nectar', 'star']);
+export const isHazard = e => HAZARDS.has(e.type);
+export const isGood = e => GOOD.has(e.type);
+export const multiplier = g => Math.min(5, 1 + Math.floor(g.combo / 5)) * (g.fx.golden > 0 ? 2 : 1);
 function entSize(e) { if (e.type === 'power') return [7, 7]; if (e.type === 'web') return [11, 9]; const f = ART[e.type].frames[0]; return [f[0].length, f.length]; }
 export function addEntity(g, type, x, y, extra = {}) { const e = { type, x, y, t: rnd(g, 0, 1), vx: 0, vy: 0, ...extra }; [e.w, e.h] = entSize(e); g.ents.push(e); return e; }
 
@@ -81,7 +83,7 @@ function spawnPower(g, kind) {
   addEntity(g, 'power', g.W + 6, rnd(g, TOP + 6, g.gY - 16), { kind: kind || 'shield' });
 }
 function addScore(g, base, x, y, col) {
-  const mult = Math.min(5, 1 + Math.floor(g.combo / 5)) * (g.fx.golden > 0 ? 2 : 1);
+  const mult = multiplier(g);
   g.score += base * mult;
   pop(g, x, y, `+${base * mult}`, col || (mult > 1 ? 0xffd33d : 0xffffff));
 }
@@ -102,14 +104,14 @@ function smash(g, e, label = 'SMASH') {
 }
 function collect(g, e) {
   e.dead = true; g.caught++;
-  g.combo = g.comboT > 0 ? g.combo + 1 : 1; g.comboT = 1.6; g.maxCombo = Math.max(g.maxCombo || 0, g.combo);
+  g.combo = g.comboT > 0 ? g.combo + 1 : 1; g.comboT = 1.6; g.maxCombo = Math.max(g.maxCombo, g.combo);
   if (g.combo % 5 === 0 && g.combo <= 20) pop(g, e.x, e.y - 6, `STREAK x${Math.min(5, 1 + g.combo / 5)}`, 0xff7b9c, 1.2);
   const base = e.type === 'pollen' ? 10 : e.type === 'nectar' ? 25 : 100;
   burst(g, e.x + 1, e.y + 1, ART[e.type].pal[Object.keys(ART[e.type].pal)[0]][0], e.type === 'star' ? 16 : 5, 10);
   addScore(g, base, e.x, e.y - 2);
 }
 function applyPower(g, k) {
-  say(g, POWERS[k].label); g.picked = (g.picked || 0) + 1;
+  say(g, POWERS[k].label); g.picked++;
   if (k === 'heart') g.lives = Math.min(g.maxLives, g.lives + 1);
   else if (k === 'shield') g.fx.shield = 15;
   else if (k === 'magnet') g.fx.magnet = 10;
@@ -164,7 +166,7 @@ export function stepGame(g, W, H2, dt) {
   // biome milestones
   const bi = biomeIdx(g.cam + g.px);
   const nb = BIOMES.length;
-  if (bi !== g.biome) { g.biome = bi; g.wave = bi + 1; g.banner = BIOMES[bi % nb].name; g.bannerT = 2.6; g.score += 200; say(g, `entering ${BIOMES[bi % nb].name.toLowerCase()} · +200`, 2.6); if (bi % nb === 0) say(g, `lap ${Math.floor(bi / nb) + 1}: faster! · +200`, 2.6); }
+  if (bi !== g.biome) { g.biome = bi; g.banner = BIOMES[bi % nb].name; g.bannerT = 2.6; g.score += 200; say(g, `entering ${BIOMES[bi % nb].name.toLowerCase()} · +200`, 2.6); if (bi % nb === 0) say(g, `lap ${Math.floor(bi / nb) + 1}: faster! · +200`, 2.6); }
 
   // player
   const ix = g.t < g.ixT ? g.ix : 0, iy = g.t < g.iyT ? g.iy : 0, sp = ch.speed * (g.stuck > 0 ? 0.3 : 1), k = Math.min(1, dt * 10);
@@ -211,3 +213,12 @@ export function stepGame(g, W, H2, dt) {
   fade();
 }
 
+// A simple bot (attract mode, the soak test, screenshots): dodge the nearest threat ahead, else head for food.
+// Returns the vertical direction to steer (-1, 0 or 1) and the threat it is dodging, if any.
+export function autopilot(g) {
+  const cy = g.py + 3;
+  const danger = g.ents.find(e => (isHazard(e) || e.type === 'web') && e.x > g.px - 4 && e.x < g.px + 32 && Math.abs(e.y + e.h / 2 - cy) < 12);
+  if (danger) return { dy: danger.y + danger.h / 2 > cy ? -1 : 1, danger };
+  const food = g.ents.find(e => (isGood(e) || e.type === 'power') && e.x > g.px);
+  return { dy: food && Math.abs(food.y - cy) > 2 ? Math.sign(food.y - cy) : 0, danger: null };
+}
