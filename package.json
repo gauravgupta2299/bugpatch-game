@@ -1,0 +1,12 @@
+{
+  "name": "bugpatch",
+  "version": "0.1.0",
+  "description": "An endless garden flyer for your terminal (and browser) that your coding agent grows. Play while Claude Code, Codex & co. work, or while you wait for tokens.",
+  "type": "module",
+  "bin": { "bugpatch": "bin/bugpatch.mjs" },
+  "engines": { "node": ">=18" },
+  "license": "MIT",
+  "scripts": { "test": "node --test" },
+  "keywords": ["terminal", "game", "claude-code", "codex", "cli", "ai-agents"],
+  "repository": { "type": "git", "url": "https://github.com/gauravgupta2299/bugpatch-game.git" }
+}
