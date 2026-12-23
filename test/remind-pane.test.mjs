@@ -56,3 +56,16 @@ test('windows gets a native toast through PowerShell', async () => {
   notify('dawn', { local: true, platform: 'win32', spawn: (c, a) => { calls.push([c, a]); return { on() { }, unref() { } }; } });
   assert.equal(calls[0][0], 'powershell'); assert.match(calls[0][1].join(' '), /ToastNotification/);
 });
+test('notification text never becomes part of a script (quotes cannot break out)', async () => {
+  const { notify } = await import('../src/term/notify.mjs');
+  const evil = `x' ; calc ; ‘ ’ " \\ $(whoami)`;
+  for (const platform of ['win32', 'darwin']) {
+    const calls = [];
+    notify(evil, { local: true, platform, spawn: (c, a, o) => { calls.push([c, a, o]); return { on() { }, unref() { } }; } });
+    const [, args, opts] = calls[0];
+    const script = platform === 'win32' ? args.at(-1) : args.filter((_, i) => args[i - 1] === '-e').join('\n');
+    assert.ok(!script.includes('calc') && !script.includes('whoami'), `${platform}: message leaked into the script`);
+    if (platform === 'win32') assert.equal(opts.env.BUGPATCH_NOTIFY, evil);
+    else assert.equal(args.at(-1), evil);
+  }
+});

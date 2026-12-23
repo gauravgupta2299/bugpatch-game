@@ -118,3 +118,11 @@ test('web: results carry run stats (daily best, trophies); colours can be bought
     assert.equal(st.colours.dart, 1); assert.ok(st.trophies.got >= 2); assert.equal(st.daily.best, 2000);
   } finally { await w.close(); }
 });
+test('token check: wrong, short, long and missing tokens are all refused', async () => {
+  const { P } = setup(); const w = await start(P);
+  try {
+    for (const t of ['', 'x', w.token.slice(1), w.token + 'a', w.token.replace(/.$/, c => c === '0' ? '1' : '0')]) assert.equal((await req(w.port, `/state?t=${t}`)).status, 401, t);
+    assert.equal((await req(w.port, '/state')).status, 401);
+    assert.equal((await req(w.port, `/state?t=${w.token}`)).status, 200);
+  } finally { await w.close(); }
+});

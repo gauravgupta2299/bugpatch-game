@@ -23,7 +23,8 @@ export const TERM_APPS = { 'iTerm.app': 'iTerm', Apple_Terminal: 'Terminal', gho
 const CHAR_IDS = new Set(CHARS.map(c => c.id));
 
 export function startWeb({ P, save, cfg, port = 7777, open = true, termProgram = null, ssh = false, writer = true, platform = process.platform, lockFile = null, retryMs = 5000 }) {
-  const token = crypto.randomBytes(12).toString('hex');
+  const token = crypto.randomBytes(12).toString('hex'), tokenBuf = Buffer.from(token);
+  const tokenOk = t => { const b = Buffer.from(String(t || '')); return b.length === tokenBuf.length && crypto.timingSafeEqual(b, tokenBuf); };
   const termApp = !ssh && platform === 'darwin' ? TERM_APPS[termProgram] || null : null;
   const clients = new Set(), mem = new Map();
   const persist = () => { if (writer) try { writeSave(P.save, save); } catch { } };
@@ -60,7 +61,7 @@ export function startWeb({ P, save, cfg, port = 7777, open = true, termProgram =
     const gm = /^\/game\/([a-z-]+\.mjs)$/.exec(u.pathname);
     if (gm && fs.existsSync(path.join(GAME_DIR, gm[1]))) { res.writeHead(200, { 'content-type': 'text/javascript; charset=utf-8', 'cache-control': 'no-store' }); return res.end(fs.readFileSync(path.join(GAME_DIR, gm[1]))); }
     if (req.url.startsWith('/game/') || u.pathname.startsWith('/game/')) { res.writeHead(404); return res.end('not found'); }
-    if (u.searchParams.get('t') !== token) return json(res, 401, { error: 'bad token: open the URL bugpatch printed' });
+    if (!tokenOk(u.searchParams.get('t'))) return json(res, 401, { error: 'bad token: open the URL bugpatch printed' });
     if (u.pathname === '/state') {
       const t = bedsByRecency(save).find(([, b]) => b.plants.length);
       return json(res, 200, { ...statusPayload(), bests: save.bests || {}, lastChar: save.lastChar || 0, bedName: targetBedName(save), plants: t ? t[1].plants.slice(0, MAX_PLANTS).map(p => ({ g: p.g, v: p.v })) : [], sound: cfg.sound, autoFocus: cfg.autoFocus, reduceMotion: !!cfg.reduceMotion, colorblind: !!cfg.colorblind, nectar: save.nectar, colours: Object.fromEntries(CHARS.map(c => [c.id, colourOf(save, c.id)])), nextCost: Object.fromEntries(CHARS.map(c => [c.id, nextCost(save, c.id)])), daily: save.daily || null, trophies: trophies(save) });
