@@ -6,7 +6,8 @@ import { codexEvents } from './codex.mjs';
 import { readManual } from './manual.mjs';
 import { printable } from '../game/text.mjs';
 
-export const HISTORY_DAYS = 30;
+import { HISTORY_DAYS } from '../world.mjs';
+export { HISTORY_DAYS };
 
 // keepDir(path) lets a caller skip whole folders (e.g. Codex's dated folders older than the history window).
 export function listJsonl(root, depth, keepDir = () => true) {
