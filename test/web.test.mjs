@@ -1,0 +1,90 @@
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
+import http from 'node:http';
+import net from 'node:net';
+import { paths } from '../src/paths.mjs';
+import { loadSave, loadConfig } from '../src/store.mjs';
+import { appendEvent } from '../src/sensors/manual.mjs';
+import { startWeb } from '../src/web/server.mjs';
+
+function setup() {
+  const d = fs.mkdtempSync(path.join(os.tmpdir(), 'bp-web-'));
+  const P = paths({ BUGPATCH_HOME: path.join(d, 's'), CLAUDE_CONFIG_DIR: path.join(d, 'c'), CODEX_HOME: path.join(d, 'x') });
+  return { P, d };
+}
+function req(port, p, { method = 'GET', host = `127.0.0.1:${port}`, body } = {}) {
+  return new Promise((ok, bad) => {
+    const r = http.request({ host: '127.0.0.1', port, path: p, method, headers: { host, 'content-type': 'application/json' } }, res => {
+      let d = ''; res.on('data', c => { d += c; }); res.on('end', () => ok({ status: res.statusCode, type: res.headers['content-type'] || '', body: d }));
+    });
+    r.on('error', bad); if (body) r.write(JSON.stringify(body)); r.end();
+  });
+}
+const start = P => startWeb({ P, save: loadSave(P.save), cfg: loadConfig(P.config), port: 0, open: false, termProgram: null, ssh: false });
+
+test('token and host are enforced', async () => {
+  const { P } = setup(), w = await start(P);
+  try {
+    assert.match(w.token, /^[0-9a-f]{24}$/);
+    assert.equal((await req(w.port, '/state')).status, 401);
+    assert.equal((await req(w.port, `/state?t=${w.token}`, { host: 'evil.com' })).status, 403);
+    const ok = await req(w.port, `/state?t=${w.token}`);
+    assert.equal(ok.status, 200); assert.equal(JSON.parse(ok.body).bedName, 'practice bed');
+  } finally { await w.close(); }
+});
+test('serves the page and only real game modules', async () => {
+  const { P } = setup(), w = await start(P);
+  try {
+    const page = await req(w.port, '/');
+    assert.equal(page.status, 200); assert.match(page.body, /<canvas/);
+    const m = await req(w.port, '/game/runner.mjs');
+    assert.equal(m.status, 200); assert.match(m.type, /text\/javascript/);
+    assert.equal((await req(w.port, '/game/../store.mjs')).status, 404);
+    assert.equal((await req(w.port, '/game/%2e%2e%2fstore.mjs')).status, 404);
+    assert.equal((await req(w.port, '/game/nope.mjs')).status, 404);
+  } finally { await w.close(); }
+});
+test('SSE sends status at once and agent events as they happen', async () => {
+  const { P } = setup(), w = await start(P);
+  try {
+    const got = await new Promise((ok, bad) => {
+      const seen = [];
+      const r = http.get({ host: '127.0.0.1', port: w.port, path: `/events?t=${w.token}` }, res => {
+        res.setEncoding('utf8');
+        res.on('data', chunk => {
+          for (const m of chunk.split('\n\n')) if (m.startsWith('data: ')) seen.push(JSON.parse(m.slice(6)).type);
+          if (seen.length === 1) appendEvent(P.events, { t: Date.now(), agent: 'claude', project: 'p', kind: 'commit' });
+          if (seen.includes('event')) { r.destroy(); ok(seen); }
+        });
+      });
+      r.on('error', () => { }); setTimeout(() => bad(new Error('timeout: ' + seen)), 5000);
+    });
+    assert.equal(got[0], 'status'); assert.ok(got.includes('event'));
+  } finally { await w.close(); }
+});
+test('results pay nectar, track bests and persist', async () => {
+  const { P } = setup(), w = await start(P);
+  try {
+    let r = JSON.parse((await req(w.port, `/result?t=${w.token}`, { method: 'POST', body: { char: 'hum', score: 5000, caught: 9 } })).body);
+    assert.deepEqual(r, { nectar: 200, newBest: true });
+    assert.equal(loadSave(P.save).bests.hum, 5000);
+    r = JSON.parse((await req(w.port, `/result?t=${w.token}`, { method: 'POST', body: { char: 'hum', score: 100 } })).body);
+    assert.equal(r.newBest, false);
+    assert.equal((await req(w.port, `/result?t=${w.token}`, { method: 'POST', body: { char: 'zzz', score: 100 } })).status, 400);
+  } finally { await w.close(); }
+});
+test('the mute switch is saved to config', async () => {
+  const { P } = setup(), w = await start(P);
+  try {
+    await req(w.port, `/sound?t=${w.token}`, { method: 'POST', body: { on: false } });
+    assert.equal(loadConfig(P.config).sound, false);
+  } finally { await w.close(); }
+});
+test('close() frees the port', async () => {
+  const { P } = setup(), w = await start(P), port = w.port;
+  await w.close();
+  await new Promise((ok, bad) => { const s = net.createServer().once('error', bad).listen(port, '127.0.0.1', () => s.close(ok)); });
+});
