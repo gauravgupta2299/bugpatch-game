@@ -3,7 +3,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { loadSave, writeSave, loadConfig, writeConfig, acquireLock, releaseLock, BOOL_KEYS } from '../store.mjs';
 import { scanAll, listJsonl } from '../sensors/scan.mjs';
-import { tick, applyEvents, statusLine, plantCounts } from '../world.mjs';
+import { tick, applyEvents, statusLine, plantCounts, totalBlooms } from '../world.mjs';
 import { detectCaps } from '../term/caps.mjs';
 // status, greet and config run from agent hooks and statuslines: they load only the garden code.
 // doctor and snapshot import the game and terminal code when they run.
@@ -30,8 +30,7 @@ export function greet(P) {
   let prev = null, now = null;
   refreshedSave(P, {
     edit: save => {
-      const { bloomed, fruit } = plantCounts(save);
-      now = { bloomed, fruit };
+      now = { bloomed: totalBlooms(save), fruit: plantCounts(save).fruit };
       prev = save.greet;
       save.greet = { t: Date.now(), ...now };
     },

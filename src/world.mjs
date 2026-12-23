@@ -22,9 +22,8 @@ function capOk(save, e) {
   save.caps[k] = (save.caps[k] || 0) + 1;
   return save.caps[k] <= CAPS[e.kind];
 }
-function plant(b, name) {
-  b.plants.push({ g: 0, v: (name.length * 7 + b.plants.length * 3 + b.blooms) % VARIETIES.length });
-}
+const variety = (b, name, i) => (name.length * 7 + i * 3 + b.blooms) % VARIETIES.length;
+function plant(b, name) { b.plants.push({ g: 0, v: variety(b, name, b.plants.length) }); }
 
 export function applyEvents(save, events) {
   for (const e of events) {
@@ -72,9 +71,15 @@ export function tick(save, now, demoAt) {
   if (now > save.lastTick) save.lastTick = now;
 }
 
+// Picks every ripe fruit. A picked plant makes way for a new sprout from a spare seed when the bed
+// has one (prompts beyond MAX_PLANTS bank seeds), or drops back to a bud.
 export function harvest(save) {
   let n = 0;
-  for (const b of Object.values(save.beds)) for (const p of b.plants) if (p.g >= RIPE) { p.g = 2; n++; }
+  for (const [name, b] of Object.entries(save.beds)) b.plants.forEach((p, i) => {
+    if (p.g < RIPE) return;
+    n++;
+    if (b.seeds > 0) { b.seeds--; b.plants[i] = { g: 0, v: variety(b, name, i + n) }; } else p.g = BLOOM - 1;
+  });
   save.nectar += n * NECTAR_PER_FRUIT; save.totals.harvested += n;
   return n;
 }
@@ -87,6 +92,9 @@ export function bedStatus(b, save, now) {
   if (now - b.lastT < ACTIVE_MS && b.lastKind !== 'turn_end') return 'working…';
   return 'idle';
 }
+
+// Every bloom your commits made, over all beds.
+export const totalBlooms = save => Object.values(save.beds).reduce((n, b) => n + (b.blooms || 0), 0);
 
 // How many plants are in bloom (BLOOM ≤ g < RIPE), have bloomed (g ≥ BLOOM) and bear fruit (g ≥ RIPE).
 export function plantCounts(save) {
@@ -111,8 +119,8 @@ export function longTurn(save, now, minMs = 30e3) {
 
 export function statusLine(save, now, demoAt) {
   const night = activeNight(save, now, demoAt);
-  const { fruit, blooms } = plantCounts(save);
-  let s = `🌱 bugpatch · ${blooms} blooms · ${fruit} fruit · ${save.nectar} nectar`;
+  const { fruit } = plantCounts(save);
+  let s = `🌱 bugpatch · ${totalBlooms(save)} blooms · ${fruit} ripe fruit · ${save.nectar} nectar`;
   if (night) s += ` · 🌙 dawn ${fmtClock(night.until)} (${fmtDur(night.until - now)})`;
   const cu = save.usage.codex;
   if (cu && cu.resetsAt > now) s += ` · codex ${Math.round(cu.pct)}%`;

@@ -93,3 +93,22 @@ test('a project named like an Object.prototype key is an ordinary bed', () => {
     assert.equal(JSON.parse(JSON.stringify(s)).beds[project].plants.length, 1);
   }
 });
+
+test('harvest replants a picked plant from a spare seed, as a new sprout', () => {
+  const s = freshSave();
+  applyEvents(s, Array.from({ length: 7 }, (_, i) => ev('prompt', i))); // 5 plants + 2 spare seeds
+  s.beds.p.plants.forEach(p => { p.g = 4; });
+  assert.equal(harvest(s), 5); assert.equal(s.nectar, 25);
+  const g = s.beds.p.plants.map(p => p.g);
+  assert.deepEqual(g.filter(x => x === 0).length, 2, 'two seeds became sprouts');
+  assert.deepEqual(g.filter(x => x === 2).length, 3, 'the rest drop back to buds');
+  assert.equal(s.beds.p.seeds, 0);
+  assert.equal(s.beds.p.plants.length, MAX_PLANTS);
+});
+
+test('the statusline counts every bloom your commits made, not just plants blooming right now', () => {
+  const s = freshSave(); s.lastTick = T0;
+  applyEvents(s, [ev('prompt'), ev('commit', 1), ev('commit', 2), ev('commit', 3)]);
+  s.beds.p.plants.forEach(p => { p.g = 4; }); // all ripe: none "in bloom" any more
+  assert.match(statusLine(s, T0 + 10e3), /3 blooms · 1 ripe fruit/);
+});

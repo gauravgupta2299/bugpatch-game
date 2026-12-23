@@ -2,6 +2,11 @@
 
 ## Unreleased
 
+- **Harvest is visible:** the garden says when fruit is ripe ("5 ripe fruit: press h to harvest"), and a picked plant makes way for a new sprout from the bed's spare seeds, so busy beds keep changing instead of sitting full.
+- The statusline and the session-start greeting count every bloom your commits made (before, a garden that had fully ripened showed "0 blooms").
+- `bugpatch upgrade` installs the newest version with the command that matches your install (npm, Homebrew or apt).
+- README: a section on how the garden works; apt instructions that work (the repository isn't signed yet); AUR moved to TODO until it's published.
+
 ## 0.2.0 (2026-12-23)
 
 - The garden says when a newer bugpatch is out, with the command to upgrade (npm, Homebrew, apt or npx). It asks the npm registry at most once a day; nothing about you is sent. Off with `bugpatch config updateCheck off` or `NO_UPDATE_NOTIFIER=1`, and never in CI.

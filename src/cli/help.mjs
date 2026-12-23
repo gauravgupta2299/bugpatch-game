@@ -15,6 +15,7 @@ usage:
   bugpatch remind          wait for dawn (tokens back), notify, exit
   bugpatch greet           "your garden grew…" line for an agent's session start [--json]
   bugpatch doctor          what bugpatch detected about your setup
+  bugpatch upgrade         install the newest version (npm, Homebrew or apt)
   bugpatch config [k v]    sound|bell|autoFocus|reduceMotion|colorblind|updateCheck on|off · ui terminal|web
   bugpatch snapshot        print one frame (--screen=garden|night|select|play|over --size=WxH)
   bugpatch help [command]  more about one command (also: bugpatch <command> --help)
@@ -141,6 +142,13 @@ sound player, agent log folders, hooks, state folder and lock. Paste it into bug
 
 example:
   bugpatch doctor
+`,
+  upgrade: `bugpatch upgrade: install the newest bugpatch, with the command that matches how it was
+installed: npm i -g bugpatch@latest, brew upgrade bugpatch or sudo apt upgrade bugpatch.
+Your garden, settings and hooks stay as they are. (The garden also says when a new version is out.)
+
+example:
+  bugpatch upgrade
 `,
   config: `bugpatch config [key value]: show or change settings.
 
