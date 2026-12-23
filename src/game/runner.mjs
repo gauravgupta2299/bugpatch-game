@@ -29,6 +29,10 @@ function burst(g, x, y, col, n = 8, sp = 14) { for (let i = 0; i < n; i++) { con
 const HAZARDS = new Set(['wasp', 'spider', 'bramble', 'frog', 'moth', 'scorpion', 'hail', 'pigeon']), GOOD = new Set(['pollen', 'nectar', 'star']);
 export const isHazard = e => HAZARDS.has(e.type);
 export const isGood = e => GOOD.has(e.type);
+const HURT_MSG = {
+  wasp: 'stung by a wasp', spider: 'bitten by a spider', bramble: 'scratched by thorns', frog: 'caught by a frog',
+  moth: 'swarmed by moths', scorpion: 'stung by a scorpion', hail: 'hit by hail', pigeon: 'bumped by a pigeon',
+};
 export const multiplier = g => Math.min(5, 1 + Math.floor(g.combo / 5)) * (g.fx.golden > 0 ? 2 : 1);
 function entSize(e) { if (e.type === 'power') return [7, 7]; if (e.type === 'web') return [11, 9]; const f = ART[e.type].frames[0]; return [f[0].length, f.length]; }
 export function addEntity(g, type, x, y, extra = {}) { const e = { type, x, y, t: rnd(g, 0, 1), vx: 0, vy: 0, ...extra }; [e.w, e.h] = entSize(e); g.ents.push(e); return e; }
@@ -141,7 +145,11 @@ export function ability(g) {
 export function agentAssist(g, e) {
   if (g.over) return;
   const who = e.agent || 'agent';
-  if (e.kind === 'edit' && g.assistCd <= 0) { g.assistCd = 12; for (let i = 0; i < 10; i++) addEntity(g, 'pollen', g.W + 4 + i * 5, (TOP + g.gY) / 2 + Math.sin(i * 0.6) * 8); say(g, `${who} edited a file → pollen trail!`, 3); }
+  if (e.kind === 'edit' && g.assistCd <= 0) {
+    g.assistCd = 12;
+    for (let i = 0; i < 10; i++) addEntity(g, 'pollen', g.W + 4 + i * 5, (TOP + g.gY) / 2 + Math.sin(i * 0.6) * 8);
+    say(g, `${who} edited a file → pollen trail!`, 3);
+  }
   else if (e.kind === 'test_pass') { spawnPower(g, 'boost'); say(g, `${who}'s tests passed → DANDELION BOOST incoming!`, 3); }
   else if (e.kind === 'commit') { spawnPower(g, 'golden'); g.score += 250; pop(g, g.W / 2, TOP + 8, '+250 SHIPPED!', 0xffd33d, 2); say(g, `${who} committed → SHIPPED! +250`, 3); }
 }
@@ -155,7 +163,12 @@ export function stepGame(g, W, H2, dt) {
   for (const k in g.fx) g.fx[k] = Math.max(0, g.fx[k] - dt);
   g.comboT -= dt; if (g.comboT <= 0) g.combo = 0;
   g.msgT -= dt;
-  const fade = () => { for (const q of g.parts) { q.x += q.vx * dt; q.y += q.vy * dt; q.life -= dt; } g.parts = g.parts.filter(q => q.life > 0); for (const q of g.pops) { q.y -= 7 * dt; q.life -= dt; } g.pops = g.pops.filter(q => q.life > 0); };
+  const fade = () => { // particles drift, score pops rise; both expire
+    for (const q of g.parts) { q.x += q.vx * dt; q.y += q.vy * dt; q.life -= dt; }
+    g.parts = g.parts.filter(q => q.life > 0);
+    for (const q of g.pops) { q.y -= 7 * dt; q.life -= dt; }
+    g.pops = g.pops.filter(q => q.life > 0);
+  };
   if (g.over) return fade();
 
   // world speed: ramps up over the run, like any good endless runner
@@ -166,7 +179,12 @@ export function stepGame(g, W, H2, dt) {
   // biome milestones
   const bi = biomeIdx(g.cam + g.px);
   const nb = BIOMES.length;
-  if (bi !== g.biome) { g.biome = bi; g.banner = BIOMES[bi % nb].name; g.bannerT = 2.6; g.score += 200; say(g, `entering ${BIOMES[bi % nb].name.toLowerCase()} · +200`, 2.6); if (bi % nb === 0) say(g, `lap ${Math.floor(bi / nb) + 1}: faster! · +200`, 2.6); }
+  if (bi !== g.biome) { // a new area: banner and a bonus; every full lap of the world says so
+    const name = BIOMES[bi % nb].name;
+    g.biome = bi; g.banner = name; g.bannerT = 2.6; g.score += 200;
+    say(g, `entering ${name.toLowerCase()} · +200`, 2.6);
+    if (bi % nb === 0) say(g, `lap ${Math.floor(bi / nb) + 1}: faster! · +200`, 2.6);
+  }
 
   // player
   const ix = g.t < g.ixT ? g.ix : 0, iy = g.t < g.iyT ? g.iy : 0, sp = ch.speed * (g.stuck > 0 ? 0.3 : 1), k = Math.min(1, dt * 10);
@@ -196,9 +214,18 @@ export function stepGame(g, W, H2, dt) {
     const ov = e.x < hit.x + hit.w && e.x + e.w > hit.x && e.y < hit.y + hit.h && e.y + e.h > hit.y;
     if (isGood(e)) { if (ov) collect(g, e); }
     else if (e.type === 'power') { if (ov) { e.dead = true; applyPower(g, e.kind); burst(g, e.x + 3, e.y + 3, 0xffffff, 12, 14); } }
-    else if (e.type === 'web') { if (ov && !e.used) { e.used = true; if (g.dashT > 0 || g.fx.boost > 0) smash(g, e, 'RIP'); else { g.stuck = 1.2; g.combo = 0; say(g, 'stuck in a web! wiggle free'); pop(g, e.x, e.y - 2, 'STUCK', 0xc9d1d9); } } }
+    else if (e.type === 'web') {
+      if (ov && !e.used) {
+        e.used = true;
+        if (g.dashT > 0 || g.fx.boost > 0) smash(g, e, 'RIP');
+        else { g.stuck = 1.2; g.combo = 0; say(g, 'stuck in a web! wiggle free'); pop(g, e.x, e.y - 2, 'STUCK', 0xc9d1d9); }
+      }
+    }
     else if (isHazard(e)) {
-      if (ov) { if (g.dashT > 0 || g.fx.boost > 0) smash(g, e); else if (!e.hitDone) { e.hitDone = true; hurt(g, { wasp: 'stung by a wasp', spider: 'bitten by a spider', bramble: 'scratched by thorns', frog: 'caught by a frog', moth: 'swarmed by moths', scorpion: 'stung by a scorpion', hail: 'hit by hail', pigeon: 'bumped by a pigeon' }[e.type]); } }
+      if (ov) {
+        if (g.dashT > 0 || g.fx.boost > 0) smash(g, e);
+        else if (!e.hitDone) { e.hitDone = true; hurt(g, HURT_MSG[e.type]); }
+      }
       else if (!e.hitDone && !e.passed) { // near-miss bonus
         const xo = e.x < hit.x + hit.w + 2 && e.x + e.w > hit.x - 2;
         if (xo) { const gap = Math.max(e.y - (hit.y + hit.h), hit.y - (e.y + e.h)); e.minGap = Math.min(e.minGap ?? 99, gap); }

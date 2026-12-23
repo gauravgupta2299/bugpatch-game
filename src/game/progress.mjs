@@ -31,7 +31,11 @@ export function checkAchievements(save, run) {
   for (const a of ACHIEVEMENTS) if (!save.achievements[a.id] && a.ok(save, run)) { save.achievements[a.id] = Date.now(); got.push({ id: a.id, name: a.name, desc: a.desc }); }
   return got;
 }
-export const trophies = save => ({ got: Object.keys(save.achievements || {}).filter(id => ACHIEVEMENTS.some(a => a.id === id)).length, total: ACHIEVEMENTS.length, list: ACHIEVEMENTS.map(a => ({ name: a.name, desc: a.desc, got: !!(save.achievements || {})[a.id] })) });
+export function trophies(save) {
+  const have = save.achievements || {};
+  const list = ACHIEVEMENTS.map(a => ({ name: a.name, desc: a.desc, got: !!have[a.id] }));
+  return { got: list.filter(t => t.got).length, total: ACHIEVEMENTS.length, list };
+}
 
 export const runStats = g => ({ char: g.ch.id, score: g.score, m: Math.floor(g.cam / PX), caught: g.caught, smashed: g.smashed, nearMiss: g.nearMiss, maxCombo: g.maxCombo, biome: g.biome, daily: g.daily || null });
 

@@ -10,7 +10,10 @@ const ACTIVE_MS = 120e3; // a bed with an event this recent counts as being work
 
 // Own property only: a project named "constructor", "toString" or "__proto__" is a bed like any other.
 function bed(save, name) {
-  if (!Object.hasOwn(save.beds, name)) Object.defineProperty(save.beds, name, { value: { plants: [], seeds: 0, water: 0, sun: 0, compost: 0, blooms: 0, agent: '', lastT: 0, lastKind: '' }, enumerable: true, writable: true, configurable: true });
+  if (!Object.hasOwn(save.beds, name)) {
+    const fresh = { plants: [], seeds: 0, water: 0, sun: 0, compost: 0, blooms: 0, agent: '', lastT: 0, lastKind: '' };
+    Object.defineProperty(save.beds, name, { value: fresh, enumerable: true, writable: true, configurable: true });
+  }
   return save.beds[name];
 }
 function capOk(save, e) {

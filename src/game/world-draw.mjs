@@ -30,7 +30,10 @@ export function drawWorld(cv, cam, now, gY, { forceNight = false, gardenPlants =
   for (let y = 0; y < gY; y++) cv.rect(0, y, W, 1, lerp(sk.top, sk.bot, y / gY));
   if (L < 0.85) {
     const a = clamp((0.85 - L) / 0.3, 0, 1);
-    for (let i = 0; i < W * gY / 50; i++) { const r = hash(i + 7), x = ((r % (W + 40)) - cam * 0.02) % (W + 40); if (Math.floor(now / 500 + i) % 13) cv.px(x < 0 ? x + W + 40 : x, (r >>> 8) % Math.max(1, gY - 16), lerp(sk.top, (r & 1) ? 0xe6edf3 : 0x8b949e, a), '.'); }
+    for (let i = 0; i < W * gY / 50; i++) { // stars, drifting slowly; one in 13 twinkles off each half second
+      const r = hash(i + 7), span = W + 40, x = ((r % span) - cam * 0.02) % span;
+      if (Math.floor(now / 500 + i) % 13) cv.px(x < 0 ? x + span : x, (r >>> 8) % Math.max(1, gY - 16), lerp(sk.top, (r & 1) ? 0xe6edf3 : 0x8b949e, a), '.');
+    }
   }
   if (L >= 0.75) cv.sprite(BIGSUN, W * 0.8, 3 + (1 - L) * 30, { S: [lerp(0xff6b3d, 0xffe066, clamp((L - 0.75) * 4, 0, 1)), 'O'] });
   else cv.sprite(MOON, W * 0.78, 4, { M: [0xf5f0d0, 'C'] });

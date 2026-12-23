@@ -84,10 +84,14 @@ export async function doctor(P, flags) {
 
 // One frame to stdout, for screenshots and tests. Never writes the save.
 export async function snapshot(P, flags) {
-  const [{ createRenderer }, { Canvas }, { CHARS, stepGame, steer, autopilot }, { mulberry32 }, { drawGame, drawGameOver, drawSelect, drawGarden }, { gameFor, gardenView, targetBedName, lookedIn }, { nectarFor }, { rasterize }] = await Promise.all([
-    import('../term/render.mjs'), import('../game/canvas.mjs'), import('../game/runner.mjs'), import('../game/rng.mjs'),
-    import('../game/screens.mjs'), import('../glue.mjs'), import('../game/progress.mjs'), import('../game/raster.mjs'),
-  ]);
+  const { createRenderer } = await import('../term/render.mjs');
+  const { Canvas } = await import('../game/canvas.mjs');
+  const { CHARS, stepGame, steer, autopilot } = await import('../game/runner.mjs');
+  const { mulberry32 } = await import('../game/rng.mjs');
+  const { drawGame, drawGameOver, drawSelect, drawGarden } = await import('../game/screens.mjs');
+  const { gameFor, gardenView, targetBedName, lookedIn } = await import('../glue.mjs');
+  const { nectarFor } = await import('../game/progress.mjs');
+  const { rasterize } = await import('../game/raster.mjs');
   const caps = detectCaps(process.env, flags);
   const [W, H] = String(flags.size || '100x30').split('x').map(n => Math.max(8, Number(n) || 0));
   const cv = new Canvas(W, H * 2), now = Date.now(), screen = flags.screen || 'garden';
