@@ -52,7 +52,7 @@
 <div id="err"></div>
 <script type="module">
 import { Canvas } from '/game/canvas.mjs';
-import { stepGame, steer, ability, agentAssist, autopilot, CHARS } from '/game/runner.mjs';
+import { stepGame, steer, ability, agentAssist, autopilot, CHARS, pauseRun, resumeRun, pauseHint } from '/game/runner.mjs';
 import { drawGame, drawGameOver, drawSelect } from '/game/screens.mjs';
 import { playWeb, stepSound } from '/game/sfx.mjs';
 import { MASCOT } from '/game/art.mjs';
@@ -121,12 +121,12 @@ addEventListener('keydown', e => {
   } else if (mode === 'game') {
     if (game.paused) {
       if (e.key === 'Escape' || e.key === 'q') game.over = true;
-      else game.paused = null;
+      else resumeRun(game, performance.now(), { enter: e.key === 'Enter' });
       return;
     }
     if (k) held.add(k);
     if (e.key === ' ' && !e.repeat) ability(game);
-    if (e.key === 'p') game.paused = 'paused';
+    if (e.key === 'p') pauseRun(game, 'paused', performance.now());
     if (e.key === 'Escape' || e.key === 'q') { game.over = true; }
   }
 });
@@ -171,7 +171,7 @@ function onAgent(e) {
   if (mode === 'game' && game && !game.over) agentAssist(game, e);
   if (e.kind === 'turn_end' || e.kind === 'needs_input') {
     const msg = agentPauseMsg(e);
-    if (mode === 'game' && game && !game.over) game.paused = msg;
+    if (mode === 'game' && game && !game.over) pauseRun(game, msg, performance.now(), { agent: true });
     play('agent'); flashTitle(msg);
     if (window.Notification && Notification.permission === 'granted' && document.hidden) new Notification('bugpatch', { body: msg });
     if ($('autofocus').checked && status.termApp) api('/focus', {});
@@ -232,9 +232,9 @@ function pollPad() {
   } else if (mode === 'over') {
     if (p.has('a') || p.has('start')) start(); else if (p.has('b')) mode = 'select';
   } else if (mode === 'game' && game) {
-    if (game.paused) { if (p.has('b')) game.over = true; else if (p.size) game.paused = null; return; }
+    if (game.paused) { if (p.has('b')) game.over = true; else if (p.size) resumeRun(game, performance.now(), { enter: p.has('start') || p.has('a') }); return; }
     if (p.has('a')) ability(game);
-    if (p.has('start')) game.paused = 'paused';
+    if (p.has('start')) pauseRun(game, 'paused', performance.now());
   }
 }
 let last = performance.now();
@@ -268,7 +268,7 @@ function frame(t) {
     if (g.paused) {
       cv.dim(0.4);
       cv.textC(Math.floor(H2 / 4) - 1, `  ${g.paused}  `, 0x0d1117, 0xe3b341);
-      cv.textC(Math.floor(H2 / 4) + 1, '  any key to resume · esc to end run  ', 0xf0f6fc, 0x161b22);
+      cv.textC(Math.floor(H2 / 4) + 1, `  ${pauseHint(g)} · esc to end run  `, 0xf0f6fc, 0x161b22);
     }
   } else if (mode === 'over') drawGameOver(cv, game, now, info || { nectar: 0, newBest: false }, { reduceMotion: !!state.reduceMotion, colorblind: !!state.colorblind });
   blit(cv);
