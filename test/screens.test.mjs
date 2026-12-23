@@ -72,3 +72,15 @@ test('garden shows the trophy count; the trophy shelf lists them', async () => {
   const cv2 = mk(100, 30); drawTrophies(cv2, { got: 1, total: 2, list: [{ name: 'First flight', desc: 'finish a run', got: true }, { name: 'Migration', desc: 'fly 3,000 m in one run', got: false }] });
   const s = all(cv2); assert.match(s, /First flight/); assert.match(s, /Migration/); assert.match(s, /1 \/ 2/);
 });
+
+test('garden: in a tall pane the beds sit in the middle, not stranded at the top above empty sky', () => {
+  const beds = Array.from({ length: 3 }, (_, i) => ({ ...bed, name: `proj${i}` }));
+  const cv = mk(100, 60); drawGarden(cv, view({ beds }), T, 0, null);
+  const y = rows(cv).findIndex(r => r.includes('proj0'));
+  assert.ok(y > 20 && y < 40, `bed row at ${y}`);
+});
+
+test('garden: a short pane (14 rows) still shows the beds', () => {
+  const cv = mk(230, 14); drawGarden(cv, view({ beds: [bed] }), T, 0, null);
+  assert.ok(all(cv).includes('proj'));
+});
