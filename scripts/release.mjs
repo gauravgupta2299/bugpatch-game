@@ -77,7 +77,7 @@ function main(arg) {
   applyRelease(root, version, date);
   git('switch', '-c', `release/v${version}`);
   git('commit', '-qam', `release: v${version}`);
-  console.log(`release/v${version} is ready. Push it and open a pull request into main:\n  git push -u origin release/v${version} && gh pr create --fill\nMerging it tags v${version}, and the tag publishes.`);
+  console.log(`release/v${version} is ready. Push it and open a pull request into main:\n  git push -u origin release/v${version} && gh pr create --fill\nMerging it releases v${version}.`);
   return 0;
 }
 if (process.argv[1] && fileURLToPath(import.meta.url) === path.resolve(process.argv[1])) {
