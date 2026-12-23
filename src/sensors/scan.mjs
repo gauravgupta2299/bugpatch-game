@@ -4,7 +4,7 @@ import path from 'node:path';
 import { claudeEvents } from './claude.mjs';
 import { codexEvents } from './codex.mjs';
 import { readManual } from './manual.mjs';
-import { claudeDirs } from '../agents.mjs';
+import { claudeDirs, codexDirs } from '../agents.mjs';
 import { printable } from '../game/text.mjs';
 
 import { HISTORY_DAYS } from '../world.mjs';
@@ -111,8 +111,10 @@ export function scanAll(save, P, mem, { inboxMax = 256 * 1024, rotate = false } 
   const evs = [], seen = new Set([keyOf(P.events)]);
   const read = (f, s) => { seen.add(keyOf(f)); return readNewLines(f, save.cursors, s); };
   for (const root of claudeProjectRoots(P)) for (const f of listJsonl(root, 1)) evs.push(...claudeEvents(f, read(f, since), mem));
-  const sessions = path.join(P.codex, 'sessions');
-  for (const f of listJsonl(sessions, 4, recentDir(sessions, new Date(since).toISOString().slice(0, 10)))) evs.push(...codexEvents(f, read(f, since), mem));
+  for (const { real } of codexDirs(P)) {
+    const sessions = path.join(real, 'sessions');
+    for (const f of listJsonl(sessions, 4, recentDir(sessions, new Date(since).toISOString().slice(0, 10)))) evs.push(...codexEvents(f, read(f, since), mem));
+  }
   const inbox = [...readManual(read(P.events, 0)), ...(rotate ? readManual(rotateInbox(P, save.cursors, inboxMax)) : [])];
   for (const e of inbox) evs.push(LOGGED.has(e.agent) && e.kind === 'prompt' ? { ...e, echo: true } : e);
   for (const k of Object.keys(save.cursors)) if (!seen.has(k)) delete save.cursors[k];

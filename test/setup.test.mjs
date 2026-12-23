@@ -27,7 +27,7 @@ test('setup wizard: lists what it found, takes a folder it missed, then asks ste
   assert.match(text, /✓ Claude Code\s+~?.*\.claude/);
   assert.match(text, /✓ Codex/);
   assert.match(text, /· Aider\s+not found/);
-  assert.match(text, /not a Claude Code folder/);
+  assert.match(text, /not a Claude Code or Codex folder/);
   assert.deepEqual(loadConfig(P.config).claudeDirs, [alt]);
   for (const f of [path.join(h, '.claude', 'settings.json'), path.join(alt, 'settings.json')]) assert.match(fs.readFileSync(f, 'utf8'), /emit turn_end/, f);
   assert.match(fs.readFileSync(path.join(P.codex, 'config.toml'), 'utf8'), /codex-notify/);

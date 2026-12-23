@@ -5,7 +5,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import readline from 'node:readline';
-import { claudeDirs, isClaudeDir } from '../agents.mjs';
+import { agentDirs, isHomeOf, AGENT_HOMES } from '../agents.mjs';
 import { loadConfig, writeConfig } from '../store.mjs';
 import { onPath } from '../proc.mjs';
 import { planInstall, applyInstall, diff } from './install.mjs';
@@ -17,25 +17,31 @@ const countDirs = d => { try { return fs.readdirSync(d, { withFileTypes: true })
 
 function found(P) {
   const t = d => (d.startsWith(P.home + path.sep) ? '~' + d.slice(P.home.length) : d);
-  const rows = claudeDirs(P).map(({ dir, real, aliases }) => {
-    const n = countDirs(path.join(real, 'projects'));
-    return ['✓', 'Claude Code', t(dir), `${n ? `${n} project${n > 1 ? 's' : ''}` : 'no projects yet'}${aliases.length ? ` · also reached as ${aliases.map(t).join(', ')}` : ''}`];
-  });
-  if (!rows.length) rows.push(['·', 'Claude Code', 'not found', `(hooks would go in ${t(P.claude)})`]);
-  for (const [name, f] of [['Codex', P.codex], ['Antigravity', P.antigravity], ['Aider', P.aider], ['OpenCode', P.opencode]]) {
+  const rows = [];
+  for (const [agent, A] of Object.entries(AGENT_HOMES)) {
+    const dirs = agentDirs(P, agent);
+    for (const { dir, real, aliases } of dirs) {
+      const n = agent === 'claude' ? countDirs(path.join(real, 'projects')) : null;
+      const what = n == null ? '' : n ? `${n} project${n > 1 ? 's' : ''}` : 'no projects yet';
+      rows.push(['✓', A.label, t(dir), [what, aliases.length ? `also reached as ${aliases.map(t).join(', ')}` : ''].filter(Boolean).join(' · ')]);
+    }
+    if (!dirs.length) rows.push(['·', A.label, 'not found', `(looked for ${t(A.env(P))} and ~/${A.base}-*)`]);
+  }
+  for (const [name, f] of [['Antigravity', P.antigravity], ['Aider', P.aider], ['OpenCode', P.opencode]]) {
     rows.push(exists(f) ? ['✓', name, t(f), ''] : ['·', name, 'not found', `(looked for ${t(f)})`]);
   }
   rows.push(hasTmux(P) ? ['✓', 'tmux', '', ''] : ['·', 'tmux', 'not found', '']);
   return rows.map(([m, n, w, x]) => `  ${m} ${n.padEnd(12)} ${w.padEnd(w.length > 24 ? w.length : 24)} ${x}`.trimEnd());
 }
 
-// A folder named by hand: kept in config (claudeDirs) so logs are read from it and hooks go in it.
-function addClaudeDir(P, input) {
+// A folder named by hand: kept in config (claudeDirs / codexDirs) so logs are read from it and hooks go in it.
+function addAgentDir(P, input) {
   const dir = path.resolve(input.replace(/^~(?=$|[\\/])/, P.home));
-  if (!isClaudeDir(dir)) return `  ✗ ${dir} is not a Claude Code folder (it has no settings.json or projects/)`;
-  const cfg = loadConfig(P.config), list = Array.isArray(cfg.claudeDirs) ? cfg.claudeDirs : [];
-  if (!list.includes(dir)) writeConfig(P.config, { ...cfg, claudeDirs: [...list, dir] });
-  return `  ✓ added ${dir}`;
+  const agent = Object.keys(AGENT_HOMES).find(a => isHomeOf(a, dir));
+  if (!agent) return `  ✗ ${dir} is not a Claude Code or Codex folder (no ${Object.values(AGENT_HOMES).flatMap(A => A.marks).join(', ')} in it)`;
+  const key = AGENT_HOMES[agent].configKey, cfg = loadConfig(P.config), list = Array.isArray(cfg[key]) ? cfg[key] : [];
+  if (!list.includes(dir)) writeConfig(P.config, { ...cfg, [key]: [...list, dir] });
+  return `  ✓ added ${dir} (${AGENT_HOMES[agent].label})`;
 }
 
 export async function setupWizard(P, flags = {}, { ask = askLine, log = console.log, tty = !!process.stdin.isTTY } = {}) {
@@ -45,9 +51,9 @@ export async function setupWizard(P, flags = {}, { ask = askLine, log = console.
   for (const l of found(P)) log(l);
   if (!yes && !dry) {
     for (;;) {
-      const a = String(await ask('  A Claude Code folder I missed? Type its path, or press Enter to go on: ')).trim();
+      const a = String(await ask('  A Claude Code or Codex folder I missed? Type its path, or press Enter to go on: ')).trim();
       if (!a) break;
-      log(addClaudeDir(P, a));
+      log(addAgentDir(P, a));
     }
   }
   const steps = [

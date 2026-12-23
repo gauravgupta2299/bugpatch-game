@@ -90,7 +90,7 @@ test('hooksStatus reports each agent', () => {
   const { P, toml } = setup();
   assert.match(hooksStatus(P), /claude \(.*\): not installed/);
   fs.writeFileSync(toml, CODEX); install(P);
-  assert.match(hooksStatus(P), /claude \(.*\): installed/); assert.match(hooksStatus(P), /codex: installed/);
+  assert.match(hooksStatus(P), /claude \(.*\): installed/); assert.match(hooksStatus(P), /codex \(.*\): installed/);
 });
 test('TOML string arrays parse both quote styles and escapes', () => {
   assert.deepEqual(parseTomlStrings(`["/a b", 'c\\d', "e\\"f"]`), ['/a b', 'c\\d', 'e"f']);
@@ -249,4 +249,33 @@ test('hooks go into every Claude Code folder, and remove takes them out of every
   assert.match(hooksStatus(P), /claude \(.*\.claude-work\): installed/);
   removeHooks(P);
   assert.equal(fs.readFileSync(path.join(work, 'settings.json'), 'utf8'), '{\n  "model": "x"\n}\n');
+});
+
+test('codex: notify goes into every Codex folder; each chains to its own original notifier', () => {
+  const { d, P, env } = setup();
+  const work = path.join(d, '.codex-work'); fs.mkdirSync(work);
+  fs.writeFileSync(path.join(P.codex, 'config.toml'), CODEX);
+  const out = path.join(d, 'work-out.txt');
+  const mine = [process.execPath, '-e', "require('fs').writeFileSync(process.env.OUT, 'work')"];
+  fs.writeFileSync(path.join(work, 'config.toml'), `notify = [${mine.map(a => JSON.stringify(a)).join(', ')}]\n`);
+  install(P);
+  for (const f of [path.join(P.codex, 'config.toml'), path.join(work, 'config.toml')]) assert.match(fs.readFileSync(f, 'utf8'), /codex-notify\.mjs/);
+  const r = spawnSync(process.execPath, [NOTIFY, JSON.stringify({ type: 'agent-turn-complete', cwd: '/tmp/r' })], { env: { ...process.env, ...env, CODEX_HOME: work, OUT: out }, encoding: 'utf8' });
+  assert.equal(r.status, 0);
+  for (let i = 0; i < 100 && !fs.existsSync(out); i++) spawnSync('sleep', ['0.05']);
+  assert.equal(fs.readFileSync(out, 'utf8'), 'work', "the work folder's own notifier ran");
+  removeHooks(P);
+  assert.equal(fs.readFileSync(path.join(P.codex, 'config.toml'), 'utf8'), CODEX);
+  assert.match(fs.readFileSync(path.join(work, 'config.toml'), 'utf8'), /^notify = \[.*writeFileSync/);
+});
+
+test('an install from before per-folder records (record named "claude") is still removed byte for byte', () => {
+  const { P, settings } = setup();
+  fs.writeFileSync(settings, '{ "model": "opus" }\n');
+  const plan = install(P);
+  const id = plan.changes.find(c => c.file === settings).agent;
+  const own = path.join(P.state, `hooks-original-${id}.json`);
+  if (id !== 'claude') fs.renameSync(own, path.join(P.state, 'hooks-original-claude.json')); // as an older version left it
+  removeHooks(P);
+  assert.equal(fs.readFileSync(settings, 'utf8'), '{ "model": "opus" }\n');
 });

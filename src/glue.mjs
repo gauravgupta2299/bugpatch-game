@@ -35,7 +35,7 @@ export function finishGame(g, save) {
 }
 
 // Where the garden looked for agent logs (shown when it finds none).
-export const lookedIn = P => `${P.claude}, ~/.claude-* and ${P.codex}`;
+export const lookedIn = P => `${P.claude}, ~/.claude-*, ${P.codex} and ~/.codex-*`;
 
 // Ripe fruit just sits there until it's picked: say so.
 const harvestHint = save => {

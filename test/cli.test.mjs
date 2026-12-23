@@ -206,3 +206,15 @@ test('status rewrites the save only when something changed', async () => {
   refreshedSave(P);
   assert.ok(fs.statSync(P.save).mtimeMs > long.getTime(), 'a new event: written');
 });
+
+test('emit --json (agent hooks) names the project from the cwd the agent sends on stdin, not the hook\'s own folder', () => {
+  const { d, env } = sandbox();
+  const repo = path.join(d, 'my-repo'); fs.mkdirSync(path.join(repo, '.git'), { recursive: true }); fs.mkdirSync(path.join(repo, 'src'));
+  const r = spawnSync(process.execPath, [BIN, 'emit', 'turn_end', '--agent', 'antigravity', '--json'], { env, cwd: os.tmpdir(), input: JSON.stringify({ cwd: path.join(repo, 'src'), hookEventName: 'Stop' }), encoding: 'utf8' });
+  assert.equal(r.stdout.trim(), '{}');
+  const ev = JSON.parse(fs.readFileSync(path.join(env.BUGPATCH_HOME, 'events.jsonl'), 'utf8').trim().split('\n').pop());
+  assert.equal(ev.project, 'my-repo');
+  const ws = spawnSync(process.execPath, [BIN, 'emit', 'edit', '--agent', 'antigravity', '--json'], { env, cwd: os.tmpdir(), input: JSON.stringify({ cwd: '', workspacePaths: [repo] }), encoding: 'utf8' });
+  assert.equal(ws.status, 0);
+  assert.equal(JSON.parse(fs.readFileSync(path.join(env.BUGPATCH_HOME, 'events.jsonl'), 'utf8').trim().split('\n').pop()).project, 'my-repo');
+});

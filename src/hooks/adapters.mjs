@@ -2,12 +2,11 @@
 // taken out again, and whether bugpatch is in it. Install records the original bytes, so remove
 // restores them exactly when nothing else changed since; otherwise only bugpatch's part goes.
 import fs from 'node:fs';
-import crypto from 'node:crypto';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { readJson } from '../store.mjs';
 import { onPath } from '../proc.mjs';
-import { claudeDirs } from '../agents.mjs';
+import { claudeDirs, codexDirs, homeId } from '../agents.mjs';
 
 export const NOTIFY = path.join(path.dirname(fileURLToPath(import.meta.url)), 'codex-notify.mjs');
 const NOTIFY_NAME = path.basename(NOTIFY);
@@ -38,16 +37,15 @@ const CLAUDE_HOOKS = [
   ['Notification', 'emit needs_input --agent claude'],
   ['SessionStart', 'greet --json'],
 ];
-// One per Claude Code folder (src/agents.mjs). The first keeps the id 'claude' (its install record predates
-// several folders); the others are told apart by a hash of their real path.
-const shortHash = s => crypto.createHash('sha1').update(s).digest('hex').slice(0, 8);
+// One adapter per Claude Code / Codex folder (src/agents.mjs), each with its own install record (homeId).
 const tilde = (P, d) => (d.startsWith(P.home + path.sep) ? '~' + d.slice(P.home.length) : d);
-const claudeFor = (P, { dir, real }, first) => ({
-  ...claude,
-  id: first ? 'claude' : `claude-${shortHash(real)}`,
-  label: `Claude Code hooks (${tilde(P, dir)})`,
-  statusName: `claude (${tilde(P, dir)})`,
-  file: () => path.join(dir, 'settings.json'),
+const perHome = (P, agent, base, label, file) => ({ dir, real }) => ({
+  ...base,
+  id: homeId(P, agent, real),
+  legacyId: agent, // installs from before per-folder records kept theirs under the plain name
+  label: `${label} (${tilde(P, dir)})`,
+  statusName: `${agent} (${tilde(P, dir)})`,
+  file: () => path.join(dir, file),
 });
 const claude = {
   present: () => true, // settings.json is created if missing
@@ -107,9 +105,7 @@ function topLevelNotify(lines) {
 }
 const notifyLine = text => { const lines = text.split('\n'), i = topLevelNotify(lines); return i >= 0 ? lines[i] : null; };
 const codex = {
-  id: 'codex', label: 'Codex notify',
-  file: P => path.join(P.codex, 'config.toml'),
-  present: P => exists(path.join(P.codex, 'config.toml')),
+  present() { return exists(this.file()); },
   missing: 'no Codex config found',
   plan(P, node, bin, { notify = NOTIFY } = {}) {
     const f = this.file(P), before = read(f);
@@ -133,8 +129,9 @@ const codex = {
   has: text => (notifyLine(text) || '').includes(NOTIFY_NAME),
 };
 // The notifier Codex ran before bugpatch, as argv (for codex-notify.mjs to pass the payload on to).
+// Codex runs it with that folder's CODEX_HOME (or none, for ~/.codex), so P.codex names the folder.
 export function originalNotifier(P) {
-  const rec = readJson(recFile(P, 'codex'));
+  const rec = readJson(recFile(P, homeId(P, 'codex', fs.realpathSync(P.codex)))) || readJson(recFile(P, 'codex'));
   const line = typeof rec?.text === 'string' ? notifyLine(rec.text) : null;
   return line ? parseTomlStrings(line.slice(line.indexOf('=') + 1)) : [];
 }
@@ -247,7 +244,11 @@ const tmux = {
   has: text => text.split('\n').some(l => l.endsWith(TMUX_END)),
 };
 
-export const adaptersFor = P => [...claudeDirs(P, { forSetup: true }).map((d, i) => claudeFor(P, d, i === 0)), codex, antigravity, aider, opencode, tmux];
+export const adaptersFor = P => [
+  ...claudeDirs(P, { forSetup: true }).map(perHome(P, 'claude', claude, 'Claude Code hooks', 'settings.json')),
+  ...codexDirs(P).map(perHome(P, 'codex', codex, 'Codex notify', 'config.toml')),
+  antigravity, aider, opencode, tmux,
+];
 
 // Every change to make, with the original bytes to record for each file. An adapter error stops the install.
 export function planAdapters(P, node, bin, { extras = [], ...opts } = {}) {
@@ -260,13 +261,20 @@ export function planAdapters(P, node, bin, { extras = [], ...opts } = {}) {
     if (r.note) notes.push(r.note);
     if (!r.change) continue;
     // Reinstalling over our own earlier install keeps the first recorded original.
-    const rec = readJson(recFile(P, a.id));
+    const rec = record(P, a);
     const original = rec && a.has(r.change.before) ? rec.text : r.text;
     changes.push({ ...r.change, label: a.label, agent: a.id, original: original ?? null });
   }
   return { changes, notes };
 }
 
+// A folder's install record; an older one under the plain name counts only if it was made for these bytes.
+function record(P, a, current = null) {
+  const own = readJson(recFile(P, a.id));
+  if (own || !a.legacyId || a.legacyId === a.id) return own;
+  const old = readJson(recFile(P, a.legacyId));
+  return old && (current == null || old.installed === current) ? old : null;
+}
 export function recordOriginal(P, c) {
   fs.mkdirSync(P.state, { recursive: true });
   fs.writeFileSync(recFile(P, c.agent), JSON.stringify({ text: c.original, installed: c.after }));
@@ -278,7 +286,7 @@ export function planRemoveAdapters(P) {
   for (const a of adaptersFor(P)) {
     const f = a.file(P), before = read(f);
     if (before == null || !a.has(before)) continue;
-    const rec = readJson(recFile(P, a.id)), base = { file: f, label: a.label, agent: a.id, before };
+    const rec = record(P, a, before), base = { file: f, label: a.label, agent: a.id, before };
     // Untouched since install: put the original bytes back (or remove the file we created).
     if (rec && rec.installed === before) { changes.push({ ...base, after: rec.text ?? '', deleteFile: rec.text == null }); continue; }
     let after = null; try { after = a.strip(before, rec); } catch { }

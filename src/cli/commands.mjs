@@ -3,6 +3,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { loadSave, writeSave, loadConfig, writeConfig, acquireLock, releaseLock, BOOL_KEYS } from '../store.mjs';
 import { scanAll, listJsonl, claudeProjectRoots } from '../sensors/scan.mjs';
+import { codexDirs } from '../agents.mjs';
 import { tick, applyEvents, statusLine, plantCounts, totalBlooms, longTurn, activeNight } from '../world.mjs';
 import { detectCaps } from '../term/caps.mjs';
 // status, greet and config run from agent hooks and statuslines: they load only the garden code.
@@ -80,7 +81,7 @@ export async function doctor(P, flags) {
     `size          ${process.stdout.columns || '?'}x${process.stdout.rows || '?'}`,
     `sound         ${snd.available ? `on via ${snd.player}` : caps.ssh ? 'off (ssh session)' : 'off (no audio player found)'} · config: ${loadConfig(P.config).sound ? 'on' : 'off'}`,
     ...(roots.length ? roots.map(r => `claude logs   ${r} (${nf(r)} files)`) : [`claude logs   none found (looked in ${P.claude} and ~/.claude-*)`]),
-    `codex logs    ${path.join(P.codex, 'sessions')} (${nf(path.join(P.codex, 'sessions'))} files)`,
+    ...(codexDirs(P).map(({ real }) => `codex logs    ${path.join(real, 'sessions')} (${nf(path.join(real, 'sessions'))} files)`).concat(codexDirs(P).length ? [] : [`codex logs    none found (looked in ${P.codex} and ~/.codex-*)`])),
     `hooks         ${hooks}`,
     `state         ${P.state} · lock ${lock}`,
     `garden        ${Object.keys(save.beds).length} beds · ${statusLine(save, Date.now())}`,

@@ -167,7 +167,7 @@ test('codex date folders older than the history window are not walked, and their
   save.cursors.deadbeefdeadbeef = { o: 1, i: 1 };
   scanAll(save, P, new Map());
   const { keyOf } = await import('../src/sensors/scan.mjs');
-  assert.deepEqual(Object.keys(save.cursors), [keyOf(path.join(recent, 'rollout.jsonl'))]); // nothing for the old folder
+  assert.deepEqual(Object.keys(save.cursors), [keyOf(fs.realpathSync(path.join(recent, 'rollout.jsonl')))]); // nothing for the old folder
   assert.ok(!('deadbeefdeadbeef' in save.cursors));
 });
 
