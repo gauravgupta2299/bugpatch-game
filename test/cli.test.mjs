@@ -111,7 +111,7 @@ test('emit --help prints help but records nothing', () => {
 });
 test('the man page is shipped, lint-clean and covers every command', () => {
   const pkg = JSON.parse(fs.readFileSync(path.join(ROOT, 'package.json'), 'utf8'));
-  assert.ok(pkg.files.includes('man')); assert.equal(pkg.man, './man/bugpatch.1');
+  assert.ok(pkg.files.includes('man')); assert.deepEqual(pkg.man, ['./man/bugpatch.1']); // a list: npm 11 links no man page from a string
   const man = fs.readFileSync(path.join(ROOT, 'man', 'bugpatch.1'), 'utf8');
   assert.match(man, new RegExp(`\\.TH BUGPATCH 1 .*${pkg.version}`));
   for (const c of ['play', 'web', 'pane', 'status', 'emit', 'hooks', 'remind', 'doctor', 'config', 'snapshot', 'help', 'setup', 'greet']) assert.match(man, new RegExp(`^\\.B(?:R)? ${c}\\b`, 'm'), c);
