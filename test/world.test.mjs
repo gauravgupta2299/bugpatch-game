@@ -1,0 +1,73 @@
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { freshSave } from '../src/store.mjs';
+import { applyEvents, tick, activeNight, harvest, bedsByRecency, bedStatus, statusLine, MAX_PLANTS } from '../src/world.mjs';
+
+const H = 3600e3, T0 = Date.parse('2026-12-16T10:00:00Z');
+const ev = (kind, i = 0, extra = {}) => ({ t: T0 + i * 1000, agent: 'claude', project: 'p', kind, ...extra });
+
+test('prompts plant up to 5 plants, then bank seeds; capped at 10 per hour', () => {
+  const s = freshSave();
+  applyEvents(s, Array.from({ length: 11 }, (_, i) => ev('prompt', i)));
+  assert.equal(s.beds.p.plants.length, MAX_PLANTS);
+  assert.equal(s.beds.p.seeds, 5);
+});
+test('edits are capped at 30 per bed per hour', () => {
+  const s = freshSave();
+  applyEvents(s, [ev('prompt'), ...Array.from({ length: 40 }, (_, i) => ev('edit', i + 1))]);
+  assert.equal(s.beds.p.water, 30);
+});
+test('commit blooms a plant', () => {
+  const s = freshSave();
+  applyEvents(s, [ev('prompt'), ev('commit', 1)]);
+  assert.ok(s.beds.p.plants[0].g >= 3);
+});
+test('ok after rate_limited clears the limit', () => {
+  const s = freshSave();
+  applyEvents(s, [ev('rate_limited', 0, { until: T0 + 5 * H })]);
+  assert.ok(activeNight(s, T0 + H));
+  applyEvents(s, [ev('ok', 10)]);
+  assert.equal(activeNight(s, T0 + H), null);
+});
+test('night ends by the clock', () => {
+  const s = freshSave();
+  applyEvents(s, [ev('rate_limited', 0, { until: T0 + 2 * H })]);
+  assert.equal(activeNight(s, T0 + 3 * H), null);
+});
+test('demo night lasts 90 minutes from demoAt', () => {
+  assert.equal(activeNight(freshSave(), T0 + 60e3, T0).until, T0 + 90 * 60e3);
+});
+test('offline growth is capped at 12h; a clock going backwards adds nothing', () => {
+  const s = freshSave(); applyEvents(s, [ev('prompt'), ev('commit', 1)]);
+  const g0 = s.beds.p.plants[0].g;
+  s.lastTick = T0 - 72 * H; tick(s, T0);
+  const grown = s.beds.p.plants[0].g - g0;
+  assert.ok(grown > 0 && grown <= 0.03 * 12 + 1e-9, String(grown));
+  const g1 = s.beds.p.plants[0].g; s.lastTick = T0 + H; tick(s, T0);
+  assert.equal(s.beds.p.plants[0].g, g1);
+});
+test('seeds sprout on their own (g<1 gets +0.1/h)', () => {
+  const s = freshSave(); applyEvents(s, [ev('prompt')]);
+  s.lastTick = T0; tick(s, T0 + 10 * H);
+  assert.ok(s.beds.p.plants[0].g >= 1, String(s.beds.p.plants[0].g));
+});
+test('harvest turns fruit into buds and pays 5 nectar each', () => {
+  const s = freshSave(); applyEvents(s, [ev('prompt'), ev('prompt', 1)]);
+  s.beds.p.plants.forEach(p => { p.g = 4; });
+  assert.equal(harvest(s), 2); assert.equal(s.nectar, 10);
+  assert.ok(s.beds.p.plants.every(p => p.g === 2));
+});
+test('beds sort by recency; status reflects activity', () => {
+  const s = freshSave();
+  applyEvents(s, [{ ...ev('edit'), project: 'old' }, { ...ev('edit', 100), project: 'new' }]);
+  assert.deepEqual(bedsByRecency(s).map(([n]) => n), ['new', 'old']);
+  assert.equal(bedStatus(s.beds.new, s, T0 + 110e3), 'working…');
+  assert.equal(bedStatus(s.beds.new, s, T0 + 3 * H), 'idle');
+  applyEvents(s, [{ ...ev('needs_input', 200), project: 'new' }]);
+  assert.equal(bedStatus(s.beds.new, s, T0 + 210e3), 'needs you');
+});
+test('statusLine mentions dawn during a limit', () => {
+  const s = freshSave(); applyEvents(s, [ev('rate_limited', 0, { until: T0 + 2 * H })]);
+  assert.match(statusLine(s, T0 + H), /dawn/);
+  assert.match(statusLine(freshSave(), T0), /bugpatch/);
+});
