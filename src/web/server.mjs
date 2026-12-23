@@ -12,6 +12,7 @@ import { applyEvents, tick } from '../world.mjs';
 import { CHARS } from '../game/art.mjs';
 import { MAX_PLANTS } from '../game/art.mjs';
 import { payout, gardenView, targetBedName } from '../glue.mjs';
+import { buyColour, nextColour, colourOf, nextCost, trophies } from '../game/progress.mjs';
 import { bedsByRecency } from '../world.mjs';
 import { detectCaps } from '../term/caps.mjs';
 
@@ -62,7 +63,7 @@ export function startWeb({ P, save, cfg, port = 7777, open = true, termProgram =
     if (u.searchParams.get('t') !== token) return json(res, 401, { error: 'bad token: open the URL bugpatch printed' });
     if (u.pathname === '/state') {
       const t = bedsByRecency(save).find(([, b]) => b.plants.length);
-      return json(res, 200, { ...statusPayload(), bests: save.bests || {}, lastChar: save.lastChar || 0, bedName: targetBedName(save), plants: t ? t[1].plants.slice(0, MAX_PLANTS).map(p => ({ g: p.g, v: p.v })) : [], sound: cfg.sound, autoFocus: cfg.autoFocus, reduceMotion: !!cfg.reduceMotion, colorblind: !!cfg.colorblind });
+      return json(res, 200, { ...statusPayload(), bests: save.bests || {}, lastChar: save.lastChar || 0, bedName: targetBedName(save), plants: t ? t[1].plants.slice(0, MAX_PLANTS).map(p => ({ g: p.g, v: p.v })) : [], sound: cfg.sound, autoFocus: cfg.autoFocus, reduceMotion: !!cfg.reduceMotion, colorblind: !!cfg.colorblind, nectar: save.nectar, colours: Object.fromEntries(CHARS.map(c => [c.id, colourOf(save, c.id)])), nextCost: Object.fromEntries(CHARS.map(c => [c.id, nextCost(save, c.id)])), daily: save.daily || null, trophies: trophies(save) });
     }
     if (u.pathname === '/events') {
       res.writeHead(200, { 'content-type': 'text/event-stream', 'cache-control': 'no-store', connection: 'keep-alive' });
@@ -74,9 +75,19 @@ export function startWeb({ P, save, cfg, port = 7777, open = true, termProgram =
     if (u.pathname === '/result') {
       const id = String(b.char || ''), score = Math.max(0, Math.min(1e7, Math.floor(Number(b.score) || 0)));
       if (!CHAR_IDS.has(id)) return json(res, 400, { error: 'unknown guardian' });
-      const r = payout(save, id, score, Math.max(0, Math.min(1e5, Number(b.caught) || 0)));
+      const caught = Math.max(0, Math.min(1e5, Number(b.caught) || 0)), st = b.stats && typeof b.stats === 'object' ? b.stats : {};
+      const n = (v, max) => Math.max(0, Math.min(max, Math.floor(Number(v) || 0)));
+      const stats = { char: id, score, caught, m: n(st.m, 1e7), smashed: n(st.smashed, 1e5), nearMiss: n(st.nearMiss, 1e5), maxCombo: n(st.maxCombo, 1e5), biome: n(st.biome, 1e4), daily: /^\d{4}-\d{2}-\d{2}$/.test(st.daily) ? st.daily : null };
+      const r = payout(save, id, score, caught, stats);
       persist();
       return json(res, 200, r);
+    }
+    if (u.pathname === '/colour') {
+      const id = String(b.char || '');
+      if (!CHAR_IDS.has(id)) return json(res, 400, { error: 'unknown guardian' });
+      const msg = b.action === 'buy' ? buyColour(save, id) : nextColour(save, id);
+      persist();
+      return json(res, 200, { msg, colour: colourOf(save, id), nectar: save.nectar });
     }
     if (u.pathname === '/char') { save.lastChar = Math.max(0, Math.min(CHARS.length - 1, Number(b.i) || 0)); return json(res, 200, {}); }
     if (u.pathname === '/sound' || u.pathname === '/autofocus') {

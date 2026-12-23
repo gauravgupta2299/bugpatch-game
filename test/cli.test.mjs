@@ -171,3 +171,13 @@ test('config: reduceMotion and colorblind can be switched on', () => {
   assert.match(run('config', 'colorblind', 'on').stdout, /colorblind: on/);
   assert.match(run('config').stdout, /reduceMotion: on\ncolorblind: on|colorblind: on/);
 });
+test('harvest can unlock a trophy; colours refuse in a window that does not save', async () => {
+  const { harvestAction, colourAction } = await import('../src/term/app.mjs');
+  const { freshSave } = await import('../src/store.mjs');
+  const s = freshSave(); s.totals.harvested = 9; s.beds.x = { plants: [{ g: 4, v: 0 }], seeds: 0, water: 0, sun: 0, compost: 0, blooms: 0, lastT: 0 };
+  assert.match(harvestAction(s, true), /trophy: Green thumb/);
+  s.nectar = 500;
+  assert.match(colourAction(s, false, 'dart', 'buy'), /another bugpatch window/); assert.equal(s.nectar, 500);
+  assert.match(colourAction(s, true, 'dart', 'buy'), /unlocked meadow/);
+  assert.match(colourAction(s, true, 'dart', 'next'), /colour classic/);
+});

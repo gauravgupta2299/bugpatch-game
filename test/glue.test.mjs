@@ -15,7 +15,7 @@ test('a run flies over the most recent bed with plants', () => {
 test('finishing pays score/25 nectar, records the best and feeds real plants, once', () => {
   const s = seeded(), g = gameFor(s, 2), g0 = s.beds.proj.plants[0].g;
   g.score = 260; g.caught = 4; g.over = true;
-  assert.deepEqual(finishGame(g, s), { nectar: 10, newBest: true });
+  { const r = finishGame(g, s); assert.deepEqual([r.nectar, r.newBest], [10, true]); }
   assert.equal(s.nectar, 10); assert.equal(s.bests.nox, 260); assert.equal(s.totals.caught, 4);
   assert.ok(s.beds.proj.plants[0].g > g0);
   finishGame(g, s); assert.equal(s.nectar, 10);

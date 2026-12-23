@@ -119,14 +119,20 @@ An endless side-scrolling flight. The world keeps coming and speeds up; you fly 
 | **NOX** bat | SONAR: blasts nearby danger, pulls in pollen | +1 life |
 
 - **Grab (points):** glowing pollen +10, nectar +25, star-flowers +100, plus distance. Quick streaks multiply points up to ×5. Flying very close to danger without touching it scores **CLOSE! +15**.
-- **Avoid (lose a heart):** wasps, spiders on threads, thorny brambles, frogs (in the pond) and moth swarms at night. Webs don't cost a heart, but they slow you down.
+- **Avoid (lose a heart):** wasps, spiders on threads, thorny brambles, frogs (in the pond), moth swarms at night, scorpions in the desert, hail in the snow and pigeons on the rooftops. Webs don't cost a heart, but they slow you down.
 - **Power-ups (in bubbles):** extra heart, shield (blocks one hit), magnet, golden seed (×2 points), dandelion boost (fast and untouchable).
-- **The world changes as you fly:** your garden (with your real plants) → meadow → orchard → lily pond → night garden, then it loops. Each new area gives +200.
+- **The world changes as you fly:** your garden (with your real plants) → meadow → orchard → lily pond → night garden → desert bloom → snowy garden → rooftops, then it loops. Each new area gives +200.
 - **Your agent helps:** an edit drops a pollen trail, passing tests drop a dandelion boost, and a commit gives +250 and a golden seed.
 - **Rewards:** every 25 points becomes 1 nectar for your garden. Bests are kept per guardian.
+- **Daily run:** press `tab` on the guardian screen (or `bugpatch play --daily`) for the same course everyone gets today. Your daily best is kept separately.
+- **Colours:** spend nectar on new colours for each guardian (`u` to unlock, `c` to switch).
+- **Trophies:** 13 achievements, from *First flight* to *Round trip*. See them on the shelf with `t` in the garden.
+- **Gamepad:** in the browser, stick or d-pad to fly, A for your ability, Start to pause.
+- **Accessibility:** `bugpatch config reduceMotion on` removes screen shake and flashes (the browser also follows your OS setting); `bugpatch config colorblind on` outlines every hazard in black and white.
 
 **Keys:** arrows / WASD / hjkl to fly · space for your ability · `p` pause · `m` sound on/off · `q` end the run.
-**Garden:** `b` play · `h` harvest ripe fruit · `tab` more beds · `n` preview night · `m` sound · `q` quit.
+**Guardian screen:** `←` `→` choose · `enter` fly · `tab` daily run · `c` colour · `u` unlock a colour.
+**Garden:** `b` play · `h` harvest ripe fruit · `t` trophies · `tab` more beds · `n` preview night · `m` sound · `q` quit.
 
 ## Sound
 

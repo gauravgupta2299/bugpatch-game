@@ -28,10 +28,15 @@ export const HELP = {
   play: `bugpatch play: skip the garden and go straight to choosing a guardian.
 
 Keys: arrows / WASD / hjkl fly · space ability · p pause · m sound · q end the run.
+On the guardian screen: tab daily run · c colour · u unlock the next colour with nectar.
 The run pauses by itself when your agent finishes or needs you.
+
+options:
+  --daily     start on the daily run: the same course for everyone today (UTC)
 
 examples:
   bugpatch play
+  bugpatch play --daily
   bugpatch play --mute --color=256
 `,
   web: `bugpatch web: play in your browser. Starts a local server on 127.0.0.1 (port 7777, or a free one)

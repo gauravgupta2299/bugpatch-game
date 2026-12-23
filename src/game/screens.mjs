@@ -4,6 +4,7 @@ import { lerp, scale, hash, clamp, Canvas, FONT, drawBig, bigTextWidth, HUD_BG, 
 import { CHARS, ART, POWERS, HEART, SCENERY, PLANT, BASE, SUN, MOON, CLOUD, plantPal, MAX_PLANTS } from './art.mjs';
 import { drawWorld, skyAt, BIOMES } from './world-draw.mjs';
 import { TOP, PX, isGood, isHazard } from './runner.mjs';
+import { skinPal, COLOURS } from './progress.mjs';
 
 const charSize = g => [g.ch.frames[0][0].length, g.ch.frames[0].length];
 const fmtDur = ms => { ms = Math.max(0, ms); const h = Math.floor(ms / 3600e3), m = Math.floor(ms / 60e3) % 60, s = Math.floor(ms / 1000) % 60; return h ? `${h}h ${String(m).padStart(2, '0')}m` : `${m}m ${String(s).padStart(2, '0')}s`; };
@@ -91,12 +92,16 @@ export function drawGameOver(cv, g, now, info, opts = {}) {
     [`pollen ${g.caught} · close calls ${g.nearMiss} · smashed ${g.smashed}`, MUTED],
     [`+${info.nectar} nectar for your garden`, GREEN],
   ];
+  if (info.daily) lines.push([`daily best ${info.daily.best}${info.daily.newBest ? ' (new!)' : ''}`, 0x79c0ff]);
+  for (const a of info.unlocked || []) lines.push([`trophy: ${a.name}`, GOLD]);
   lines.unshift(info.newBest && Math.floor(now / 400) % 2 ? [`★ NEW BEST for ${g.ch.name}! ★`, 0xffd33d] : [' ', 0]);
   lines.forEach(([s, c], i) => cv.textC(y0 + 7 + i, ` ${s} `, c, 0x161b22));
   cv.textC(y0 + 8 + lines.length, ' enter play again · c change character · q quit ', 0x0d1117, GOLD);
 }
 
-export function drawSelect(cv, sel, now, bests, bedName) {
+// opts: daily (bool), dailyBest, colours {charId: index}, nextCost (nectar for the next colour, or null), nectar
+export function drawSelect(cv, sel, now, bests, bedName, opts = {}) {
+  const colours = opts.colours || {};
   const W = cv.w, H = cv.h >> 1, gY = cv.h - 6;
   drawWorld(cv, now / 30, now, gY, {}); // the world scrolls behind the menu
   const tk = W >= 100 && H >= 40 ? 3 : 2;
@@ -113,7 +118,7 @@ export function drawSelect(cv, sel, now, bests, bedName) {
     cv.rect(x, cy * 2, cw, chh * 2, on ? 0x1c2333 : 0x0d1117);
     if (on) { cv.rect(x, cy * 2, cw, 1, GOLD); cv.rect(x, (cy + chh) * 2 - 1, cw, 1, GOLD); cv.rect(x, cy * 2, 1, chh * 2, GOLD); cv.rect(x + cw - 1, cy * 2, 1, chh * 2, GOLD); }
     const [w0, h0] = [c.frames[0][0].length, c.frames[0].length], bob = on ? Math.round(Math.sin(now / 200) * 1.5) : 0;
-    cv.sprite(c.frames[Math.floor(now / (on ? 90 : 300)) % 2], x + cw / 2 - w0 * kk / 2, cy * 2 + 2 + (sh - h0) * kk + bob, c.pal, false, kk);
+    cv.sprite(c.frames[Math.floor(now / (on ? 90 : 300)) % 2], x + cw / 2 - w0 * kk / 2, cy * 2 + 2 + (sh - h0) * kk + bob, skinPal(c.pal, colours[c.id] || 0), false, kk);
     const ty = cy + 1 + Math.ceil(sh * kk / 2) + 1;
     cv.text(x + 2, ty, c.name, on ? 0xffe066 : WHITE, null);
     cv.text(x + 2 + c.name.length + 1, ty, c.species, MUTED, null);
@@ -126,8 +131,25 @@ export function drawSelect(cv, sel, now, bests, bedName) {
     });
     if (cy + chh - 1 > ty + 5) cv.text(x + 2, cy + chh - 1, `best ${bests[c.id] || 0}`, on ? GOLD : MUTED, null);
   });
+  if (opts.daily) cv.textC(H - 3, ` DAILY RUN · the same course for everyone today · today's best ${opts.dailyBest || 0} `, 0x0d1117, 0x79c0ff);
   cv.rect(0, cv.h - 2, W, 2, HUD_BG);
-  cv.text(0, H - 1, ' ← → choose · enter fly · q back '.slice(0, W - 1), MUTED, HUD_BG);
+  const cur = COLOURS[colours[CHARS[sel].id] || 0].name, next = opts.nextCost == null ? 'all colours owned' : `u unlock ${opts.nextCost} nectar`;
+  cv.text(0, H - 1, ` ← → choose · enter fly · tab daily: ${opts.daily ? 'on' : 'off'} · c colour ${cur} · ${next} · q back `.slice(0, W - 1), MUTED, HUD_BG);
+}
+
+// The trophy shelf: every achievement, got or not.
+export function drawTrophies(cv, tr) {
+  const W = cv.w, H = cv.h >> 1;
+  cv.rect(0, 0, W, cv.h, 0x0d1117);
+  cv.rect(0, 0, W, 2, HUD_BG);
+  cv.text(1, 0, `trophy shelf · ${tr.got} / ${tr.total}`, GOLD, HUD_BG);
+  tr.list.forEach((a, i) => {
+    const y = 2 + i; if (y >= H - 1) return;
+    cv.text(2, y, `${a.got ? '*' : '.'} ${a.name}`.padEnd(18), a.got ? GOLD : MUTED, null);
+    cv.text(22, y, a.desc.slice(0, Math.max(0, W - 24)), a.got ? WHITE : MUTED, null);
+  });
+  cv.rect(0, cv.h - 2, W, 2, HUD_BG);
+  cv.text(0, H - 1, ' any key: back to the garden '.slice(0, W - 1), MUTED, HUD_BG);
 }
 
 // ───────────────────────────── garden ─────────────────────────────
@@ -171,8 +193,11 @@ export function drawGarden(cv, view, now, page, banner) {
   cv.rect(0, 0, W, 2, HUD_BG);
   const tot = view.totals;
   cv.text(1, 0, 'bugpatch', GREEN, HUD_BG);
+  const tro = view.trophies ? `trophies ${view.trophies.got}/${view.trophies.total}` : '';
   const hud = `seeds ${tot.seeds} · water ${tot.water} · sun ${tot.sun} · compost ${tot.compost} · nectar ${view.nectar}`;
-  cv.text(Math.max(11, W - hud.length - 1), 0, hud, MUTED, HUD_BG);
+  const hx = Math.max(11, W - hud.length - 1);
+  if (tro && hx >= 11 + tro.length + 2) cv.text(11, 0, tro, GOLD, HUD_BG);
+  cv.text(hx, 0, hud.slice(0, Math.max(0, W - hx - 1)), MUTED, HUD_BG);
   // sky band: sun/moon + countdown
   const skyRows = 6, sy = 2;
   if (night) {
@@ -225,7 +250,7 @@ export function drawGarden(cv, view, now, page, banner) {
   });
   // footer
   cv.rect(0, (H - 1) * 2, W, 2, HUD_BG);
-  const foot = ` [b] play  [h] harvest  [tab] beds ${pg + 1}/${pages}  [n] preview night  [m] sound  [q] quit `;
+  const foot = ` [b] play  [h] harvest  [t] trophies  [tab] beds ${pg + 1}/${pages}  [n] preview night  [m] sound  [q] quit `;
   cv.text(0, H - 1, foot.slice(0, W - 1), MUTED, HUD_BG);
   const offer = !banner && view.longTurn ? `${view.longTurn.agent} is on a long turn (${fmtDurShort(view.longTurn.ms)}): press b to play` : null;
   if (banner || offer) cv.textC(top - 1, ` ${banner || offer} `, 0x0d1117, GOLD);

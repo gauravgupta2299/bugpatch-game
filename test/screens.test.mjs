@@ -53,3 +53,22 @@ test('garden offers a run while an agent is on a long turn', () => {
   const text = [...rows.values()].map(r => r.sort((a, b) => a[0] - b[0]).map(c => c[1]).join('')).join('\n');
   assert.match(text, /codex is on a long turn \(1m\): press b to play/);
 });
+test('select shows daily run and colour controls', () => {
+  const cv = mk(120, 40);
+  drawSelect(cv, 0, T, {}, 'bed', { daily: true, dailyBest: 840, colours: { dart: 1 }, nextCost: 120, nectar: 50 });
+  const s = all(cv);
+  assert.match(s, /DAILY RUN/); assert.match(s, /today's best 840/); assert.match(s, /colour meadow/); assert.match(s, /unlock 120 nectar/);
+});
+test('game over lists new trophies and the daily best', () => {
+  const g = newGame(0, [], 'bed', 0, mulberry32(1)); g.over = true; stepGame(g, 120, 80, 0.01);
+  const cv = mk(120, 40);
+  drawGameOver(cv, g, T, { nectar: 3, newBest: false, unlocked: [{ name: 'First flight' }], daily: { best: 900, newBest: true } });
+  const s = all(cv); assert.match(s, /trophy: First flight/); assert.match(s, /daily best 900/);
+});
+test('garden shows the trophy count; the trophy shelf lists them', async () => {
+  const { drawTrophies } = await import('../src/game/screens.mjs');
+  const view = { beds: [], totals: { seeds: 0, water: 0, sun: 0, compost: 0 }, nectar: 0, night: null, usage: null, bests: {}, lookedIn: '', ascii: false, trophies: { got: 2, total: 13 } };
+  const cv = mk(120, 34); drawGarden(cv, view, T, 0, null); assert.match(all(cv), /trophies 2\/13/);
+  const cv2 = mk(100, 30); drawTrophies(cv2, { got: 1, total: 2, list: [{ name: 'First flight', desc: 'finish a run', got: true }, { name: 'Migration', desc: 'fly 3,000 m in one run', got: false }] });
+  const s = all(cv2); assert.match(s, /First flight/); assert.match(s, /Migration/); assert.match(s, /1 \/ 2/);
+});

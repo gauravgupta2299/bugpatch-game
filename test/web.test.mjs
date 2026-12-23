@@ -69,7 +69,7 @@ test('results pay nectar, track bests and persist', async () => {
   const { P } = setup(), w = await start(P);
   try {
     let r = JSON.parse((await req(w.port, `/result?t=${w.token}`, { method: 'POST', body: { char: 'hum', score: 5000, caught: 9 } })).body);
-    assert.deepEqual(r, { nectar: 200, newBest: true });
+    assert.deepEqual([r.nectar, r.newBest], [200, true]);
     assert.equal(loadSave(P.save).bests.hum, 5000);
     r = JSON.parse((await req(w.port, `/result?t=${w.token}`, { method: 'POST', body: { char: 'hum', score: 100 } })).body);
     assert.equal(r.newBest, false);
@@ -103,4 +103,18 @@ test('a browser that does not own the save takes over when the lock frees up', a
 test('the browser page: Esc or q while paused ends the run, other keys resume', () => {
   const page = fs.readFileSync(new URL('../src/web/index.html', import.meta.url), 'utf8');
   assert.match(page, /if \(game\.paused\) \{\s*if \(e\.key === 'Escape' \|\| e\.key === 'q'\) game\.over = true;/);
+});
+const jreq = async (...a) => JSON.parse((await req(...a)).body);
+test('web: results carry run stats (daily best, trophies); colours can be bought', async () => {
+  const { P } = setup(); const w = await start(P);
+  try {
+    const r = await jreq(w.port, `/result?t=${w.token}`, { method: 'POST', body: { char: 'dart', score: 2000, caught: 3, stats: { m: 1200, smashed: 2, nearMiss: 1, maxCombo: 4, biome: 1, daily: '2026-12-23' } } });
+    assert.equal(r.daily.best, 2000); assert.ok(r.unlocked.some(a => a.id === 'km1'));
+    const bad = await jreq(w.port, `/result?t=${w.token}`, { method: 'POST', body: { char: 'dart', score: 1, stats: { m: 'x', daily: '<script>' } } });
+    assert.equal(bad.daily, null);
+    const c = await jreq(w.port, `/colour?t=${w.token}`, { method: 'POST', body: { char: 'dart', action: 'buy' } });
+    assert.match(c.msg, /unlocked meadow/);
+    const st = await jreq(w.port, `/state?t=${w.token}`);
+    assert.equal(st.colours.dart, 1); assert.ok(st.trophies.got >= 2); assert.equal(st.daily.best, 2000);
+  } finally { await w.close(); }
 });

@@ -102,7 +102,7 @@ function smash(g, e, label = 'SMASH') {
 }
 function collect(g, e) {
   e.dead = true; g.caught++;
-  g.combo = g.comboT > 0 ? g.combo + 1 : 1; g.comboT = 1.6;
+  g.combo = g.comboT > 0 ? g.combo + 1 : 1; g.comboT = 1.6; g.maxCombo = Math.max(g.maxCombo || 0, g.combo);
   if (g.combo % 5 === 0 && g.combo <= 20) pop(g, e.x, e.y - 6, `STREAK x${Math.min(5, 1 + g.combo / 5)}`, 0xff7b9c, 1.2);
   const base = e.type === 'pollen' ? 10 : e.type === 'nectar' ? 25 : 100;
   burst(g, e.x + 1, e.y + 1, ART[e.type].pal[Object.keys(ART[e.type].pal)[0]][0], e.type === 'star' ? 16 : 5, 10);
