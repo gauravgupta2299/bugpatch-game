@@ -76,3 +76,9 @@ test('unknown command prints usage and exits 2', () => {
   const r = sandbox().run('frobnicate');
   assert.equal(r.status, 2); assert.match(r.stderr, /usage/);
 });
+test('--mute or config sound off silences the session', async () => {
+  const { soundOn } = await import('../src/term/app.mjs');
+  assert.equal(soundOn({ sound: true }, {}), true);
+  assert.equal(soundOn({ sound: true }, { mute: true }), false);
+  assert.equal(soundOn({ sound: false }, {}), false);
+});

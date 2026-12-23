@@ -13,6 +13,7 @@ import { gameFor, finishGame, gardenView, targetBedName } from '../glue.mjs';
 
 export const HOOKS_TIP = 'tip: run "bugpatch hooks install" for instant pause when your agent finishes';
 const MIN_W = 50, MIN_H = 18;
+export const soundOn = (cfg, flags) => !!cfg.sound && !flags.mute;
 
 export function runApp({ mode: startMode, P, caps, cfg, flags }) {
   const out = s => { try { process.stdout.write(s); } catch { } };
@@ -28,7 +29,7 @@ export function runApp({ mode: startMode, P, caps, cfg, flags }) {
   scan(); tick(save, Date.now());
   const persist = () => { if (writer) try { writeSave(P.save, save); } catch { } };
 
-  const sound = createSound({ dir: P.sounds, enabled: cfg.sound, ssh: caps.ssh });
+  const sound = createSound({ dir: P.sounds, enabled: soundOn(cfg, flags), ssh: caps.ssh });
   const renderer = createRenderer(caps);
   let mode = startMode, sel = Math.min(CHARS.length - 1, save.lastChar || 0), game = null, gameStartWall = 0, page = 0;
   let banner = null, bannerUntil = 0, full = true, lastGardenDraw = 0, prevSnd = null;

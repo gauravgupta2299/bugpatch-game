@@ -1,0 +1,125 @@
+# 🌱 bugpatch
+
+**A tiny endless flyer for the minutes your coding agent is busy, or the hours your tokens are gone.**
+
+Your agent's real work grows a pixel garden: every prompt plants a seed, edits water it, passing tests bring sun, and commits make it bloom. While you wait, fly a dragonfly, hummingbird or bat through that garden in an endless side-scroller. When your agent finishes or needs you, the game pauses and tells you. When you hit your usage limit, night falls with a countdown to dawn, when your tokens come back.
+
+It runs in your terminal (any terminal, over SSH, in tmux) or in your browser. Zero dependencies, no network, and it only ever *reads* your agent's logs.
+
+![Flying through your garden](docs/img/play.png)
+
+| Your garden (grown by your agents) | Pick a guardian |
+|---|---|
+| ![garden](docs/img/garden.png) | ![select](docs/img/select.png) |
+
+| Night: out of tokens, counting down to dawn | Browser mode, with live agent activity |
+|---|---|
+| ![night](docs/img/night.png) | ![browser](docs/img/browser.png) |
+
+## Install
+
+Needs Node.js 18 or newer.
+
+```sh
+npx bugpatch            # try it
+npm i -g bugpatch       # keep it (needed for hooks)
+```
+
+## Quick start
+
+1. Open a second terminal pane next to your agent (or run `bugpatch pane` inside tmux / Zellij).
+2. Run `bugpatch`. You'll see one garden bed per project your agents have worked on.
+3. Press `b` to play. When your agent finishes a turn, the run pauses with *"claude finished · my-app"*.
+4. Optional: `bugpatch hooks install` makes that pause instant (otherwise it notices within a couple of seconds from the logs).
+
+Works out of the box with **Claude Code** and **Codex** (it reads their session logs). Any other tool or script can join in with `bugpatch emit` (see [docs/ADAPTERS.md](docs/ADAPTERS.md)).
+
+## Terminal or browser?
+
+Both share the same save, so play wherever you like.
+
+- **Terminal** (`bugpatch`): runs anywhere, including SSH and tmux. Uses half-block pixels and truecolor when available, and falls back to 256 or 16 colours or plain ASCII.
+- **Browser** (`bugpatch web`): bigger and smoother. It runs a local server bound to 127.0.0.1 with a one-time token. The side panel shows what your agents are doing live. When an agent finishes, the page can bring your terminal back to the front (macOS, local). To make it the default: `bugpatch config ui web`.
+
+## The game
+
+An endless side-scrolling flight. The world keeps coming and speeds up; you fly through it.
+
+| Guardian | Ability (space) | Strength |
+|---|---|---|
+| **DART** dragonfly | DASH: burst forward, smashing anything in the way | power |
+| **HUM** hummingbird | ZIP: instant hop up/down, untouchable for a moment | speed |
+| **NOX** bat | SONAR: blasts nearby danger, pulls in pollen | +1 life |
+
+- **Grab (points):** glowing pollen +10, nectar +25, star-flowers +100, plus distance. Quick streaks multiply points up to ×5. Flying very close to danger without touching it scores **CLOSE! +15**.
+- **Avoid (lose a heart):** wasps, spiders on threads, thorny brambles, frogs (in the pond) and moth swarms at night. Webs don't cost a heart, but they slow you down.
+- **Power-ups (in bubbles):** extra heart, shield (blocks one hit), magnet, golden seed (×2 points), dandelion boost (fast and untouchable).
+- **The world changes as you fly:** your garden (with your real plants) → meadow → orchard → lily pond → night garden, then it loops. Each new area gives +200.
+- **Your agent helps:** an edit drops a pollen trail, passing tests drop a dandelion boost, and a commit gives +250 and a golden seed.
+- **Rewards:** every 25 points becomes 1 nectar for your garden. Bests are kept per guardian.
+
+**Keys:** arrows / WASD / hjkl to fly · space for your ability · `p` pause · `m` sound on/off · `q` end the run.
+**Garden:** `b` play · `h` harvest ripe fruit · `tab` more beds · `n` preview night · `m` sound · `q` quit.
+
+## Sound
+
+Terminals can't play audio, so bugpatch writes tiny synthesized WAV effects to its state folder and plays them with your OS player: `afplay` (macOS), `paplay` / `pw-play` / `aplay` (Linux), or PowerShell (Windows). Sound is on by default when local and off over SSH. Turn it off with `m`, `--mute`, or `bugpatch config sound off`. The browser version uses the same sounds through WebAudio.
+
+## Hooks (optional)
+
+`bugpatch hooks install` adds three Claude Code hooks (prompt, stop, notification) and chains a Codex `notify` command. It always shows a diff first, writes a timestamped backup next to each file, keeps anything already there (an existing Codex `notify` keeps working), and `bugpatch hooks remove` restores the files exactly. Hooks append one line to bugpatch's own event file and print nothing. Use `--dry-run` to preview, or `--yes` to skip the prompt.
+
+## Commands
+
+| Command | What it does |
+|---|---|
+| `bugpatch` | Open the garden (default) |
+| `bugpatch play` | Jump straight into a run |
+| `bugpatch web` | Play in your browser (`--port N`, `--no-open`) |
+| `bugpatch pane` | Open bugpatch in a split pane (tmux / Zellij) |
+| `bugpatch status --line` | One-line status for statuslines, tmux bars and prompt themes |
+| `bugpatch emit <kind>` | Record an event: `prompt edit test_pass test_fail commit turn_end needs_input rate_limited` (`--agent`, `--project`, `--minutes`) |
+| `bugpatch hooks install` / `remove` / `status` | Live hooks for Claude Code and Codex, with backup and diff |
+| `bugpatch remind` | Wait in the background for dawn (tokens back), notify once, exit |
+| `bugpatch doctor` | What bugpatch detected: terminal, colour, unicode, sound, logs, hooks |
+| `bugpatch config [key value]` | `sound` / `bell` / `autoFocus` `on|off`, `ui terminal|web` |
+| `bugpatch snapshot` | Print one frame (`--screen=garden|night|select|play|over --size=WxH`) |
+
+Flags: `--color=truecolor|256|16|none`, `--ascii`, `--mute`, `--demo-night`, `--terminal` (ignore `ui web` once).
+
+## Works with your setup
+
+| Situation | What happens |
+|---|---|
+| **Any terminal** | iTerm2, Ghostty, WezTerm, kitty, Terminal.app, Windows Terminal, VS Code / Cursor, Alacritty… Colour and unicode are detected; `NO_COLOR` is respected. |
+| **tmux / screen / Zellij** | Works in any pane. `bugpatch pane` opens a split. Desktop notifications use tmux passthrough. |
+| **SSH, containers, Codespaces** | Run bugpatch where the agent runs (that's where the logs are). Sound turns off; notifications travel as terminal escape codes. For the browser version, forward the port (`ssh -L`), as printed. |
+| **Laptop sleep** | Nothing keeps your machine awake. Growth is computed from timestamps (capped at 12 h), and night ends by the wall clock. |
+| **Small panes** | The game needs 50×18; smaller panes pause with a message. The garden shrinks to one line below 32×12. |
+| **Two windows open** | One window saves the garden; the other shows it and still pauses for your agent. When the first closes, the second takes over. |
+| **Windows** | Windows Terminal and ConPTY work. The legacy console gets 16 colours and ASCII. State lives in `%LOCALAPPDATA%\bugpatch`. |
+
+**Do I need iTerm, Ghostty, oh-my-zsh or powerlevel10k?** No. Any terminal with Node works. Prompt themes are optional: `bugpatch status --line` gives you a segment for p10k, starship, tmux or the Claude Code statusline.
+
+## Privacy
+
+- Agent logs are read locally and **never modified**. Only these are kept: timestamps, agent name, project folder name, the *kind* of action (prompt, edit, test pass/fail, commit), and rate-limit reset times and usage %. Prompts, code, file paths and commands are never stored.
+- No network access, ever. The browser mode listens only on 127.0.0.1, with a token and a Host-header check.
+- Everything lives in one folder: `~/.local/state/bugpatch` (or `$XDG_STATE_HOME/bugpatch`, `%LOCALAPPDATA%\bugpatch` on Windows, or `$BUGPATCH_HOME`).
+
+## Uninstall
+
+```sh
+bugpatch hooks remove        # if you installed hooks
+npm rm -g bugpatch
+rm -rf ~/.local/state/bugpatch
+```
+
+## More
+
+- [docs/TROUBLESHOOTING.md](docs/TROUBLESHOOTING.md): no beds, no sound, notifications, SSH, Windows, resetting
+- [docs/ADAPTERS.md](docs/ADAPTERS.md): the event format, and how to connect Aider, Gemini CLI or your own scripts
+- [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md): how it's built
+- [CHANGELOG.md](CHANGELOG.md)
+
+MIT licensed.

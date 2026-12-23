@@ -19,7 +19,7 @@ usage:
   bugpatch config [k v]    sound|bell|autoFocus on|off · ui terminal|web
   bugpatch snapshot        print one frame (--screen=garden|night|select|play|over --size=WxH)
 
-flags: --color=truecolor|256|16|none  --ascii  --demo-night  --help
+flags: --color=truecolor|256|16|none  --ascii  --mute  --demo-night  --terminal  --help
 `;
 
 const { cmd, pos, flags } = parseArgs(process.argv.slice(2));
