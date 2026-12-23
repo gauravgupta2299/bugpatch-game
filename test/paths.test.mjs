@@ -31,3 +31,7 @@ test('parseArgs handles commands, positionals and flags', () => {
   assert.deepEqual(parseArgs(['--demo-night']).flags, { 'demo-night': true });
   assert.equal(parseArgs(['--demo-night']).cmd, 'garden');
 });
+test('home: HOME on unix, USERPROFILE on Windows (Git Bash may set an MSYS-style HOME)', () => {
+  assert.ok(paths({ HOME: '/h' }, 'linux', '/x').aider.startsWith('/h'));
+  assert.ok(paths({ HOME: '/c/Users/me', USERPROFILE: 'C:\\Users\\me' }, 'win32', 'C:\\x').aider.startsWith('C:\\Users\\me'));
+});

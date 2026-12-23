@@ -136,9 +136,15 @@ test('a log replaced by a different, larger file is read from the start', () => 
 test('the event inbox is rotated once read, and nothing is lost', () => {
   const P = P4(), save = freshSave();
   for (let i = 0; i < 50; i++) appendEvent(P.events, { t: i, agent: 'm', project: 'x', kind: 'edit' });
-  assert.equal(scanAll(save, P, new Map(), { inboxMax: 1000 }).length, 50);
+  assert.equal(scanAll(save, P, new Map(), { inboxMax: 1000, rotate: true }).length, 50);
   assert.equal(fs.existsSync(P.events), false);
   appendEvent(P.events, { t: 99, agent: 'm', project: 'x', kind: 'commit' });
-  assert.deepEqual(scanAll(save, P, new Map(), { inboxMax: 1000 }).map(e => e.kind), ['commit']);
+  assert.deepEqual(scanAll(save, P, new Map(), { inboxMax: 1000, rotate: true }).map(e => e.kind), ['commit']);
   assert.deepEqual(fs.readdirSync(P.state).filter(n => n.includes('events.jsonl.')), []);
+});
+test('only a caller that saves may rotate the inbox (status lines must not eat events)', () => {
+  const P = P4(), save = freshSave();
+  for (let i = 0; i < 50; i++) appendEvent(P.events, { t: i, agent: 'm', project: 'x', kind: 'edit' });
+  scanAll(save, P, new Map(), { inboxMax: 1000 });
+  assert.equal(fs.existsSync(P.events), true);
 });

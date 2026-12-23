@@ -36,7 +36,7 @@ export function runApp({ mode: startMode, P, caps, cfg, flags }) {
   let readCursors = JSON.parse(JSON.stringify(save.cursors)); // non-writers track logs privately
   let mem = new Map();
   const scan = () => {
-    if (writer) { const evs = scanAll(save, P, mem); applyEvents(save, evs); return evs; }
+    if (writer) { const evs = scanAll(save, P, mem, { rotate: true }); applyEvents(save, evs); return evs; }
     return scanAll({ cursors: readCursors }, P, mem);
   };
   scan(); tick(save, Date.now());

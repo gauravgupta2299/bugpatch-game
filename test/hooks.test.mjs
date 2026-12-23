@@ -12,7 +12,7 @@ const ROOT = path.join(path.dirname(fileURLToPath(import.meta.url)), '..');
 const NOTIFY = path.join(ROOT, 'src', 'hooks', 'codex-notify.mjs');
 function setup() {
   const d = fs.mkdtempSync(path.join(os.tmpdir(), 'bp-hooks-'));
-  const env = { HOME: d, BUGPATCH_HOME: path.join(d, 's'), CLAUDE_CONFIG_DIR: path.join(d, 'c'), CODEX_HOME: path.join(d, 'x') };
+  const env = { HOME: d, USERPROFILE: d, BUGPATCH_HOME: path.join(d, 's'), CLAUDE_CONFIG_DIR: path.join(d, 'c'), CODEX_HOME: path.join(d, 'x') };
   const P = paths(env);
   assert.ok(P.antigravity.startsWith(d) && P.aider.startsWith(d) && P.opencode.startsWith(d));
   fs.mkdirSync(P.claude, { recursive: true }); fs.mkdirSync(P.codex, { recursive: true });

@@ -36,7 +36,7 @@ export function startWeb({ P, save, cfg, port = 7777, open = true, termProgram =
   const send = obj => { const s = `data: ${JSON.stringify(obj)}\n\n`; for (const r of clients) r.write(s); };
   const timers = [
     setInterval(() => {
-      const evs = scanAll(save, P, mem); applyEvents(save, evs); tick(save, Date.now());
+      const evs = scanAll(save, P, mem, { rotate: writer }); applyEvents(save, evs); tick(save, Date.now());
       for (const e of evs) if (Date.now() - e.t < 60e3 && e.kind !== 'ok' && e.kind !== 'usage') send({ type: 'event', e: { t: e.t, agent: e.agent, project: e.project, kind: e.kind } });
       send(statusPayload());
     }, 1500),

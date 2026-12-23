@@ -181,3 +181,12 @@ test('harvest can unlock a trophy; colours refuse in a window that does not save
   assert.match(colourAction(s, true, 'dart', 'buy'), /unlocked meadow/);
   assert.match(colourAction(s, true, 'dart', 'next'), /colour classic/);
 });
+test('status --line while another window saves leaves the event inbox alone', () => {
+  const { env, run } = sandbox(), ev = path.join(env.BUGPATCH_HOME, 'events.jsonl');
+  fs.mkdirSync(env.BUGPATCH_HOME, { recursive: true });
+  fs.writeFileSync(path.join(env.BUGPATCH_HOME, 'writer.lock'), String(process.pid));
+  const line = JSON.stringify({ t: Date.now(), agent: 'm', project: 'x', kind: 'edit' }) + '\n';
+  fs.writeFileSync(ev, line.repeat(6000));
+  assert.equal(run('status', '--line').status, 0);
+  assert.equal(fs.statSync(ev).size, line.length * 6000);
+});

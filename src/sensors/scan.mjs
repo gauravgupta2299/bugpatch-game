@@ -77,7 +77,8 @@ function rotateInbox(P, cursors, max) {
   return rest;
 }
 
-export function scanAll(save, P, mem, { inboxMax = 256 * 1024 } = {}) {
+// rotate: only for the caller that holds the save lock and will persist `save` (others would eat events).
+export function scanAll(save, P, mem, { inboxMax = 256 * 1024, rotate = false } = {}) {
   const since = Date.now() - HISTORY_DAYS * 864e5;
   migrate(save.cursors);
   const evs = [], seen = new Set([keyOf(P.events)]);
@@ -85,7 +86,7 @@ export function scanAll(save, P, mem, { inboxMax = 256 * 1024 } = {}) {
   for (const f of listJsonl(path.join(P.claude, 'projects'), 1)) evs.push(...claudeEvents(f, read(f, since), mem));
   for (const f of listJsonl(path.join(P.codex, 'sessions'), 4)) evs.push(...codexEvents(f, read(f, since), mem));
   evs.push(...readManual(read(P.events, 0)));
-  evs.push(...readManual(rotateInbox(P, save.cursors, inboxMax)));
+  if (rotate) evs.push(...readManual(rotateInbox(P, save.cursors, inboxMax)));
   for (const k of Object.keys(save.cursors)) if (!seen.has(k)) delete save.cursors[k];
   evs.sort((a, b) => a.t - b.t);
   return evs;

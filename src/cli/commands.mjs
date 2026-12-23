@@ -15,11 +15,14 @@ import { gameFor, gardenView, targetBedName } from '../glue.mjs';
 
 // Load the save and catch up on agent logs. Writes only when no app window holds the lock.
 export function refreshedSave(P, { write = true } = {}) {
-  const save = loadSave(P.save);
-  applyEvents(save, scanAll(save, P, new Map()));
-  tick(save, Date.now());
-  if (write && acquireLock(P.lock)) { try { writeSave(P.save, save); } finally { releaseLock(P.lock); } }
-  return save;
+  const own = write && acquireLock(P.lock);
+  try {
+    const save = loadSave(P.save);
+    applyEvents(save, scanAll(save, P, new Map(), { rotate: own }));
+    tick(save, Date.now());
+    if (own) writeSave(P.save, save);
+    return save;
+  } finally { if (own) releaseLock(P.lock); }
 }
 
 export function status(P) { return statusLine(refreshedSave(P), Date.now()); }
