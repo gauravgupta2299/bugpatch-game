@@ -1,6 +1,9 @@
 import os from 'node:os';
-import fs from 'node:fs';
 import path from 'node:path';
+import { fileURLToPath } from 'node:url';
+
+// The CLI entry point: hooks, the reminder and split panes all run `node BIN ...`.
+export const BIN = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', 'bin', 'bugpatch.mjs');
 
 // Where bugpatch keeps its own state, and where it finds each agent's logs.
 export function paths(env = process.env, platform = process.platform, home = os.homedir()) {
@@ -18,10 +21,11 @@ export function paths(env = process.env, platform = process.platform, home = os.
     sounds: path.join(state, 'sounds'),
     claude: env.CLAUDE_CONFIG_DIR || path.join(home, '.claude'),
     codex: env.CODEX_HOME || path.join(home, '.codex'),
-    // config only (bugpatch never reads these agents' logs): see src/hooks/more.mjs
+    // config only (bugpatch never reads these agents' logs): see src/hooks/adapters.mjs
     antigravity: path.join(home, '.gemini', 'config'),
     aider: path.join(home, '.aider.conf.yml'),
     opencode: path.join(xdgConfig, 'opencode'),
-    tmux: [path.join(home, '.tmux.conf'), path.join(xdgConfig, 'tmux', 'tmux.conf')].find(f => { try { return fs.statSync(f).isFile(); } catch { return false; } }) || path.join(home, '.tmux.conf'),
+    tmux: path.join(home, '.tmux.conf'),
+    tmuxXdg: path.join(xdgConfig, 'tmux', 'tmux.conf'), // used when it exists and ~/.tmux.conf does not
   };
 }

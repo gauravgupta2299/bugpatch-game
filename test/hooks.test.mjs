@@ -45,15 +45,15 @@ test('claude: a missing settings file is created; broken JSON is refused untouch
   assert.match(planInstall(P).error, /settings\.json/);
   assert.equal(fs.readFileSync(settings, 'utf8'), '{ not json');
 });
-test('codex: our notify replaces theirs and remove restores the file byte for byte', () => {
+test('codex: our notify replaces theirs and remove restores the file byte for byte', async () => {
   const { P, toml } = setup();
   fs.writeFileSync(toml, CODEX);
   install(P);
   const lines = fs.readFileSync(toml, 'utf8').split('\n');
   assert.match(lines[0], /^notify = \[".*", ".*codex-notify\.mjs"\]$/);
   assert.equal(lines.slice(1).join('\n'), CODEX.split('\n').slice(1).join('\n'));
-  const orig = JSON.parse(fs.readFileSync(path.join(P.state, 'codex-notify-original.json'), 'utf8'));
-  assert.deepEqual(orig.argv, ['/x/Notify App', 'turn-ended']);
+  const { originalNotifier } = await import('../src/hooks/adapters.mjs');
+  assert.deepEqual(originalNotifier(P), ['/x/Notify App', 'turn-ended']);
   assert.equal(planInstall(P).changes.length, 0);
   removeHooks(P);
   assert.equal(fs.readFileSync(toml, 'utf8'), CODEX);
@@ -99,7 +99,8 @@ test('codex-notify records turn_end and chains to the original notifier', () => 
   const { d, P, env } = setup();
   const out = path.join(d, 'out.txt');
   fs.mkdirSync(P.state, { recursive: true });
-  fs.writeFileSync(path.join(P.state, 'codex-notify-original.json'), JSON.stringify({ line: 'x', argv: [process.execPath, '-e', "require('fs').writeFileSync(process.env.OUT, process.argv.at(-1))"] }));
+  const argv = [process.execPath, '-e', "require('fs').writeFileSync(process.env.OUT, process.argv.at(-1))"];
+  fs.writeFileSync(path.join(P.state, 'hooks-original-codex.json'), JSON.stringify({ text: `notify = [${argv.map(a => JSON.stringify(a)).join(', ')}]\n`, installed: '' }));
   const payload = JSON.stringify({ type: 'agent-turn-complete', cwd: '/tmp/r' });
   const r = spawnSync(process.execPath, [NOTIFY, payload], { env: { ...process.env, ...env, OUT: out }, encoding: 'utf8' });
   assert.equal(r.status, 0); assert.equal(r.stdout, '');

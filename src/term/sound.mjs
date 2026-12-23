@@ -2,6 +2,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { spawn as nodeSpawn } from 'node:child_process';
 import { SOUNDS, soundDuration } from '../game/sfx.mjs';
+import { onPath } from '../proc.mjs';
 
 export const RATE = 22050;
 const MAX_LIVE = 3, DEDUPE_MS = 60;
@@ -36,14 +37,6 @@ export function synthWav(name) {
   return b;
 }
 
-function onPath(cmd) {
-  const exts = process.platform === 'win32' ? ['', ...(process.env.PATHEXT || '.EXE;.CMD').toLowerCase().split(';')] : [''];
-  for (const d of (process.env.PATH || '').split(path.delimiter)) for (const x of exts) {
-    if (!d) continue;
-    try { fs.accessSync(path.join(d, cmd + x), process.platform === 'win32' ? fs.constants.F_OK : fs.constants.X_OK); return true; } catch { }
-  }
-  return false;
-}
 // Windows: one long-lived PowerShell reads WAV paths from stdin and plays them (starting one per sound is slow).
 const WIN_PLAYER = "$i=[Console]::In; while(($l=$i.ReadLine()) -ne $null){ try { (New-Object Media.SoundPlayer $l).Play() } catch {} }";
 

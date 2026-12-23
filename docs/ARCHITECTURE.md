@@ -43,8 +43,9 @@ bugpatch is plain Node.js (≥ 18, ES modules, no dependencies). One codebase dr
 | `src/game/pad.mjs` | Gamepad mapping for the browser |
 | `src/term/*` | Terminal only: capabilities, renderer, keys, sound, notifications, the app loop |
 | `src/web/*` | Local server and the browser page |
-| `src/hooks/install.mjs` | `hooks install/remove/status` and `setup` for Claude Code and Codex |
-| `src/hooks/more.mjs` | The same for Antigravity, Aider, OpenCode and the tmux key |
+| `src/hooks/install.mjs` | `hooks install/remove/status` and `setup`: backups, the diff preview, confirmation |
+| `src/hooks/adapters.mjs` | One adapter per agent (Claude Code, Codex, Antigravity, Aider, OpenCode, the tmux key): plan, strip, detect, plus the recorded originals |
+| `src/proc.mjs` | `onPath` and `spawnDetached`, shared by sound, notifications, the reminder and the Codex wrapper |
 | `src/hooks/codex-notify.mjs` | Codex notify wrapper (chains your previous notifier) |
 | `src/cli/emit.mjs` | `bugpatch emit`, kept tiny: it imports only what it needs |
 | `src/remind.mjs`, `src/pane.mjs` | Dawn reminder, split-pane launcher |

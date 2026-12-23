@@ -36,7 +36,7 @@ test('no limit means nothing to wait for', () => {
 });
 test('a reminder starts detached and records its pid', () => {
   const P = setup(), spawned = [];
-  const r = startRemind(P, { ssh: false, spawn: (cmd, args, opts) => { spawned.push({ cmd, args, opts }); return { unref() { }, pid: 424242 }; }, nightAt: () => ({ until: Date.now() + 60e3 }) });
+  const r = startRemind(P, { ssh: false, spawn: (cmd, args, opts) => { spawned.push({ cmd, args, opts }); return { on() { }, unref() { }, pid: 424242 }; }, nightAt: () => ({ until: Date.now() + 60e3 }) });
   assert.equal(r.status, 'started'); assert.ok(spawned[0].args.includes('--run')); assert.equal(spawned[0].opts.detached, true);
   assert.equal(fs.readFileSync(path.join(P.state, 'remind.pid'), 'utf8'), '424242');
 });

@@ -9,7 +9,7 @@ export function freshSave() {
   };
 }
 
-function readJson(file) { try { return JSON.parse(fs.readFileSync(file, 'utf8')); } catch { return null; } }
+export function readJson(file) { try { return JSON.parse(fs.readFileSync(file, 'utf8')); } catch { return null; } }
 
 export function atomicWrite(file, text) {
   fs.mkdirSync(path.dirname(file), { recursive: true });
@@ -32,7 +32,7 @@ export function loadConfig(file) {
 export function writeConfig(file, cfg) { atomicWrite(file, JSON.stringify(cfg, null, 2) + '\n'); }
 
 // Only one bugpatch window writes the save; the others read it.
-function alive(pid) { try { process.kill(pid, 0); return true; } catch (e) { return e.code === 'EPERM'; } }
+export function alive(pid) { try { process.kill(pid, 0); return true; } catch (e) { return e.code === 'EPERM'; } }
 // Exclusive create ('wx'), so two windows starting together can't both win.
 // A lock left by a dead process is moved aside atomically and retried once.
 export function acquireLock(file, pid = process.pid) {
