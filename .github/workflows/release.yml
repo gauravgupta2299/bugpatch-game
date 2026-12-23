@@ -1,25 +1,58 @@
 name: release
-# Runs for a tag like v0.1.0: pushed by hand, or made by tag.yml when a version bump is merged.
-# Publishes to npm, builds the .deb and single executables for five platforms,
-# attaches everything to a GitHub release, and refresh the apt repository on GitHub Pages.
-# Secrets: NPM_TOKEN (required). APT_GPG_PRIVATE_KEY (optional: signs the apt repository).
+# Releases a version: when a pull request that bumps package.json's version (npm run release) is merged
+# into main, this tags it; a tag like v0.1.0 pushed by hand releases that version too.
+# Builds the npm tarball, the .deb and single executables for five platforms; publishes to npm through
+# trusted publishing (no token: npm checks that this file, release.yml, in this repository, is publishing);
+# attaches everything to a GitHub release, and refreshes the apt repository on GitHub Pages.
+# Secrets: APT_GPG_PRIVATE_KEY (optional: signs the apt repository). No npm secret.
 on:
   push:
+    branches: [main]
     tags: ['v*']
-  workflow_call:
-    inputs:
-      tag: { type: string, required: true }
-env:
-  TAG: ${{ inputs.tag || github.ref_name }}
+concurrency:
+  group: release
+  cancel-in-progress: false
 # Read-only by default; only the jobs that publish get more. Nothing is published until every build passed.
 permissions:
   contents: read
 jobs:
-  npm:
+  version:
+    # Decides whether there is anything to release. A push to main that keeps the version stops here.
     runs-on: ubuntu-latest
+    timeout-minutes: 5
+    outputs:
+      tag: ${{ steps.v.outputs.tag }}
+      npm: ${{ steps.v.outputs.npm }}
     steps:
       - uses: actions/checkout@v7
-        with: { ref: '${{ env.TAG }}', persist-credentials: false }
+      - id: v
+        run: |
+          version=$(node -p "require('./package.json').version")
+          if [ "$GITHUB_REF_TYPE" = tag ]; then
+            tag=$GITHUB_REF_NAME
+          else
+            tag=v$version
+            if git ls-remote --exit-code --tags origin "refs/tags/$tag" >/dev/null; then
+              echo "$tag is already tagged: nothing to release"; exit 0
+            fi
+          fi
+          echo "tag=$tag" >> "$GITHUB_OUTPUT"
+          if [ -n "$(npm view "bugpatch@${tag#v}" version 2>/dev/null)" ]; then
+            echo "bugpatch@${tag#v} is already on npm: building the GitHub release only"
+          else
+            echo "npm=true" >> "$GITHUB_OUTPUT"
+          fi
+
+  npm:
+    needs: version
+    if: needs.version.outputs.tag != ''
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    env:
+      TAG: ${{ needs.version.outputs.tag }}
+    steps:
+      - uses: actions/checkout@v7
+        with: { persist-credentials: false }
       - uses: actions/setup-node@v7
         with:
           node-version: 22
@@ -33,13 +66,18 @@ jobs:
 
   sea:
     # single executables for machines without Node (official Node builds carry the SEA fuse)
+    needs: version
+    if: needs.version.outputs.tag != ''
+    timeout-minutes: 30
+    env:
+      TAG: ${{ needs.version.outputs.tag }}
     strategy:
       matrix:
         os: [ubuntu-latest, ubuntu-24.04-arm, macos-latest, macos-15-intel, windows-latest]
     runs-on: ${{ matrix.os }}
     steps:
       - uses: actions/checkout@v7
-        with: { ref: '${{ env.TAG }}', persist-credentials: false }
+        with: { persist-credentials: false }
       - uses: actions/setup-node@v7
         with: { node-version: 22 }
       - run: node scripts/build-sea.mjs
@@ -54,30 +92,38 @@ jobs:
 
   publish:
     # npm can't take a version back, so it goes out only after every build above passed.
-    needs: [npm, sea]
+    needs: [version, npm, sea]
+    if: needs.version.outputs.npm == 'true'
     runs-on: ubuntu-latest
+    timeout-minutes: 10
+    env:
+      TAG: ${{ needs.version.outputs.tag }}
     permissions:
       contents: read
-      id-token: write
+      id-token: write   # trusted publishing: GitHub vouches for this workflow to npm
     steps:
       - uses: actions/checkout@v7
-        with: { ref: '${{ env.TAG }}', persist-credentials: false }
+        with: { persist-credentials: false }
       - uses: actions/setup-node@v7
         with:
-          node-version: 22
+          node-version: 24   # trusted publishing needs npm 11.5.1 or later; Node 22 ships npm 10
           registry-url: https://registry.npmjs.org
-      - run: npm publish --provenance --access public
-        env:
-          NODE_AUTH_TOKEN: ${{ secrets.NPM_TOKEN }}
+      - run: npm publish --access public
 
   release:
-    needs: [npm, sea, publish]
+    # After npm took the version, or when it was already there.
+    needs: [version, npm, sea, publish]
+    if: >-
+      always() && needs.version.outputs.tag != '' && needs.npm.result == 'success' && needs.sea.result == 'success'
+      && (needs.publish.result == 'success' || needs.publish.result == 'skipped')
     runs-on: ubuntu-latest
+    timeout-minutes: 10
+    env:
+      TAG: ${{ needs.version.outputs.tag }}
     permissions:
       contents: write
     steps:
       - uses: actions/checkout@v7
-        with: { ref: '${{ env.TAG }}' }
       - uses: actions/download-artifact@v8
         with: { path: dist, merge-multiple: true }
       - name: GitHub release
@@ -85,7 +131,9 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           cd dist && sha256sum * > SHA256SUMS && cat SHA256SUMS && cd ..
-          gh release create "$TAG" dist/* --title "$TAG" --notes-file <(awk -v h="## ${TAG#v} " 'index($0, h) == 1 { on = 1; next } /^## / { on = 0 } on' CHANGELOG.md)
+          # Creates the tag on this run's commit when it doesn't exist yet (a merged version bump). Tagging
+          # last means a failed build leaves no tag behind, so re-running the workflow releases it.
+          gh release create "$TAG" dist/* --target "$GITHUB_SHA" --title "$TAG" --notes-file <(awk -v h="## ${TAG#v} " 'index($0, h) == 1 { on = 1; next } /^## / { on = 0 } on' CHANGELOG.md)
       - name: checksums for the Homebrew, Scoop, winget and AUR files (see docs/RELEASING.md)
         run: |
           echo "npm tarball: $(sha256sum dist/bugpatch-*.tgz | cut -d' ' -f1)"
@@ -93,8 +141,12 @@ jobs:
 
   apt:
     # An apt repository on the gh-pages branch: https://<owner>.github.io/<repo>/apt
-    needs: release
+    needs: [version, release]
+    if: always() && needs.release.result == 'success'
     runs-on: ubuntu-latest
+    timeout-minutes: 10
+    env:
+      TAG: ${{ needs.version.outputs.tag }}
     permissions:
       contents: write
     steps:

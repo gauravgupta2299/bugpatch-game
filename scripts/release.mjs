@@ -2,7 +2,7 @@
 // Prepare a release: `npm run release` suggests the next version from the commits since the last tag;
 // `npm run release -- patch|minor|major|X.Y.Z` bumps every file that names the version, moves the
 // changelog's "Unreleased" notes under the new version, and commits that on a release/vX.Y.Z branch.
-// Merging that branch's pull request into main tags it, and the tag publishes (.github/workflows/tag.yml).
+// Merging that branch's pull request into main releases it (.github/workflows/release.yml).
 import fs from 'node:fs';
 import path from 'node:path';
 import { execFileSync } from 'node:child_process';
