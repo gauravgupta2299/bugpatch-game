@@ -1,18 +1,26 @@
 name: ci
+# Runs on pull requests into main (and by hand from the Actions tab), not on every push:
+# CI minutes are limited, and macOS minutes count ten times.
 on:
-  push:
-    branches: [main, 'feat/**']
   pull_request:
+    branches: [main]
+  workflow_dispatch:
 permissions:
   contents: read
+# A new push to the same pull request cancels the run that is still going.
+concurrency:
+  group: ci-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
 jobs:
   test:
     strategy:
       fail-fast: false
       matrix:
-        os: [ubuntu-latest, macos-latest]
+        os: [ubuntu-latest]
         node: [18, 20, 22]
         include:
+          - os: macos-latest
+            node: 22
           - os: windows-latest
             node: 22
             experimental: true
@@ -80,3 +88,15 @@ jobs:
             ip link set lo up
             if getent hosts example.com > /dev/null; then echo "network is reachable: test is invalid"; exit 1; fi
             exec sudo -u "$U" env "PATH=$PATH" "HOME=$HOME" sh /tmp/offline.sh'
+
+  # The one check a branch rule requires: it passes only if every job above passed.
+  ci-passed:
+    name: ci passed
+    if: always()
+    needs: [test, package, single-executable, offline]
+    runs-on: ubuntu-latest
+    steps:
+      - name: every job passed
+        run: |
+          echo '${{ toJSON(needs) }}'
+          [ '${{ contains(needs.*.result, 'failure') || contains(needs.*.result, 'cancelled') || contains(needs.*.result, 'skipped') }}' = 'false' ]
