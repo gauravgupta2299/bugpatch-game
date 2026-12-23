@@ -84,3 +84,10 @@ test('garden: a short pane (14 rows) still shows the beds', () => {
   const cv = mk(230, 14); drawGarden(cv, view({ beds: [bed] }), T, 0, null);
   assert.ok(all(cv).includes('proj'));
 });
+
+test('garden: a bed says how much of its fruit is ripe, in words', () => {
+  const cv = mk(100, 30); drawGarden(cv, view({ beds: [{ ...bed, fruit: 5 }] }), T, 0, null);
+  assert.ok(all(cv).includes('5 ripe'));
+  const empty = mk(100, 30); drawGarden(empty, view({ beds: [{ ...bed, fruit: 0 }] }), T, 0, null);
+  assert.ok(!all(empty).includes('ripe'));
+});

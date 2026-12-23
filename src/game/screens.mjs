@@ -253,7 +253,7 @@ export function drawGarden(cv, view, now, page, banner) {
     const sc = status.startsWith('working') ? GREEN : status === 'needs you' ? PINK : status.startsWith('resting') ? 0x79c0ff : MUTED;
     cv.rect(x, (y + PH - 1) * 2, PW, 2, SOIL_DK);
     const left = ` ${b.agent || '?'} · ${status}`;
-    const right = `${b.fruit}${view.ascii ? '*' : '✿'} `;
+    const right = b.fruit ? `${b.fruit} ripe ` : '';
     cv.text(x, y + PH - 1, left.slice(0, PW - right.length).padEnd(PW - right.length) + right, sc, SOIL_DK);
   });
   // footer
