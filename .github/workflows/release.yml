@@ -74,7 +74,9 @@ jobs:
       TAG: ${{ needs.version.outputs.tag }}
     strategy:
       matrix:
-        os: [ubuntu-latest, ubuntu-24.04-arm, macos-latest, macos-15-intel, windows-latest]
+        # No Apple-silicon Mac here: GitHub's pool keeps dropping queued jobs. A maintainer builds
+        # bugpatch-macos-arm64 on their own Mac and attaches it to the release (docs/RELEASING.md).
+        os: [ubuntu-latest, ubuntu-24.04-arm, macos-15-intel, windows-latest]
     runs-on: ${{ matrix.os }}
     steps:
       - uses: actions/checkout@v7
