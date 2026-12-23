@@ -1,0 +1,44 @@
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { Canvas } from '../src/game/canvas.mjs';
+import { newGame, stepGame } from '../src/game/runner.mjs';
+import { mulberry32 } from '../src/game/rng.mjs';
+import { drawGame, drawGameOver, drawSelect, drawGarden } from '../src/game/screens.mjs';
+
+const T = 2 ** 41;
+const mk = (w, h) => new Canvas(w, h * 2);
+const rows = cv => { const r = Array.from({ length: cv.h / 2 }, () => Array(cv.w).fill(' ')); for (const [i, [ch]] of cv.ov) r[Math.floor(i / cv.w)][i % cv.w] = ch; return r.map(x => x.join('')); };
+const all = cv => rows(cv).join('\n');
+const game = (w = 100, h = 30) => { const g = newGame(0, [{ g: 3, v: 1 }], 'bed', 0, mulberry32(3)); for (let i = 0; i < 40; i++) stepGame(g, w, (h - 1) * 2, 0.05); return g; };
+const view = extra => ({ beds: [], totals: { seeds: 1, water: 2, sun: 3, compost: 4 }, nectar: 5, night: null, usage: null, bests: {}, ...extra });
+const bed = { name: 'proj', agent: 'claude', status: 'working…', plants: [{ g: 3, v: 0 }, { g: 4, v: 2 }], fruit: 1 };
+
+test('game HUD shows score and distance', () => {
+  const cv = mk(100, 30); drawGame(cv, game(), T);
+  assert.match(rows(cv)[0], /SCORE/); assert.match(rows(cv)[0], / m /);
+});
+test('game over shows score and nectar earned', () => {
+  const g = game(); g.over = true; const cv = mk(100, 30);
+  drawGameOver(cv, g, T, { nectar: 12, newBest: true });
+  assert.match(all(cv), /score/i); assert.match(all(cv), /nectar for your garden/);
+});
+test('select shows all three guardians when wide, only the chosen one when narrow', () => {
+  let cv = mk(100, 30); drawSelect(cv, 1, T, {}, 'bed');
+  for (const n of ['DART', 'HUM', 'NOX']) assert.ok(all(cv).includes(n), n);
+  cv = mk(40, 24); drawSelect(cv, 1, T, {}, 'bed');
+  assert.ok(all(cv).includes('HUM')); assert.ok(!all(cv).includes('DART') && !all(cv).includes('NOX'));
+});
+test('garden shows the dawn countdown at night', () => {
+  const cv = mk(100, 30);
+  drawGarden(cv, view({ beds: [bed], night: { agent: 'claude', at: T - 60e3, until: T + 3600e3 } }), T, 0, null);
+  assert.match(all(cv), /dawn at/); assert.match(all(cv), /proj/);
+});
+test('an empty garden explains itself, and the footer lists the keys', () => {
+  const cv = mk(100, 30); drawGarden(cv, view(), T, 0, null);
+  assert.match(all(cv), /no agent activity found yet/);
+  assert.match(all(cv), /\[m\] sound/);
+});
+test('no screen throws on a tiny 20x8 pane', () => {
+  const g = game(20, 8);
+  for (const f of [cv => drawGame(cv, g, T), cv => drawGameOver(cv, { ...g, over: true }, T, { nectar: 0, newBest: false }), cv => drawSelect(cv, 0, T, {}, 'b'), cv => drawGarden(cv, view({ beds: [bed] }), T, 3, 'hi')]) f(mk(20, 8));
+});

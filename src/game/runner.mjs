@@ -26,8 +26,8 @@ const charSize = g => [g.ch.frames[0][0].length, g.ch.frames[0].length];
 function say(g, s, t = 2.5) { g.msg = s; g.msgT = t; }
 function pop(g, x, y, txt, col = 0xffffff, life = 0.9) { g.pops.push({ x, y, txt, col, life }); }
 function burst(g, x, y, col, n = 8, sp = 14) { for (let i = 0; i < n; i++) { const a = g.rng() * 6.283, s = rnd(g, sp * 0.4, sp); g.parts.push({ x, y, vx: Math.cos(a) * s, vy: Math.sin(a) * s * 0.7, life: rnd(g, 0.25, 0.6), col }); } }
-const isHazard = e => ['wasp', 'spider', 'bramble', 'frog', 'moth'].includes(e.type);
-const isGood = e => ['pollen', 'nectar', 'star'].includes(e.type);
+export const isHazard = e => ['wasp', 'spider', 'bramble', 'frog', 'moth'].includes(e.type);
+export const isGood = e => ['pollen', 'nectar', 'star'].includes(e.type);
 function entSize(e) { if (e.type === 'power') return [7, 7]; if (e.type === 'web') return [11, 9]; const f = ART[e.type].frames[0]; return [f[0].length, f.length]; }
 export function addEntity(g, type, x, y, extra = {}) { const e = { type, x, y, t: rnd(g, 0, 1), vx: 0, vy: 0, ...extra }; [e.w, e.h] = entSize(e); g.ents.push(e); return e; }
 
