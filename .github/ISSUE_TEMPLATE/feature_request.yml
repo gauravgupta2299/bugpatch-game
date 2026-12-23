@@ -1,0 +1,15 @@
+name: Idea or feature
+description: A new agent, a game idea, a setup that should work better
+labels: [enhancement]
+body:
+  - type: textarea
+    id: idea
+    attributes:
+      label: What would you like, and why?
+    validations:
+      required: true
+  - type: textarea
+    id: setup
+    attributes:
+      label: Your setup (if relevant)
+      description: Terminal, OS, multiplexer, agent.

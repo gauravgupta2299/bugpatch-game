@@ -1,0 +1,82 @@
+import fs from 'node:fs';
+import path from 'node:path';
+
+export function freshSave() {
+  const now = Date.now();
+  return {
+    v: 1, created: now, lastTick: now, nectar: 0, beds: {}, limits: {}, usage: {}, caps: {}, cursors: {},
+    totals: { caught: 0, harvested: 0 }, bests: {}, lastChar: 0, hintedHooks: false,
+  };
+}
+
+export function readJson(file) { try { return JSON.parse(fs.readFileSync(file, 'utf8')); } catch { return null; } }
+
+export function atomicWrite(file, text) {
+  fs.mkdirSync(path.dirname(file), { recursive: true });
+  const tmp = `${file}.${process.pid}.tmp`;
+  fs.writeFileSync(tmp, text);
+  fs.renameSync(tmp, file);
+}
+
+export function loadSave(file) {
+  const d = readJson(file);
+  return d && typeof d === 'object' ? { ...freshSave(), ...d } : freshSave();
+}
+export function writeSave(file, save) { atomicWrite(file, JSON.stringify(save)); }
+
+// The on/off settings (`bugpatch config <key> on|off`, and the browser's switches).
+export const BOOL_KEYS = ['sound', 'bell', 'autoFocus', 'reduceMotion', 'colorblind'];
+const CONFIG_DEFAULTS = { sound: true, bell: false, autoFocus: true, ui: 'terminal', reduceMotion: false, colorblind: false };
+export function loadConfig(file) {
+  const d = readJson(file);
+  return { ...CONFIG_DEFAULTS, ...(d && typeof d === 'object' ? d : {}) };
+}
+export function writeConfig(file, cfg) { atomicWrite(file, JSON.stringify(cfg, null, 2) + '\n'); }
+
+// Only one bugpatch window writes the save; the others read it.
+export function alive(pid) { try { process.kill(pid, 0); return true; } catch (e) { return e.code === 'EPERM'; } }
+// Exclusive create ('wx'), so two windows starting together can't both win.
+// A lock left by a dead process is moved aside atomically and retried once.
+export function acquireLock(file, pid = process.pid) {
+  fs.mkdirSync(path.dirname(file), { recursive: true });
+  for (let attempt = 0; attempt < 2; attempt++) {
+    try {
+      const fd = fs.openSync(file, 'wx');
+      try { fs.writeSync(fd, String(pid)); } finally { fs.closeSync(fd); }
+      return true;
+    } catch (e) {
+      if (e.code !== 'EEXIST') return false;
+    }
+    let held = 0;
+    try { held = Number(fs.readFileSync(file, 'utf8')); } catch { continue; } // vanished: retry
+    if (held === pid) return true;
+    if (held && alive(held)) return false;
+    if (!held) { // being written right now, or garbage: only clear it if it's old
+      try { if (Date.now() - fs.statSync(file).mtimeMs < 2000) return false; } catch { continue; }
+    }
+    const aside = `${file}.stale.${pid}`;
+    try { fs.renameSync(file, aside); } catch { continue; }
+    let moved = 0; try { moved = Number(fs.readFileSync(aside, 'utf8')); } catch { }
+    if (moved !== held) { // we moved someone else's fresh lock: put it back and give up
+      try { fs.linkSync(aside, file); } catch { }
+      try { fs.unlinkSync(aside); } catch { }
+      return false;
+    }
+    try { fs.unlinkSync(aside); } catch { }
+  }
+  return false;
+}
+export function releaseLock(file, pid = process.pid) {
+  try { if (Number(fs.readFileSync(file, 'utf8')) === pid) fs.unlinkSync(file); } catch { }
+}
+
+// For windows starting up: a short command (statusline, greet) may hold the lock for a moment
+// while it scans logs, so wait briefly before settling for being a read-only window.
+export function waitLock(file, ms = 2000) {
+  const end = Date.now() + ms, nap = new Int32Array(new SharedArrayBuffer(4));
+  while (!acquireLock(file)) {
+    if (Date.now() >= end) return false;
+    Atomics.wait(nap, 0, 0, 50);
+  }
+  return true;
+}

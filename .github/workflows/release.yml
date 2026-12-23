@@ -1,0 +1,124 @@
+name: release
+# Runs for a tag like v0.1.0: pushed by hand, or made by tag.yml when a version bump is merged.
+# Publishes to npm, builds the .deb and single executables for five platforms,
+# attaches everything to a GitHub release, and refresh the apt repository on GitHub Pages.
+# Secrets: NPM_TOKEN (required). APT_GPG_PRIVATE_KEY (optional: signs the apt repository).
+on:
+  push:
+    tags: ['v*']
+  workflow_call:
+    inputs:
+      tag: { type: string, required: true }
+env:
+  TAG: ${{ inputs.tag || github.ref_name }}
+# Read-only by default; only the jobs that publish get more. Nothing is published until every build passed.
+permissions:
+  contents: read
+jobs:
+  npm:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+        with: { ref: '${{ env.TAG }}', persist-credentials: false }
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+      - run: npm test
+      - name: tag matches package.json
+        run: test "v$(node -p "require('./package.json').version")" = "$TAG"
+      - run: ./scripts/build-deb.sh
+      - run: npm pack && mv bugpatch-*.tgz dist/
+      - uses: actions/upload-artifact@v7
+        with: { name: npm-deb, path: dist/* }
+
+  sea:
+    # single executables for machines without Node (official Node builds carry the SEA fuse)
+    strategy:
+      matrix:
+        os: [ubuntu-latest, ubuntu-24.04-arm, macos-latest, macos-15-intel, windows-latest]
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v7
+        with: { ref: '${{ env.TAG }}', persist-credentials: false }
+      - uses: actions/setup-node@v7
+        with: { node-version: 22 }
+      - run: node scripts/build-sea.mjs
+      - name: smoke test
+        shell: bash
+        run: |
+          exe=$(ls dist/bugpatch-*)
+          "$exe" --version
+          BUGPATCH_HOME=$(mktemp -d) "$exe" status --line
+      - uses: actions/upload-artifact@v7
+        with: { name: 'sea-${{ matrix.os }}', path: dist/* }
+
+  publish:
+    # npm can't take a version back, so it goes out only after every build above passed.
+    needs: [npm, sea]
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      id-token: write
+    steps:
+      - uses: actions/checkout@v7
+        with: { ref: '${{ env.TAG }}', persist-credentials: false }
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+          registry-url: https://registry.npmjs.org
+      - run: npm publish --provenance --access public
+        env:
+          NODE_AUTH_TOKEN: ${{ secrets.NPM_TOKEN }}
+
+  release:
+    needs: [npm, sea, publish]
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v7
+        with: { ref: '${{ env.TAG }}' }
+      - uses: actions/download-artifact@v8
+        with: { path: dist, merge-multiple: true }
+      - name: GitHub release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          cd dist && sha256sum * > SHA256SUMS && cat SHA256SUMS && cd ..
+          gh release create "$TAG" dist/* --title "$TAG" --notes-file <(awk -v h="## ${TAG#v} " 'index($0, h) == 1 { on = 1; next } /^## / { on = 0 } on' CHANGELOG.md)
+      - name: checksums for the Homebrew, Scoop, winget and AUR files (see docs/RELEASING.md)
+        run: |
+          echo "npm tarball: $(sha256sum dist/bugpatch-*.tgz | cut -d' ' -f1)"
+          echo "windows exe: $(sha256sum dist/bugpatch-windows-x64.exe | cut -d' ' -f1)"
+
+  apt:
+    # An apt repository on the gh-pages branch: https://<owner>.github.io/<repo>/apt
+    needs: release
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v8
+        with: { name: npm-deb, path: dist }
+      - name: build the repository
+        env:
+          KEY: ${{ secrets.APT_GPG_PRIVATE_KEY }}
+        run: |
+          mkdir -p site/apt && cp dist/*.deb site/apt/
+          cd site/apt
+          dpkg-scanpackages --multiversion . /dev/null > Packages && gzip -k9 Packages
+          apt-ftparchive -o APT::FTPArchive::Release::Origin=bugpatch -o APT::FTPArchive::Release::Label=bugpatch release . > Release
+          if [ -n "$KEY" ]; then
+            echo "$KEY" | gpg --batch --import
+            gpg --batch --yes --armor --detach-sign -o Release.gpg Release
+            gpg --batch --yes --clearsign -o InRelease Release
+            gpg --armor --export > bugpatch.asc
+          fi
+      - name: publish to gh-pages
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          cd site
+          git init -q -b gh-pages && git add -A
+          git -c user.name=github-actions -c user.email=github-actions@users.noreply.github.com commit -qm "apt repository for ${TAG}"
+          git push -qf "https://x-access-token:${GH_TOKEN}@github.com/${GITHUB_REPOSITORY}.git" gh-pages

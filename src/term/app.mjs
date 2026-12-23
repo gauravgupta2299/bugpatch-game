@@ -1,0 +1,201 @@
+// The interactive terminal app: garden → select → game → over.
+import { loadSave, writeSave, writeConfig, acquireLock, releaseLock, waitLock } from '../store.mjs';
+import { scanAll } from '../sensors/scan.mjs';
+import { applyEvents, tick, harvest, activeNight, statusLine, NECTAR_PER_FRUIT } from '../world.mjs';
+import { createRenderer } from './render.mjs';
+import { createKeyReader } from './input.mjs';
+import { createSound } from './sound.mjs';
+import { notify } from './notify.mjs';
+import { Canvas, HUD_BG, GOLD, MUTED, WHITE, GREEN } from '../game/canvas.mjs';
+import { CHARS, stepGame, steer, ability, agentAssist } from '../game/runner.mjs';
+import { drawGame, drawGameOver, drawSelect, drawGarden, drawTiny, drawTrophies } from '../game/screens.mjs';
+import { checkAchievements, buyColour, nextColour, coloursOf, nextCost, dayKey, dailyBest, trophies } from '../game/progress.mjs';
+import { stepSound } from '../game/sfx.mjs';
+import { agentPauseMsg } from '../game/text.mjs';
+import { gameFor, finishGame, gardenView, targetBedName, lookedIn } from '../glue.mjs';
+
+export const HOOKS_TIP = 'tip: run "bugpatch hooks install" for instant pause when your agent finishes';
+const MIN_W = 50, MIN_H = 18;
+export const soundOn = (cfg, flags) => !!cfg.sound && !flags.mute;
+// Only the window that saves the garden may harvest; otherwise the nectar would vanish on the next reload.
+export function harvestAction(save, writer) {
+  if (!writer) return 'another bugpatch window owns the garden · harvest there';
+  const n = harvest(save);
+  if (!n) return 'nothing ripe yet: fruit comes after bloom';
+  const got = checkAchievements(save, null);
+  return `harvested ${n} fruit · +${n * NECTAR_PER_FRUIT} nectar${got.length ? ` · trophy: ${got.map(a => a.name).join(', ')}` : ''}`;
+}
+export function colourAction(save, writer, id, action) {
+  if (!writer) return 'another bugpatch window owns the garden · change colours there';
+  return action === 'buy' ? buyColour(save, id) : `colour ${nextColour(save, id)}`;
+}
+
+export function runApp({ mode: startMode, P, caps, cfg, flags }) {
+  const out = s => { try { process.stdout.write(s); } catch { } };
+  const stdin = process.stdin;
+  let save = loadSave(P.save);
+  let writer = waitLock(P.lock);
+  let readCursors = JSON.parse(JSON.stringify(save.cursors)); // non-writers track logs privately
+  let mem = new Map();
+  const scan = () => {
+    if (writer) { const evs = scanAll(save, P, mem, { rotate: true }); applyEvents(save, evs); return evs; }
+    return scanAll({ cursors: readCursors }, P, mem);
+  };
+  scan(); tick(save, Date.now());
+  const persist = () => { if (writer) try { writeSave(P.save, save); } catch { } };
+
+  const sound = createSound({ dir: P.sounds, enabled: soundOn(cfg, flags), ssh: caps.ssh });
+  const renderer = createRenderer(caps);
+  let mode = startMode, sel = Math.min(CHARS.length - 1, save.lastChar || 0), game = null, gameStartWall = 0, page = 0, dailyOn = !!flags.daily;
+  let banner = null, bannerUntil = 0, full = true, lastGardenDraw = 0, prevSnd = null;
+  let demoAt = flags['demo-night'] ? Date.now() : null;
+  let wasNight = !!activeNight(save, Date.now(), demoAt);
+  let lastFrame = Date.now(), lastScan = Date.now(), lastSave = Date.now(), lastReload = Date.now();
+  const setBanner = (s, ms = 6000) => { banner = s; bannerUntil = Date.now() + ms; lastGardenDraw = 0; };
+  if (!save.hintedHooks) { setBanner(HOOKS_TIP, 15000); save.hintedHooks = true; persist(); }
+  if (!writer) setBanner('another bugpatch window is saving the garden · runs here are not saved', 8000);
+
+  let restored = false;
+  const restore = () => {
+    if (restored) return; restored = true;
+    out('\x1b[0m\x1b[?25h\x1b[?1049l');
+    try { stdin.setRawMode(false); } catch { }
+    persist();
+    if (writer) releaseLock(P.lock);
+  };
+  const quit = (code = 0) => { restore(); process.exit(code); };
+  process.on('exit', restore);
+  for (const sig of ['SIGINT', 'SIGTERM', 'SIGHUP']) process.on(sig, () => quit(0));
+  process.on('SIGCONT', () => { try { stdin.setRawMode(true); } catch { } out('\x1b[?1049h\x1b[?25l'); full = true; });
+  process.on('uncaughtException', e => { restore(); console.error(e); process.exit(1); });
+  process.stdout.on('error', () => quit(0));
+  process.stdout.on('resize', () => { full = true; });
+
+  out('\x1b[?1049h\x1b[?25l');
+  stdin.setRawMode(true); stdin.resume(); stdin.setEncoding('utf8');
+
+  const size = () => [Math.max(1, process.stdout.columns || 80), Math.max(1, process.stdout.rows || 24)];
+  const go = m => { mode = m; full = true; lastGardenDraw = 0; };
+  const startGame = () => { save.lastChar = sel; game = gameFor(save, sel, undefined, { daily: dailyOn ? dayKey() : null }); gameStartWall = Date.now(); prevSnd = null; go('game'); };
+  const endRun = () => { finishGame(game, save); persist(); sound.play('over'); go('over'); };
+  const toggleSound = () => {
+    if (!sound.available) { setBanner(caps.ssh ? 'no sound over ssh' : 'no audio player found (see bugpatch doctor)'); return; }
+    sound.setEnabled(!sound.enabled); cfg.sound = sound.enabled;
+    try { writeConfig(P.config, cfg); } catch { }
+    const msg = `sound ${sound.enabled ? 'on' : 'off'}`;
+    if (game && mode === 'game') { game.msg = msg; game.msgT = 1.5; } else setBanner(msg, 2000);
+  };
+
+  function onKey(k) {
+    if (k === '\x03') quit(0);
+    if (k === 'm') { toggleSound(); return; }
+    const left = k === '\x1b[D' || k === 'a' || k === 'h', right = k === '\x1b[C' || k === 'd' || k === 'l';
+    const up = k === '\x1b[A' || k === 'w' || k === 'k', down = k === '\x1b[B' || k === 's' || k === 'j';
+    const enter = k === '\r' || k === '\n' || k === ' ';
+    if (mode === 'garden') {
+      if (k === 'q' || k === '\x1b') quit(0);
+      else if (k === 'b' || k === '\r') go('select');
+      else if (k === 't') go('trophies');
+      else if (k === 'h') { setBanner(harvestAction(save, writer)); persist(); }
+      else if (k === '\t') page++;
+      else if (k === 'n') { demoAt = demoAt ? null : Date.now(); full = true; }
+      lastGardenDraw = 0;
+    } else if (mode === 'select') {
+      if (k === 'q' || k === '\x1b') go('garden');
+      else if (left) { sel = (sel + CHARS.length - 1) % CHARS.length; sound.play('select'); }
+      else if (right) { sel = (sel + 1) % CHARS.length; sound.play('select'); }
+      else if (k === '\t') { dailyOn = !dailyOn; sound.play('select'); }
+      else if (k === 'c' || k === 'u') { setBanner(colourAction(save, writer, CHARS[sel].id, k === 'u' ? 'buy' : 'next'), 2500); persist(); }
+      else if (enter) startGame();
+    } else if (mode === 'trophies') { go('garden');
+    } else if (mode === 'over') {
+      if (k === 'q' || k === '\x1b') { setBanner(`last run: ${game.score} points · +${game.result.nectar} nectar`); go('garden'); }
+      else if (k === 'c') go('select');
+      else if (enter) startGame();
+    } else if (mode === 'game') {
+      const g = game;
+      if (k === 'q' || k === '\x1b') { g.over = true; endRun(); return; }
+      if (g.paused) { g.paused = null; return; }
+      if (left) steer(g, -1, 0); else if (right) steer(g, 1, 0);
+      else if (up) steer(g, 0, -1); else if (down) steer(g, 0, 1);
+      else if (k === ' ') ability(g);
+      else if (k === 'p') g.paused = 'paused';
+    }
+  }
+  const keys = createKeyReader(onKey);
+  stdin.on('data', d => keys.feed(d));
+
+  function gameSounds(g) {
+    const [name, snap] = stepSound(prevSnd, g);
+    prevSnd = snap;
+    if (name) sound.play(name);
+  }
+
+  function frame() {
+    const now = Date.now();
+    const dt = Math.min(0.1, (now - lastFrame) / 1000); lastFrame = now;
+    if (!writer && now - lastReload > 5000) {
+      lastReload = now;
+      if (acquireLock(P.lock)) { writer = true; save = loadSave(P.save); mem = new Map(); setBanner('this window now saves the garden', 4000); }
+      else { const fresh = loadSave(P.save); save = fresh; }
+    }
+    if (now - lastScan > 1500) {
+      lastScan = now;
+      const evs = scan();
+      tick(save, now);
+      if (mode === 'game' && game && !game.over) {
+        const mine = evs.filter(e => e.t >= gameStartWall - 2000); // events from this run (plus a little slack)
+        for (const e of mine) agentAssist(game, e);
+        const e = mine.find(e => e.kind === 'turn_end' || e.kind === 'needs_input');
+        if (e && !game.paused) {
+          game.paused = agentPauseMsg(e);
+          sound.play('agent');
+          if (cfg.bell) out('\x07');
+        }
+      }
+      const isNight = !!activeNight(save, now, demoAt);
+      if (wasNight && !isNight) { out(notify('bugpatch: dawn, your tokens are back', { tmux: caps.mux === 'tmux', bell: cfg.bell, local: !caps.ssh })); setBanner('dawn: your tokens are back', 15000); full = true; }
+      if (wasNight !== isNight) full = true;
+      wasNight = isNight;
+    }
+    if (now - lastSave > 15000) { lastSave = now; persist(); }
+    if (banner && now > bannerUntil) { banner = null; lastGardenDraw = 0; }
+    const [W, H] = size();
+    cv = cv && cv.w === W && cv.h === H * 2 ? cv.clear() : new Canvas(W, H * 2); // one canvas, reused every frame
+    if (W < 20 || H < 8) {
+      drawTiny(cv, 'bugpatch: enlarge pane · q quits'); // a run waits here: it only steps when drawn below
+    } else if ((mode === 'game' || mode === 'select' || mode === 'over') && (W < MIN_W || H < MIN_H)) {
+      cv.rect(0, 0, W, H * 2, HUD_BG);
+      cv.text(0, 0, `bugpatch needs at least ${MIN_W}x${MIN_H}`.slice(0, W - 1), GOLD, HUD_BG);
+      cv.text(0, 1, `this pane is ${W}x${H} · enlarge it · q back`.slice(0, W - 1), MUTED, HUD_BG);
+    } else if (mode === 'select') {
+      const today = dayKey(now), id = CHARS[sel].id;
+      drawSelect(cv, sel, now, save.bests || {}, targetBedName(save), { daily: dailyOn, dailyBest: dailyBest(save, today), colours: coloursOf(save), nextCost: nextCost(save, id), nectar: save.nectar });
+      if (banner) cv.textC(Math.max(1, H - 4), ` ${banner} `, 0x0d1117, GOLD);
+    } else if (mode === 'trophies') drawTrophies(cv, trophies(save));
+    else if (mode === 'game') {
+      const g = game;
+      if (!g.paused) { stepGame(g, W, H * 2, dt); gameSounds(g); }
+      if (g.over) { endRun(); return; }
+      drawGame(cv, g, now, { forceNight: !!activeNight(save, now, demoAt), reduceMotion: !!cfg.reduceMotion, colorblind: !!cfg.colorblind });
+      if (g.paused) {
+        cv.dim(0.4);
+        cv.textC(Math.floor(H / 2) - 1, `  ${g.paused}  `, 0x0d1117, GOLD);
+        cv.textC(Math.floor(H / 2) + 1, '  any key to resume · q to end run  ', WHITE, 0x161b22);
+      }
+    } else if (mode === 'over') drawGameOver(cv, game, now, game.result, { reduceMotion: !!cfg.reduceMotion, colorblind: !!cfg.colorblind });
+    else {
+      if (now - lastGardenDraw < 250 && !full) return; // a calm garden: ~4 fps
+      lastGardenDraw = now;
+      if (W < 32 || H < 12) {
+        cv.rect(0, 0, W, H * 2, HUD_BG);
+        cv.text(0, 0, statusLine(save, now, demoAt).slice(0, W - 1), GREEN, HUD_BG);
+        cv.text(0, 1, 'enlarge pane for the garden · q quit'.slice(0, W - 1), MUTED, HUD_BG);
+      } else drawGarden(cv, gardenView(save, now, { demoAt, ascii: !caps.unicode, lookedIn: lookedIn(P) }), now, page, banner);
+    }
+    out(renderer.frame(cv, full)); full = false;
+  }
+  let cv = null;
+  setInterval(frame, 50);
+  frame();
+}

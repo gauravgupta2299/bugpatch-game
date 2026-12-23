@@ -1,0 +1,81 @@
+# Adapters: how agents feed the garden
+
+Every source turns into the same **Event**:
+
+```js
+{ t: 1766400000000,          // epoch ms
+  agent: "claude",           // any short name
+  project: "my-app",         // a folder / repo name (never a full path)
+  kind: "edit",              // see below
+  until: 1766418000000 }     // only for rate_limited: when tokens come back
+```
+
+| kind | Garden effect | In a run |
+|---|---|---|
+| `prompt` | plants a seed (up to 5 per bed, then banks seeds) | — |
+| `edit` | water: a plant grows | drops a pollen trail |
+| `test_pass` | sun: every plant grows | drops a dandelion boost |
+| `test_fail` | compost: a little growth | — |
+| `commit` | a plant blooms | +250 and a golden seed |
+| `turn_end` | — | pauses: "finished" |
+| `needs_input` | — | pauses: "needs your input" |
+| `rate_limited` | night falls until `until` | the world turns to night |
+
+Built-in adapters also produce `ok` (the agent is responding again, which ends night early) and `usage` (Codex usage %).
+
+## Built in
+
+- **Claude Code**: `$CLAUDE_CONFIG_DIR/projects/*/*.jsonl` (default `~/.claude`). Tool calls named Edit/Write/MultiEdit/NotebookEdit count as edits. Bash commands matching common test runners (npm/pnpm/yarn/bun test, pytest, go test, cargo test, jest, vitest, …) count as tests, and their result decides pass or fail. `git commit` counts as a commit when it succeeds. The synthetic `rate_limit` message gives the reset time.
+- **Codex**: `$CODEX_HOME/sessions/YYYY/MM/DD/rollout-*.jsonl` (default `~/.codex`). `apply_patch` counts as an edit. Shell calls are matched the same way, using the exit code from the output. `token_count` events give `rate_limits` (used %, `resets_at`).
+
+## Anything else: `bugpatch emit`
+
+```sh
+bugpatch emit <kind> [--agent name] [--project name] [--minutes n]
+```
+
+It appends one line to `<state>/events.jsonl` and exits 0 silently, even on errors, so it is safe in hooks. `--project` defaults to the current git repo's name. `--minutes` sets how long a `rate_limited` night lasts (default 120).
+
+## Through the agent's own hooks (`bugpatch hooks install`)
+
+These agents don't get a log reader; their hook settings tell bugpatch instead. `hooks install` (and `setup`) adds each one only if that agent's config exists, shows the diff, keeps a backup, and `hooks remove` puts the original bytes back.
+
+| Agent | File | What bugpatch adds | Events |
+|---|---|---|---|
+| **Claude Code** | `~/.claude/settings.json` | `UserPromptSubmit`, `Stop`, `Notification`, `SessionStart` (the "garden grew" greeting) | prompt, turn end, needs you |
+| **Codex** | `~/.codex/config.toml` | `notify = [node, codex-notify.mjs]`, which calls your previous `notify` too | turn end |
+| **Antigravity** (Gemini CLI's successor) | `~/.gemini/config/hooks.json` | a hook named `bugpatch`: `PostToolUse` on `write_file\|edit_file`, and `Stop` | edit, turn end |
+| **Aider** | `~/.aider.conf.yml` | `notifications: true` and `notifications_command` | turn end (reply ready) |
+| **OpenCode** | `~/.config/opencode/plugins/bugpatch.js` | a plugin listening for `session.idle`, `file.edited` and permission events | turn end, edit, needs you |
+| **tmux** (`setup` only) | `~/.tmux.conf` | `bind-key B split-window … bugpatch` | prefix + B opens a pane |
+
+Notes:
+
+- **Antigravity** hooks print `{}` (`emit … --json`), since Antigravity reads hook output as JSON. It has no "prompt submitted" or "needs input" event yet.
+- **Aider**: if your config already sets `notifications_command`, bugpatch leaves it alone and tells you; add `bugpatch emit turn_end --agent aider` to your own command instead.
+- **OpenCode** event names come from its plugin docs; if a release renames them, `bugpatch hooks install` again after updating bugpatch.
+- **Cursor CLI** and **Amp**: not built in. Cursor's hooks (`~/.cursor/hooks.json`) can call `bugpatch emit turn_end --agent cursor` from a `stop` hook. Amp has no hook setting yet; use the wrapper below.
+
+### Recipes
+
+**Any CLI agent**: wrap the command:
+
+```sh
+alias aider='bugpatch emit prompt --agent aider; command aider; bugpatch emit turn_end --agent aider'
+```
+
+**Your own scripts and CI**:
+
+```sh
+npm test && bugpatch emit test_pass --agent ci || bugpatch emit test_fail --agent ci
+git commit -m "…" && bugpatch emit commit
+```
+
+**Codex by hand** (if `hooks install` refused because your `notify` spans several lines): set `notify = ["node", "/path/to/bugpatch/src/hooks/codex-notify.mjs"]`, and save your previous notifier argv as JSON in `<state>/codex-notify-original.json` as `{"line": null, "argv": [...]}` so it keeps running.
+
+## Writing a new built-in adapter
+
+1. Add `src/sensors/<agent>.mjs` exporting `<agent>Events(file, lines, mem) → Event[]`. `mem` is a `Map` you can use for per-file state (pending tool calls, cwd).
+2. Never put prompt text, file paths or commands into an Event. Only the fields above.
+3. Wire it into `scanAll` in `src/sensors/scan.mjs` with the log root and directory depth.
+4. Add a fixture under `test/fixtures/<agent>/` and tests like `test/sensors.test.mjs`, including a check that no secret strings leak.

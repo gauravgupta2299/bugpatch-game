@@ -1,3 +1,5 @@
+> **Superseded.** This throwaway prototype was replaced by the real CLI in `bin/bugpatch.mjs` (v0.1.0). See the main [README](../README.md).
+
 # Bugpatch prototype (throwaway)
 
 A test build to see whether the idea feels right. It isn't the v1 codebase. No dependencies; needs Node 18 or later.

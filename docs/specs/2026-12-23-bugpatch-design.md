@@ -1,6 +1,6 @@
 # Bugpatch — design
 
-*A terminal garden that your coding agent grows. Status: approved for v1 build, 2026-12-23. Name: **bugpatch** (free on npm as of 2026-12-23). License: MIT.*
+*A terminal garden that your coding agent grows. Status: approved for v1 build, 2026-12-23. Name: **bugpatch** (free on npm as of 2026-12-23). License: Apache-2.0 (changed from MIT on 2026-12-23, open source).*
 
 ## 1. Intent
 
@@ -210,10 +210,13 @@ bugpatch web             open the browser version (local server, same save)
 
 1. Name: **bugpatch**. CLI `bugpatch`, npm package `bugpatch`.
 2. Hooks: `bugpatch` offers `bugpatch hooks install` once, on first launch, as a one-line hint. It never installs anything without the command being run.
-3. License: MIT. Open source from day one.
+3. License: Apache-2.0 (changed from MIT on 2026-12-23, open source). Open source from day one.
 4. Settings live in `<state dir>/config.json`: `sound` (on/off), `bell` (off), `autoFocus` (on), `ui` (`terminal` | `web`). Edit with `bugpatch config <key> <value>`.
 
 ## 11. Prototype (spike) scope
+
+> **v1 shipped (0.1.0, 2026-12-23).** The prototype in `prototype/` is superseded by `bin/bugpatch.mjs` + `src/`. Deviations from this spec made during the build: the run needs a 50×18 pane (not 40×14), because the guardian cards and HUD need it; the Claude Code `SessionStart` "your garden grew" message is not built yet.
+
 
 A throwaway single-file prototype at `prototype/bugpatch.mjs` to test whether it feels right. It isn't the v1 codebase:
 - Reads real Claude Code and Codex logs and shows beds and resources.

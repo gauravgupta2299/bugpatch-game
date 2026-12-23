@@ -1,0 +1,126 @@
+name: ci
+# Runs on pull requests into main (and by hand from the Actions tab), not on every push:
+# CI minutes are limited, and macOS minutes count ten times.
+on:
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+permissions:
+  contents: read
+# A new push to the same pull request cancels the run that is still going.
+concurrency:
+  group: ci-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+jobs:
+  test:
+    strategy:
+      fail-fast: false
+      matrix:
+        node: [18, 20, 22]
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: ${{ matrix.node }}
+      - run: npm test
+      - run: npm run soak
+      - run: node bin/bugpatch.mjs --version
+      - run: node bin/bugpatch.mjs snapshot --screen=play --size=100x30 --color=none
+
+  # macOS and Windows: run and reported on every PR, but they don't block a merge. GitHub's macOS
+  # runners are often short of capacity (jobs sit queued, then are dropped), and Windows is still
+  # being verified (docs/TODO.md). Run the tests on your own machine before you push.
+  other-os:
+    strategy:
+      fail-fast: false
+      matrix:
+        # macos-15-intel: GitHub's Apple-silicon pool (macos-latest) keeps dropping queued jobs for lack of
+        # capacity; the Intel pool is separate. Apple silicon is still built and smoke-tested by every release.
+        os: [macos-15-intel, windows-latest]
+        node: [22]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: ${{ matrix.node }}
+      - run: npm test
+      - run: npm run soak
+      - run: node bin/bugpatch.mjs --version
+      - run: node bin/bugpatch.mjs snapshot --screen=play --size=100x30 --color=none
+
+  package:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+      - name: npm package contents
+        run: npm pack --dry-run
+      - name: build and install the .deb
+        run: |
+          ./scripts/build-deb.sh
+          dpkg-deb --field dist/bugpatch_*_all.deb Depends | grep -q 'nodejs (>= 18)'
+          # Install against the Node already on the runner (apt would download Ubuntu's Node from a
+          # mirror that can take many minutes); skip the slow man-page index rebuild.
+          sudo rm -f /var/lib/man-db/auto-update
+          sudo dpkg -i --ignore-depends=nodejs dist/bugpatch_*_all.deb
+          bugpatch --version
+          man -w bugpatch
+          BUGPATCH_HOME=$(mktemp -d) bugpatch status --line
+  single-executable:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+      - run: node scripts/build-sea.mjs
+      - name: run it without node on PATH
+        run: |
+          exe=$(realpath dist/bugpatch-linux-x64)
+          cd "$(mktemp -d)"
+          env -i HOME="$PWD" PATH=/usr/bin:/bin "$exe" --version
+          env -i HOME="$PWD" PATH=/usr/bin:/bin BUGPATCH_HOME="$PWD/s" "$exe" emit edit --project demo
+          env -i HOME="$PWD" PATH=/usr/bin:/bin BUGPATCH_HOME="$PWD/s" "$exe" status --line
+  offline:
+    # bugpatch promises it never uses the network (spec §8). Run everything in a network namespace
+    # that has only loopback: any outbound connection fails, so a test that needs one would fail too.
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+      - name: tests and a real session with no network
+        run: |
+          cat > /tmp/offline.sh <<'SH'
+          set -e
+          npm test
+          node scripts/soak.mjs 5
+          BUGPATCH_HOME=$(mktemp -d) node bin/bugpatch.mjs doctor
+          node bin/bugpatch.mjs snapshot --screen=garden --size=100x30 --color=none > /dev/null
+          SH
+          sudo unshare --net -- env "PATH=$PATH" "HOME=$HOME" "U=$(id -un)" sh -c '
+            ip link set lo up
+            if getent hosts example.com > /dev/null; then echo "network is reachable: test is invalid"; exit 1; fi
+            exec sudo -u "$U" env "PATH=$PATH" "HOME=$HOME" sh /tmp/offline.sh'
+
+  # The one check a branch rule requires: it passes only if every job it needs succeeded
+  # (any other result, including GitHub's "cancelled", "skipped" or "abandoned", fails it).
+  ci-passed:
+    name: ci passed
+    if: always()
+    needs: [test, package, single-executable, offline]
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - name: every job passed
+        run: echo '${{ toJSON(needs) }}' | jq -e 'all(.[]; .result == "success")'

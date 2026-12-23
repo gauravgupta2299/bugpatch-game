@@ -1,0 +1,256 @@
+// bugpatch: every screen (game, game over, guardian select, garden). Browser-safe:
+// the garden screen takes a plain `view` object, built by whichever front end runs it.
+import { lerp, scale, hash, clamp, drawBig, HUD_BG, WHITE, MUTED, GOLD, GREEN, PINK, SOIL, SOIL_DK, GRASS, PLANK } from './canvas.mjs';
+import { CHARS, ART, POWERS, HEART, PLANT, BASE, SUN, MOON, CLOUD, plantPal, RIPE } from './art.mjs';
+import { drawWorld, BIOMES } from './world-draw.mjs';
+import { TOP, PX, isGood, isHazard, charSize, multiplier } from './runner.mjs';
+import { fmtDur, fmtDurShort, fmtClock, fmtCountdown } from './text.mjs';
+import { skinPal, COLOURS } from './progress.mjs';
+
+
+// ───────────────────────────── drawing ─────────────────────────────
+// opts: forceNight (garden is resting), reduceMotion (no shake, flash or flicker), colorblind (hazards get a black/white outline)
+export function drawGame(cv, g, now, { forceNight = false, reduceMotion = false, colorblind = false } = {}) {
+  const W = cv.w, H = cv.h >> 1, gY = cv.h - 6, ch = g.ch, [cw, chh] = charSize(g);
+  cv.ox = g.shake > 0 && !reduceMotion ? (hash(Math.floor(now / 40)) % 3) - 1 : 0; // deterministic shake
+  const sk = drawWorld(cv, g.cam, now, gY, { forceNight, gardenPlants: g.garden });
+  for (const s of g.streaks) cv.rect(s.x, s.y, s.len, 1, lerp(sk.bot, 0xffffff, 0.6), '-');
+  const fr = Math.floor(now / 140) % 2;
+  for (const e of g.ents) {
+    if (e.type === 'web') {
+      const cx = e.x + 5, cy = e.y + 4, col = lerp(sk.bot, 0xf0f6fc, 0.85);
+      for (let a = 0; a < 8; a++) for (let r = 1; r <= 5; r++) cv.px(cx + Math.cos(a * 0.785) * r, cy + Math.sin(a * 0.785) * r * 0.8, col, '#');
+      for (const r of [2.5, 4.5]) cv.ring(cx, cy, r, col, '#');
+      for (let y = TOP; y < e.y; y++) if (y % 2) cv.px(cx, y, scale(col, 0.7), '|');
+      continue;
+    }
+    if (e.type === 'power') {
+      const P = POWERS[e.kind], [pw, ph] = [P.spr[0].length, P.spr.length];
+      cv.ring(e.x + 3, e.y + 3, 4.6, Math.floor(now / 150) % 2 ? 0xffffff : 0x9fd4ff, 'o');
+      cv.sprite(P.spr, e.x + 3 - pw / 2 + 0.5, e.y + 3 - ph / 2 + 0.5, P.pal);
+      continue;
+    }
+    if (e.type === 'spider') for (let y = e.anchor; y < e.y; y++) cv.px(e.x + 4, y, lerp(sk.bot, 0xffffff, 0.6), '|');
+    const A = ART[e.type];
+    if (isGood(e) && Math.floor(now / 200 + e.x) % 5 === 0) cv.px(e.x - 1, e.y - 1, 0xffffff, '\''); // sparkle
+    const spr = A.frames[(fr + (e.t * 3 | 0)) % A.frames.length];
+    if (colorblind && isHazard(e)) cv.outline(spr, e.x, e.y);
+    cv.sprite(spr, e.x, e.y, A.pal);
+  }
+  for (const q of g.parts) cv.px(q.x, q.y, q.col, '*');
+  if (g.pulseFx > 0) { const r = ch.radius * (1 - g.pulseFx / 0.35) + 2; cv.ring(g.px + cw / 2, g.py + chh / 2, r, 0xd2b8ff); cv.ring(g.px + cw / 2, g.py + chh / 2, r * 0.75, ch.trail); }
+  const blink = g.inv > 0 && g.dashT <= 0 && Math.floor(now / 80) % 2;
+  if (!blink || g.over) {
+    let pal = ch.pal;
+    if (g.fx.boost > 0 && !reduceMotion && Math.floor(now / 70) % 2) { pal = {}; for (const k in ch.pal) pal[k] = [lerp(ch.pal[k][0], 0xffffff, 0.5), ch.pal[k][1]]; }
+    if (g.stuck > 0) { pal = {}; for (const k in ch.pal) pal[k] = [lerp(ch.pal[k][0], 0xc9d1d9, 0.5), ch.pal[k][1]]; }
+    cv.sprite(ch.frames[Math.floor(now / (g.stuck > 0 ? 300 : 80)) % 2], g.px, g.py, pal);
+  }
+  if (g.fx.shield > 0 && (g.fx.shield > 2.5 || Math.floor(now / 120) % 2)) cv.ring(g.px + cw / 2, g.py + chh / 2, Math.max(cw, chh) / 2 + 2, 0x7cc4ff, 'o');
+  if (g.fx.magnet > 0 && Math.floor(now / 200) % 2) cv.ring(g.px + cw / 2, g.py + chh / 2, Math.max(cw, chh) / 2 + 5, scale(0xff7b7b, 0.8), '.');
+  cv.ox = 0;
+  if (g.flash > 0 && !reduceMotion) cv.wash(g.flashCol, g.flash / 0.25 * 0.45);
+  for (const q of g.pops) if (q.y / 2 >= 3) cv.text(q.x - q.txt.length / 2, q.y / 2, q.txt, q.col);
+  if (g.bannerT > 0 && g.banner && !g.over) drawBig(cv, g.banner.replace('YOUR ', ''), W / 2, Math.max(TOP + 4, gY / 2 - 12), BIOMES[g.biome % BIOMES.length].night ? 0xbdf4ff : 0xffe066, W >= 90 ? 2 : 1);
+  drawHud(cv, g);
+}
+
+function drawHud(cv, g) {
+  const W = cv.w, H = cv.h >> 1;
+  cv.rect(0, 0, W, TOP, HUD_BG);
+  const mult = multiplier(g);
+  const left = ` SCORE ${String(g.score).padStart(6, '0')}   ${String(Math.floor(g.cam / PX)).padStart(5, ' ')} m   BEST ${String(Math.max(g.best, g.score)).padStart(6, '0')}`;
+  cv.text(0, 0, left.slice(0, W - 1), WHITE, HUD_BG);
+  const right = (g.combo > 1 ? `STREAK ${g.combo} x${mult}  ` : '') + `${g.ch.name} ${g.ch.ability} ${g.cd > 0 ? '…' : 'READY'} `;
+  if (W - right.length > left.length + 1) cv.text(W - right.length, 0, right, g.combo > 1 ? 0xffd33d : MUTED, HUD_BG);
+  const hn = Math.max(g.lives, g.ch.lives);
+  for (let i = 0; i < hn; i++) cv.sprite(HEART, 1 + i * 6, 2, { R: [i < g.lives ? 0xff4d6d : 0x30363d, i < g.lives ? '<' : '.'] });
+  const fx = [];
+  if (g.fx.shield > 0) fx.push(`SHIELD ${Math.ceil(g.fx.shield)}`);
+  if (g.fx.magnet > 0) fx.push(`MAGNET ${Math.ceil(g.fx.magnet)}`);
+  if (g.fx.golden > 0) fx.push(`x2 ${Math.ceil(g.fx.golden)}`);
+  if (g.fx.boost > 0) fx.push('BOOST');
+  const fxs = fx.join('  '), info = ` ${BIOMES[g.biome % BIOMES.length].name.toLowerCase()} · ${Math.round(g.speed / PX * 3.6)} km/h `;
+  cv.text(6 * hn + 2, 1, info.slice(0, Math.max(0, W - 6 * hn - 4 - fxs.length)), MUTED, HUD_BG);
+  if (fxs) cv.text(W - fxs.length - 1, 1, fxs, 0x79c0ff, HUD_BG);
+  if (g.msgT > 0 && g.msg) cv.textC(3, ` ${g.msg} `, 0x0d1117, GOLD);
+  cv.rect(0, cv.h - 2, W, 2, HUD_BG);
+  cv.text(0, H - 1, ` arrows / wasd / hjkl fly · space ${g.ch.ability} · p pause · q quit `.slice(0, W - 1), MUTED, HUD_BG);
+}
+
+export function drawGameOver(cv, g, now, info, opts = {}) {
+  g.msgT = 0;
+  drawGame(cv, g, now, opts);
+  cv.dim(0.35);
+  const W = cv.w, H = cv.h >> 1, y0 = Math.max(4, Math.floor(H / 2) - 7);
+  drawBig(cv, 'GAME OVER', W / 2, y0 * 2, 0xff7b9c, W >= 70 ? 2 : 1);
+  const lines = [
+    [`score ${g.score}`, WHITE],
+    [`${Math.floor(g.cam / PX)} m flown · reached ${BIOMES[g.biome % BIOMES.length].name.toLowerCase()}`, MUTED],
+    [`pollen ${g.caught} · close calls ${g.nearMiss} · smashed ${g.smashed}`, MUTED],
+    [`+${info.nectar} nectar for your garden`, GREEN],
+  ];
+  if (info.daily) lines.push([`daily best ${info.daily.best}${info.daily.newBest ? ' (new!)' : ''}`, 0x79c0ff]);
+  for (const a of info.unlocked || []) lines.push([`trophy: ${a.name}`, GOLD]);
+  lines.unshift(info.newBest && Math.floor(now / 400) % 2 ? [`★ NEW BEST for ${g.ch.name}! ★`, 0xffd33d] : [' ', 0]);
+  lines.forEach(([s, c], i) => cv.textC(y0 + 7 + i, ` ${s} `, c, 0x161b22));
+  cv.textC(y0 + 8 + lines.length, ' enter play again · c change character · q quit ', 0x0d1117, GOLD);
+}
+
+// opts: daily (bool), dailyBest, colours {charId: index}, nextCost (nectar for the next colour, or null), nectar
+export function drawSelect(cv, sel, now, bests, bedName, opts = {}) {
+  const colours = opts.colours || {};
+  const W = cv.w, H = cv.h >> 1, gY = cv.h - 6;
+  drawWorld(cv, now / 30, now, gY, {}); // the world scrolls behind the menu
+  const tk = W >= 100 && H >= 40 ? 3 : 2;
+  drawBig(cv, 'BUGPATCH', W / 2, 2, 0x7ee787, tk);
+  const tY = (2 + 5 * tk + 2 + 1) >> 1;
+  cv.textC(tY, ` an endless flight over the garden ${bedName} grew `, 0x0d1117, GOLD);
+  const n = CHARS.length, cardW = Math.min(36, Math.floor((W - 4) / n) - 2), one = cardW < 22;
+  const cards = one ? [sel] : CHARS.map((_, i) => i), cw = one ? Math.min(W - 4, 36) : cardW;
+  const sh = Math.max(...CHARS.map(q => q.frames[0].length)), sw = Math.max(...CHARS.map(q => q.frames[0][0].length));
+  const cy = tY + 2, kk = cw >= sw * 2 + 2 && H - cy >= sh + 10 ? 2 : 1, chh = Math.min(Math.ceil(sh * kk / 2) + 9, H - cy - 2);
+  const total = cards.length * cw + (cards.length - 1) * 2, x0 = Math.floor((W - total) / 2);
+  cards.forEach((ci, k) => {
+    const c = CHARS[ci], x = x0 + k * (cw + 2), on = ci === sel;
+    cv.rect(x, cy * 2, cw, chh * 2, on ? 0x1c2333 : 0x0d1117);
+    if (on) { cv.rect(x, cy * 2, cw, 1, GOLD); cv.rect(x, (cy + chh) * 2 - 1, cw, 1, GOLD); cv.rect(x, cy * 2, 1, chh * 2, GOLD); cv.rect(x + cw - 1, cy * 2, 1, chh * 2, GOLD); }
+    const [w0, h0] = [c.frames[0][0].length, c.frames[0].length], bob = on ? Math.round(Math.sin(now / 200) * 1.5) : 0;
+    cv.sprite(c.frames[Math.floor(now / (on ? 90 : 300)) % 2], x + cw / 2 - w0 * kk / 2, cy * 2 + 2 + (sh - h0) * kk + bob, skinPal(c.pal, colours[c.id] || 0), false, kk);
+    const ty = cy + 1 + Math.ceil(sh * kk / 2) + 1;
+    cv.text(x + 2, ty, c.name, on ? 0xffe066 : WHITE, null);
+    cv.text(x + 2 + c.name.length + 1, ty, c.species, MUTED, null);
+    cv.text(x + cw - c.ability.length - 2, ty, c.ability, 0x79c0ff, null);
+    cv.text(x + 2, ty + 1, c.desc.slice(0, cw - 3), MUTED, null);
+    [['SPEED', c.stats.speed], ['POWER', c.stats.power], ['LIVES', c.stats.lives]].forEach(([lab, v], j) => {
+      const yy = ty + 2 + j; if (yy >= cy + chh - 1) return;
+      cv.text(x + 2, yy, lab, MUTED, null);
+      for (let s = 0; s < 5; s++) cv.rect(x + 9 + s * 3, yy * 2, 2, 2, s < v ? (on ? 0x56d364 : 0x2ea043) : 0x30363d);
+    });
+    if (cy + chh - 1 > ty + 5) cv.text(x + 2, cy + chh - 1, `best ${bests[c.id] || 0}`, on ? GOLD : MUTED, null);
+  });
+  if (opts.daily) cv.textC(H - 3, ` DAILY RUN · the same course for everyone today · today's best ${opts.dailyBest || 0} `, 0x0d1117, 0x79c0ff);
+  cv.rect(0, cv.h - 2, W, 2, HUD_BG);
+  const cur = COLOURS[colours[CHARS[sel].id] || 0].name, next = opts.nextCost == null ? 'all colours owned' : `u unlock ${opts.nextCost} nectar`;
+  cv.text(0, H - 1, ` ← → choose · enter fly · tab daily: ${opts.daily ? 'on' : 'off'} · c colour ${cur} · ${next} · q back `.slice(0, W - 1), MUTED, HUD_BG);
+}
+
+// The trophy shelf: every achievement, got or not.
+export function drawTrophies(cv, tr) {
+  const W = cv.w, H = cv.h >> 1;
+  cv.rect(0, 0, W, cv.h, 0x0d1117);
+  cv.rect(0, 0, W, 2, HUD_BG);
+  cv.text(1, 0, `trophy shelf · ${tr.got} / ${tr.total}`, GOLD, HUD_BG);
+  tr.list.forEach((a, i) => {
+    const y = 2 + i; if (y >= H - 1) return;
+    cv.text(2, y, `${a.got ? '*' : '.'} ${a.name}`.padEnd(18), a.got ? GOLD : MUTED, null);
+    cv.text(22, y, a.desc.slice(0, Math.max(0, W - 24)), a.got ? WHITE : MUTED, null);
+  });
+  cv.rect(0, cv.h - 2, W, 2, HUD_BG);
+  cv.text(0, H - 1, ' any key: back to the garden '.slice(0, W - 1), MUTED, HUD_BG);
+}
+
+// ───────────────────────────── garden ─────────────────────────────
+function drawSky(cv, y0, h, night, t, weather) {
+  for (let y = y0; y < y0 + h; y++) {
+    const f = (y - y0) / Math.max(1, h - 1);
+    cv.rect(0, y, cv.w, 1, night ? lerp(0x0b1026, 0x1f2a4d, f) : lerp(0x4aa3df, 0xbfe6ff, f));
+  }
+  if (night) {
+    for (let i = 0; i < cv.w * h / 40; i++) {
+      const r = hash(i + 7), x = r % cv.w, y = y0 + (r >>> 8) % h;
+      if (Math.floor(t / 700 + i) % 9) cv.px(x, y, (r & 1) ? 0xc9d1d9 : 0x6e7681, '.');
+    }
+  } else {
+    const n = weather == null ? 2 : weather < 50 ? 1 : weather < 80 ? 3 : 5;
+    const col = weather != null && weather >= 80 ? 0x9aa4ae : 0xffffff;
+    for (let i = 0; i < n; i++) {
+      const span = cv.w + 12, x = ((hash(i + 3) % span) + t / (900 + i * 300)) % span - 10;
+      cv.sprite(CLOUD, Math.round(x), y0 + 1 + (hash(i + 11) % Math.max(1, h - 4)), { w: [col, '~'] });
+    }
+  }
+}
+function drawPlant(cv, p, x, groundY, wilted = false) {
+  const st = clamp(Math.floor(p.g), 0, RIPE);
+  const spr = PLANT[st];
+  cv.sprite(spr, x, groundY - spr.length, plantPal(p.v, wilted ? 1 : 0));
+}
+
+export function drawGarden(cv, view, now, page, banner) {
+  const W = cv.w, H = cv.h >> 1;
+  const night = view.night;
+  const cu = view.usage && view.usage.resetsAt > now ? view.usage : null;
+  // background: sky over everything, ground band at bottom
+  drawSky(cv, 0, cv.h, !!night, now, cu ? cu.pct : null);
+  // HUD
+  cv.rect(0, 0, W, 2, HUD_BG);
+  const tot = view.totals;
+  cv.text(1, 0, 'bugpatch', GREEN, HUD_BG);
+  const tro = view.trophies ? `trophies ${view.trophies.got}/${view.trophies.total}` : '';
+  const hud = `seeds ${tot.seeds} · water ${tot.water} · sun ${tot.sun} · compost ${tot.compost} · nectar ${view.nectar}`;
+  const hx = Math.max(11, W - hud.length - 1);
+  if (tro && hx >= 11 + tro.length + 2) cv.text(11, 0, tro, GOLD, HUD_BG);
+  cv.text(hx, 0, hud.slice(0, Math.max(0, W - hx - 1)), MUTED, HUD_BG);
+  // sky band: sun/moon + countdown
+  const skyRows = 6, sy = 2;
+  if (night) {
+    cv.sprite(MOON, W - 9, sy + 2, BASE);
+    const left = night.until - now;
+    drawBig(cv, fmtCountdown(left), W / 2, sy + 2, 0xffe08a, 1, null);
+    cv.textC(5, ` night · ${night.agent} is out of tokens · dawn at ${fmtClock(night.until)} (in ${fmtDur(left)}) `, 0xc9d1d9, 0x161b33);
+  } else {
+    cv.sprite(SUN, W - 9, sy + 2, BASE);
+    const msg = cu ? ` codex has used ${Math.round(cu.pct)}% · resets ${new Date(cu.resetsAt).toLocaleDateString([], { month: 'short', day: 'numeric' })} ` : ' day · your agents tend the garden while they work ';
+    cv.textC(5, msg, 0x0d1117, null);
+  }
+  // beds
+  const beds = view.beds;
+  const PW = 28, PH = 8, gap = 2, RG = 1; // RG: blank rows between bed rows
+  const perRow = Math.max(1, Math.floor((W - 2 + gap) / (PW + gap)));
+  const rowsAvail = Math.max(0, Math.floor((H - 1 - (1 + skyRows) + RG) / (PH + RG)));
+  const perPage = Math.max(1, perRow * rowsAvail);
+  const pages = Math.max(1, Math.ceil(beds.length / perPage));
+  const pg = page % pages;
+  const shown = beds.slice(pg * perPage, pg * perPage + perPage);
+  const usedW = Math.min(perRow, Math.max(1, shown.length)) * (PW + gap) - gap;
+  const x0 = Math.max(0, Math.floor((W - usedW) / 2));
+  const top = 1 + skyRows;
+  if (!beds.length) {
+    cv.textC(top + 2, ' no agent activity found yet ', WHITE, 0x161b22);
+    if (view.lookedIn) cv.textC(top + 3, ` looked in ${view.lookedIn} `, MUTED, 0x161b22);
+    cv.textC(top + 4, ' run an agent, or: bugpatch emit prompt ', MUTED, 0x161b22);
+  }
+  shown.forEach((b, i) => {
+    const col = i % perRow, row = Math.floor(i / perRow);
+    const x = x0 + col * (PW + gap), y = top + row * (PH + RG); // y in cell rows
+    if (y + PH > H - 1) return;
+    cv.rect(x, y * 2, PW, 2, PLANK);
+    cv.text(x, y, (' ' + b.name).slice(0, PW - 1).padEnd(PW), 0xf0d9b5, PLANK);
+    const groundPx = (y + PH - 1) * 2 - 2; // soil occupies last 2px above status row
+    cv.rect(x, groundPx, PW, 1, GRASS); cv.rect(x, groundPx + 1, PW, 1, SOIL);
+    b.plants.forEach((p, j) => drawPlant(cv, p, x + 2 + j * 5, groundPx));
+    if (night) for (let f = 0; f < 3; f++) {
+      const r = hash(i * 31 + f), fx = x + (r % PW) + Math.round(Math.sin(now / 900 + f) * 2), fy = y * 2 + 3 + ((r >>> 9) % 8) + Math.round(Math.cos(now / 1100 + f));
+      if (Math.floor(now / 400 + f) % 3) cv.px(fx, fy, 0xfff27a, '+');
+    }
+    const status = b.status;
+    const sc = status.startsWith('working') ? GREEN : status === 'needs you' ? PINK : status.startsWith('resting') ? 0x79c0ff : MUTED;
+    cv.rect(x, (y + PH - 1) * 2, PW, 2, SOIL_DK);
+    const left = ` ${b.agent || '?'} · ${status}`;
+    const right = `${b.fruit}${view.ascii ? '*' : '✿'} `;
+    cv.text(x, y + PH - 1, left.slice(0, PW - right.length).padEnd(PW - right.length) + right, sc, SOIL_DK);
+  });
+  // footer
+  cv.rect(0, (H - 1) * 2, W, 2, HUD_BG);
+  const foot = ` [b] play  [h] harvest  [t] trophies  [tab] beds ${pg + 1}/${pages}  [n] preview night  [m] sound  [q] quit `;
+  cv.text(0, H - 1, foot.slice(0, W - 1), MUTED, HUD_BG);
+  const offer = !banner && view.longTurn ? `${view.longTurn.agent} is on a long turn (${fmtDurShort(view.longTurn.ms)}): press b to play` : null;
+  if (banner || offer) cv.textC(top - 1, ` ${banner || offer} `, 0x0d1117, GOLD);
+}
+
+
+// Panes too small for any screen: one line of text, nothing that could wrap.
+export function drawTiny(cv, msg) {
+  cv.rect(0, 0, cv.w, cv.h, HUD_BG);
+  cv.text(0, 0, msg.slice(0, Math.max(0, cv.w - 1)), GOLD, HUD_BG);
+}

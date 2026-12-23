@@ -1,0 +1,33 @@
+name: Bug report
+description: Something doesn't look or work right
+labels: [bug]
+body:
+  - type: textarea
+    id: what
+    attributes:
+      label: What happened, and what did you expect?
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: Steps to reproduce
+      placeholder: "1. run bugpatch play in tmux\n2. resize the pane\n3. ..."
+  - type: textarea
+    id: doctor
+    attributes:
+      label: Output of `bugpatch doctor`
+      description: Check it for paths or project names you'd rather not share, and edit them out.
+      render: text
+    validations:
+      required: true
+  - type: input
+    id: agent
+    attributes:
+      label: Which coding agent(s)?
+      placeholder: Claude Code 2.x, Codex 0.x, Aider ...
+  - type: textarea
+    id: snapshot
+    attributes:
+      label: Screen (optional)
+      description: A screenshot, or the output of `bugpatch snapshot --color=none --screen=...`

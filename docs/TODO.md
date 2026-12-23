@@ -1,0 +1,65 @@
+# To do
+
+Known issues and planned work. Pick anything here, then comment on or open an issue so work isn't duplicated. Items marked **good first issue** are small and self-contained.
+
+## Known issues
+
+All twelve issues from the v0.1.0 code review are fixed (see the CHANGELOG). New ones go here.
+
+- [x] `emit` has a lean import path (hooks start faster).
+- [x] The `events.jsonl` inbox is rotated once read.
+- [x] Log positions are hashed, pruned when files disappear, and reset when a file is replaced (inode check).
+- [x] Hook backups have millisecond names plus a counter.
+- [x] `hooks install` updates hooks that point at an old bugpatch location.
+- [x] In the browser, Esc / q end a paused run; any other key resumes.
+- [x] A browser window that doesn't save takes over when the saving window quits.
+- [x] Panes under 20×8 show a one-line message.
+- [x] A lone Esc waits 50 ms for the rest of an escape sequence; Esc+key is read as Alt+key.
+- [x] Windows sound: one long-lived PowerShell player, and sound is only offered when PowerShell is found.
+
+## Not yet verified
+
+These need a real machine, an account, or a live agent to check. The code is written; nobody has watched it work there yet.
+
+- [ ] **Windows:** Windows Terminal, the legacy console and VS Code; the persistent PowerShell sound player; the toast notification. CI runs the tests on Windows but doesn't block on them yet.
+- [ ] **Linux desktops:** sound with `paplay`, `pw-play` and `aplay`; `notify-send`.
+- [ ] **Notifications inside tmux:** OSC 9 passthrough (`set -g allow-passthrough on`) in iTerm2, Ghostty, WezTerm and kitty.
+- [ ] **Live rate-limit messages:** check Claude Code's `rate_limit` message and Codex's `rate_limits` / `rate_limit_reached_type` against fresh logs after each agent release.
+- [ ] **New agent hooks against the real agents:** Antigravity (does it accept `{}` from a `Stop` hook?), Aider (does `notifications_command` run without a terminal bell?), OpenCode (event names `session.idle`, `file.edited`, `permission.*`). The formats come from their docs; none was run against the real tool here.
+- [ ] **Claude Code `SessionStart` greeting:** check that `{"systemMessage": …}` shows in the UI on a fresh session.
+- [ ] **CI jobs that only run on GitHub:** the `offline` network-namespace job, the single-executable job, the release workflow, and the Intel-Mac (`macos-15-intel`) and Linux arm64 runners.
+- [ ] **Package managers:** Homebrew (`brew install` from the tap, `brew test`), the `.deb` on Debian and Ubuntu, the apt repository, Scoop, winget, the AUR package and the Nix flake. Each needs the first release and, for most, an account (see [RELEASING.md](RELEASING.md)).
+
+## Planned features
+
+### Installing
+- [ ] Publish to npm (`npx bugpatch`, `npm i -g bugpatch`). Needs the npm account and `NPM_TOKEN`: [RELEASING.md](RELEASING.md).
+- [ ] Homebrew tap `gauravgupta2299/homebrew-bugpatch`; homebrew-core once there are enough users.
+- [x] An apt repository (built by the release workflow on GitHub Pages; needs Pages turned on, and a GPG key to sign it).
+- [x] Windows: Scoop manifest and winget manifests (`packaging/`; winget needs a PR to `microsoft/winget-pkgs` after the first release).
+- [x] Arch Linux (AUR `PKGBUILD`) and a Nix flake.
+- [x] Single-file executables (Node SEA) for machines without Node, built for five platforms on release.
+
+### Agents
+- [x] Antigravity (Gemini CLI's successor), Aider and OpenCode, through their own hook settings.
+- [ ] Cursor CLI: a `stop` hook in `~/.cursor/hooks.json`. Its CLI hook support changes often, so this waits for a stable version to test against.
+- [ ] Amp: no hook mechanism yet; the wrapper alias in ADAPTERS.md works meanwhile.
+- [x] `bugpatch setup`: hooks, the Claude Code statusline and a tmux key, as one diff.
+- [x] Claude Code `SessionStart` greeting: "your garden grew 3 blooms while you were away".
+- [x] Offer a run when an agent is on a long turn (garden banner and statusline, after 30 s).
+
+### Game
+- [x] More areas: desert bloom, snowy garden, rooftops, with scorpions, hail and pigeons.
+- [x] Achievements: 13 trophies and a trophy shelf (`t` in the garden).
+- [x] Daily seeded run: same course for everyone that day (UTC), daily best kept separately.
+- [x] Spend nectar: guardian colours.
+- [ ] Spend nectar on garden decorations too (a fence, a pond, a gnome). **good first issue**
+- [x] Gamepad support in the browser.
+- [x] Accessibility: `reduceMotion` (the browser also follows the OS setting) and `colorblind` (hazards outlined in black and white).
+- [ ] Online daily leaderboard. Would break the "no network" promise, so only as a separate opt-in tool, if ever.
+
+### Project
+- [x] A CI job that runs the tests with networking disabled.
+- [x] An animated demo (`docs/img/demo.gif`, made by `scripts/demo.mjs`).
+- [x] README quick-starts in Spanish, Simplified Chinese, Hindi and Japanese (`docs/i18n/`). Native speakers: please check them.
+- [ ] More translations, and full translations of the README.

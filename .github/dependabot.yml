@@ -1,0 +1,11 @@
+# Weekly pull requests when a GitHub Action used by the workflows has a new version
+# (bugpatch itself has no npm dependencies to update). Each one runs CI like any other PR.
+version: 2
+updates:
+  - package-ecosystem: github-actions
+    directory: /
+    schedule: { interval: weekly }
+    groups:
+      actions:
+        patterns: ['*']
+    commit-message: { prefix: ci }
