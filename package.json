@@ -30,7 +30,9 @@
   "bin": {
     "bugpatch": "bin/bugpatch.mjs"
   },
-  "man": "./man/bugpatch.1",
+  "man": [
+    "./man/bugpatch.1"
+  ],
   "files": [
     "bin",
     "src",
