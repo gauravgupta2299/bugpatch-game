@@ -1,0 +1,99 @@
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { readNewLines, listJsonl, scanAll } from '../src/sensors/scan.mjs';
+import { claudeEvents } from '../src/sensors/claude.mjs';
+import { codexEvents } from '../src/sensors/codex.mjs';
+import { appendEvent, readManual } from '../src/sensors/manual.mjs';
+import { projectName } from '../src/sensors/project.mjs';
+import { paths } from '../src/paths.mjs';
+import { freshSave } from '../src/store.mjs';
+
+const FIX = path.join(path.dirname(fileURLToPath(import.meta.url)), 'fixtures');
+const lines = f => fs.readFileSync(path.join(FIX, f), 'utf8').trim().split('\n');
+const kinds = evs => evs.filter(e => e.kind !== 'ok').map(e => e.kind);
+const tmp = () => fs.mkdtempSync(path.join(os.tmpdir(), 'bp-sens-'));
+
+test('claude adapter turns a session into events', () => {
+  const evs = claudeEvents('x.jsonl', lines('claude/session.jsonl'), new Map());
+  assert.deepEqual(kinds(evs), ['prompt', 'edit', 'test_pass', 'test_fail', 'commit', 'turn_end', 'rate_limited']);
+  assert.ok(evs.every(e => e.agent === 'claude' && e.project === 'proj'));
+  assert.equal(evs.at(-1).until, Date.parse('2026-12-16T14:40:00Z'));
+});
+test('claude events never carry prompt text, paths or commands', () => {
+  const evs = claudeEvents('x.jsonl', lines('claude/session.jsonl'), new Map());
+  const s = JSON.stringify(evs);
+  for (const secret of ['fix the bug', '/secret/a.js', 'npm test', 'git commit']) assert.ok(!s.includes(secret), secret);
+});
+test('codex adapter turns a rollout into events', () => {
+  const evs = codexEvents('r.jsonl', lines('codex/rollout.jsonl'), new Map());
+  assert.deepEqual(kinds(evs), ['prompt', 'edit', 'test_fail', 'usage', 'usage', 'rate_limited', 'turn_end']);
+  const u = evs.find(e => e.kind === 'usage');
+  assert.equal(u.pct, 94); assert.equal(u.resetsAt, 1784377262000);
+  assert.equal(evs.find(e => e.kind === 'rate_limited').until, 1784377262000);
+  assert.ok(evs.every(e => e.agent === 'codex' && e.project === 'cproj'));
+});
+test('cursor: partial lines wait, completed lines are read once', () => {
+  const d = tmp(), f = path.join(d, 'a.jsonl'), cur = {};
+  fs.writeFileSync(f, '{"a":1}\n{"b":');
+  assert.deepEqual(readNewLines(f, cur, 0), ['{"a":1}']);
+  assert.deepEqual(readNewLines(f, cur, 0), []);
+  fs.appendFileSync(f, '2}\n');
+  assert.deepEqual(readNewLines(f, cur, 0), ['{"b":2}']);
+  assert.deepEqual(readNewLines(f, cur, 0), []);
+});
+test('cursor: a truncated file is re-read from the start', () => {
+  const d = tmp(), f = path.join(d, 'a.jsonl'), cur = {};
+  fs.writeFileSync(f, '{"a":1}\n{"a":2}\n');
+  readNewLines(f, cur, 0);
+  fs.writeFileSync(f, '{"z":9}\n');
+  assert.deepEqual(readNewLines(f, cur, 0), ['{"z":9}']);
+});
+test('cursor: files older than the history window start at the end', () => {
+  const d = tmp(), f = path.join(d, 'old.jsonl'), cur = {};
+  fs.writeFileSync(f, '{"a":1}\n');
+  assert.deepEqual(readNewLines(f, cur, Date.now() + 60e3), []);
+  fs.appendFileSync(f, '{"a":2}\n');
+  assert.deepEqual(readNewLines(f, cur, Date.now() + 60e3), ['{"a":2}']);
+});
+test('garbage lines are skipped', () => {
+  const l = lines('claude/session.jsonl');
+  const evs = claudeEvents('g.jsonl', [l[0], 'not json {', '', l[3]], new Map());
+  assert.deepEqual(kinds(evs), ['prompt', 'edit']);
+});
+test('manual events round-trip and invalid lines are ignored', () => {
+  const d = tmp(), f = path.join(d, 'events.jsonl');
+  appendEvent(f, { t: 1, agent: 'aider', project: 'p', kind: 'edit' });
+  fs.appendFileSync(f, 'junk\n{"t":2}\n');
+  assert.deepEqual(readManual(fs.readFileSync(f, 'utf8').trim().split('\n')), [{ t: 1, agent: 'aider', project: 'p', kind: 'edit' }]);
+});
+test('projectName uses the git root, else the folder name', () => {
+  const d = tmp(), root = path.join(d, 'myrepo');
+  fs.mkdirSync(path.join(root, 'a', 'b'), { recursive: true });
+  fs.mkdirSync(path.join(root, '.git'));
+  assert.equal(projectName(path.join(root, 'a', 'b')), 'myrepo');
+  assert.equal(projectName('/definitely/not/here/proj'), 'proj');
+});
+test('listJsonl respects depth', () => {
+  const d = tmp();
+  fs.mkdirSync(path.join(d, 'a', 'b'), { recursive: true });
+  fs.writeFileSync(path.join(d, 'a', 'x.jsonl'), ''); fs.writeFileSync(path.join(d, 'a', 'b', 'y.jsonl'), '');
+  assert.equal(listJsonl(d, 1).length, 1); assert.equal(listJsonl(d, 2).length, 2);
+});
+test('scanAll merges every source, sorted, and only reads new data next time', () => {
+  const d = tmp();
+  const P = paths({ BUGPATCH_HOME: path.join(d, 'state'), CLAUDE_CONFIG_DIR: path.join(d, 'claude'), CODEX_HOME: path.join(d, 'codex') });
+  fs.mkdirSync(path.join(P.claude, 'projects', 'p'), { recursive: true });
+  fs.copyFileSync(path.join(FIX, 'claude/session.jsonl'), path.join(P.claude, 'projects', 'p', 's.jsonl'));
+  fs.mkdirSync(path.join(P.codex, 'sessions', '2026', '12', '16'), { recursive: true });
+  fs.copyFileSync(path.join(FIX, 'codex/rollout.jsonl'), path.join(P.codex, 'sessions', '2026', '12', '16', 'r.jsonl'));
+  appendEvent(P.events, { t: 5, agent: 'manual', project: 'm', kind: 'commit' });
+  const save = freshSave(), mem = new Map();
+  const evs = scanAll(save, P, mem);
+  assert.ok(evs.some(e => e.agent === 'claude') && evs.some(e => e.agent === 'codex') && evs.some(e => e.agent === 'manual'));
+  for (let i = 1; i < evs.length; i++) assert.ok(evs[i].t >= evs[i - 1].t);
+  assert.deepEqual(scanAll(save, P, mem), []);
+});

@@ -1,0 +1,8 @@
+{"timestamp":"2026-12-16T10:00:00.000Z","type":"session_meta","payload":{"id":"s1","cwd":"/nx/cproj"}}
+{"timestamp":"2026-12-16T10:00:01.000Z","type":"event_msg","payload":{"type":"user_message","message":"add a test"}}
+{"timestamp":"2026-12-16T10:00:02.000Z","type":"response_item","payload":{"type":"custom_tool_call","status":"completed","call_id":"c1","name":"apply_patch","input":"*** Begin Patch"}}
+{"timestamp":"2026-12-16T10:00:03.000Z","type":"response_item","payload":{"type":"function_call","name":"exec_command","arguments":"{\"cmd\":\"pytest -q\",\"workdir\":\"/nx/cproj\"}","call_id":"c2"}}
+{"timestamp":"2026-12-16T10:00:04.000Z","type":"response_item","payload":{"type":"function_call_output","call_id":"c2","output":"Chunk ID: 1\nProcess exited with code 1\nOutput:\nF"}}
+{"timestamp":"2026-12-16T10:00:05.000Z","type":"event_msg","payload":{"type":"token_count","rate_limits":{"limit_id":"codex","primary":{"used_percent":94.0,"window_minutes":43200,"resets_at":1784377262},"secondary":null,"rate_limit_reached_type":null}}}
+{"timestamp":"2026-12-16T10:00:06.000Z","type":"event_msg","payload":{"type":"token_count","rate_limits":{"limit_id":"codex","primary":{"used_percent":100.0,"window_minutes":43200,"resets_at":1784377262},"secondary":null,"rate_limit_reached_type":"primary"}}}
+{"timestamp":"2026-12-16T10:00:07.000Z","type":"event_msg","payload":{"type":"task_complete","turn_id":"t"}}
