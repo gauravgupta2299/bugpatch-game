@@ -26,7 +26,7 @@ const charSize = g => [g.ch.frames[0][0].length, g.ch.frames[0].length];
 function say(g, s, t = 2.5) { g.msg = s; g.msgT = t; }
 function pop(g, x, y, txt, col = 0xffffff, life = 0.9) { g.pops.push({ x, y, txt, col, life }); }
 function burst(g, x, y, col, n = 8, sp = 14) { for (let i = 0; i < n; i++) { const a = g.rng() * 6.283, s = rnd(g, sp * 0.4, sp); g.parts.push({ x, y, vx: Math.cos(a) * s, vy: Math.sin(a) * s * 0.7, life: rnd(g, 0.25, 0.6), col }); } }
-export const isHazard = e => ['wasp', 'spider', 'bramble', 'frog', 'moth'].includes(e.type);
+export const isHazard = e => ['wasp', 'spider', 'bramble', 'frog', 'moth', 'scorpion', 'hail', 'pigeon'].includes(e.type);
 export const isGood = e => ['pollen', 'nectar', 'star'].includes(e.type);
 function entSize(e) { if (e.type === 'power') return [7, 7]; if (e.type === 'web') return [11, 9]; const f = ART[e.type].frames[0]; return [f[0].length, f.length]; }
 export function addEntity(g, type, x, y, extra = {}) { const e = { type, x, y, t: rnd(g, 0, 1), vx: 0, vy: 0, ...extra }; [e.w, e.h] = entSize(e); g.ents.push(e); return e; }
@@ -54,6 +54,19 @@ function spawnPattern(g) {
     len = 20;
   } else if (roll < 0.78) { addEntity(g, 'web', x0, rnd(g, TOP + 4, gY - 18)); pollenLine(x0 + 16, midY(), 4); len = 24; }
   else if (roll < 0.88 && bm.water) { addEntity(g, 'frog', x0, gY - 7 + 1, { home: gY - 7 + 1 }); pollenLine(x0 - 4, gY - 22, 5, 2); len = 24; }
+  else if (roll < 0.88 && bm.desert) { // scorpions scuttle along the sand
+    const n = 1 + (g.rng() < 0.3 + d * 0.5 ? 1 : 0);
+    for (let i = 0; i < n; i++) addEntity(g, 'scorpion', x0 + i * 16, gY - 6 + 1, { vx: -rnd(g, 6, 14 + d * 10) });
+    pollenLine(x0, gY - 16, 5, 2); len = 20 + n * 16;
+  } else if (roll < 0.88 && bm.snow) { // hail falls ahead of you
+    const n = 3 + (g.rng() * (2 + d * 3) | 0);
+    for (let i = 0; i < n; i++) addEntity(g, 'hail', x0 + i * 9, TOP - rnd(g, 0, 14), { vy: rnd(g, 14, 22 + d * 10) });
+    pollenLine(x0 + 4, midY(), 6); len = n * 9;
+  } else if (roll < 0.88 && bm.roof) { // pigeons swoop in waves
+    const n = 1 + (g.rng() * (1 + d * 2) | 0);
+    for (let i = 0; i < n; i++) addEntity(g, 'pigeon', x0 + i * 12, 0, { vx: -rnd(g, 14, 24 + d * 12), base: midY(), amp: rnd(g, 6, 12) });
+    pollenLine(x0 + 8, midY(), 5); len = n * 12 + 10;
+  }
   else if (roll < 0.88 && bm.night) { for (let i = 0; i < 4 + d * 4; i++) addEntity(g, 'moth', x0 + i * 6, midY(), { vx: -rnd(g, 10, 22) }); len = 28; }
   else { // gauntlet: pollen threads the gap between a spider and a bramble
     addEntity(g, 'bramble', x0, gY - 8 + 1); addEntity(g, 'spider', x0 + 22, TOP, { anchor: TOP, span: gY * 0.35, sp: 1.6 });
@@ -150,7 +163,8 @@ export function stepGame(g, W, H2, dt) {
   g.distPts += scroll / PX; while (g.distPts >= 1) { g.distPts -= 1; g.score += g.fx.golden > 0 ? 2 : 1; }
   // biome milestones
   const bi = biomeIdx(g.cam + g.px);
-  if (bi !== g.biome) { g.biome = bi; g.wave = bi + 1; g.banner = BIOMES[bi % 5].name; g.bannerT = 2.6; g.score += 200; say(g, `entering ${BIOMES[bi % 5].name.toLowerCase()} · +200`, 2.6); if (bi % 5 === 0) say(g, `lap ${Math.floor(bi / 5) + 1}: faster! · +200`, 2.6); }
+  const nb = BIOMES.length;
+  if (bi !== g.biome) { g.biome = bi; g.wave = bi + 1; g.banner = BIOMES[bi % nb].name; g.bannerT = 2.6; g.score += 200; say(g, `entering ${BIOMES[bi % nb].name.toLowerCase()} · +200`, 2.6); if (bi % nb === 0) say(g, `lap ${Math.floor(bi / nb) + 1}: faster! · +200`, 2.6); }
 
   // player
   const ix = g.t < g.ixT ? g.ix : 0, iy = g.t < g.iyT ? g.iy : 0, sp = ch.speed * (g.stuck > 0 ? 0.3 : 1), k = Math.min(1, dt * 10);
@@ -173,13 +187,16 @@ export function stepGame(g, W, H2, dt) {
     else if (e.type === 'spider') e.y = e.anchor + (Math.sin(e.t * e.sp) * 0.5 + 0.5) * e.span;
     else if (e.type === 'frog') { if (!e.jump && e.x - g.px < 28 && e.x > g.px) { e.jump = true; e.vy = -46; } if (e.jump) { e.vy += 70 * dt; e.y += e.vy * dt; if (e.y >= e.home) { e.y = e.home; e.vy = 0; } } }
     else if (e.type === 'moth') { e.y += Math.sin(e.t * 9) * 0.8; }
+    else if (e.type === 'scorpion') { e.x += Math.sin(e.t * 14) * 0.3; }
+    else if (e.type === 'hail') { e.y += e.vy * dt; if (e.y > gY - e.h) { e.dead = true; burst(g, e.x + 2, gY - 1, 0xdff3ff, 5, 8); continue; } }
+    else if (e.type === 'pigeon') { e.y = clamp(e.base + Math.sin(e.t * 2.4) * e.amp, TOP, gY - e.h); }
     else if (isGood(e) && g.fx.magnet > 0) { const dx = pcx - e.x, dy = pcy - e.y, n = Math.hypot(dx, dy); if (n < 40) { e.x += dx / n * 60 * dt; e.y += dy / n * 60 * dt; } }
     const ov = e.x < hit.x + hit.w && e.x + e.w > hit.x && e.y < hit.y + hit.h && e.y + e.h > hit.y;
     if (isGood(e)) { if (ov) collect(g, e); }
     else if (e.type === 'power') { if (ov) { e.dead = true; applyPower(g, e.kind); burst(g, e.x + 3, e.y + 3, 0xffffff, 12, 14); } }
     else if (e.type === 'web') { if (ov && !e.used) { e.used = true; if (g.dashT > 0 || g.fx.boost > 0) smash(g, e, 'RIP'); else { g.stuck = 1.2; g.combo = 0; say(g, 'stuck in a web! wiggle free'); pop(g, e.x, e.y - 2, 'STUCK', 0xc9d1d9); } } }
     else if (isHazard(e)) {
-      if (ov) { if (g.dashT > 0 || g.fx.boost > 0) smash(g, e); else if (!e.hitDone) { e.hitDone = true; hurt(g, { wasp: 'stung by a wasp', spider: 'bitten by a spider', bramble: 'scratched by thorns', frog: 'caught by a frog', moth: 'swarmed by moths' }[e.type]); } }
+      if (ov) { if (g.dashT > 0 || g.fx.boost > 0) smash(g, e); else if (!e.hitDone) { e.hitDone = true; hurt(g, { wasp: 'stung by a wasp', spider: 'bitten by a spider', bramble: 'scratched by thorns', frog: 'caught by a frog', moth: 'swarmed by moths', scorpion: 'stung by a scorpion', hail: 'hit by hail', pigeon: 'bumped by a pigeon' }[e.type]); } }
       else if (!e.hitDone && !e.passed) { // near-miss bonus
         const xo = e.x < hit.x + hit.w + 2 && e.x + e.w > hit.x - 2;
         if (xo) { const gap = Math.max(e.y - (hit.y + hit.h), hit.y - (e.y + e.h)); e.minGap = Math.min(e.minGap ?? 99, gap); }

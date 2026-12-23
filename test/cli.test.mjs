@@ -165,3 +165,9 @@ test('setup keeps an existing statusline and says how to add bugpatch to it', ()
   assert.match(r.stdout, /already have a statusline/);
   assert.equal(JSON.parse(fs.readFileSync(path.join(env.CLAUDE_CONFIG_DIR, 'settings.json'), 'utf8')).statusLine.command, 'mine.sh');
 });
+test('config: reduceMotion and colorblind can be switched on', () => {
+  const { run } = sandbox();
+  assert.match(run('config', 'reduceMotion', 'on').stdout, /reduceMotion: on/);
+  assert.match(run('config', 'colorblind', 'on').stdout, /colorblind: on/);
+  assert.match(run('config').stdout, /reduceMotion: on\ncolorblind: on|colorblind: on/);
+});

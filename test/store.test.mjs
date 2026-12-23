@@ -28,7 +28,7 @@ test('an interrupted write (tmp only) leaves the old save intact', () => {
 });
 test('config has defaults and persists', () => {
   const d = tmp(), f = path.join(d, 'c.json');
-  assert.deepEqual(loadConfig(f), { sound: true, bell: false, autoFocus: true, ui: 'terminal' });
+  assert.deepEqual(loadConfig(f), { sound: true, bell: false, autoFocus: true, ui: 'terminal', reduceMotion: false, colorblind: false });
   writeConfig(f, { ...loadConfig(f), sound: false });
   assert.equal(loadConfig(f).sound, false);
 });

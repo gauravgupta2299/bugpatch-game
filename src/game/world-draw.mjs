@@ -10,12 +10,16 @@ export const BIOMES = [
   { name: 'ORCHARD', sky: [0x5b7fd1, 0xffc47a], hill: 0x9a9a62, hill2: 0x6a7a3a, ground: 0x5a7a2a, soil: 0x6b4226, light: 0.92, prop: 'tree' },
   { name: 'LILY POND', sky: [0x3b2a6b, 0xff8c5a], hill: 0x6a5a7a, hill2: 0x2f5d50, ground: 0x2f6b5a, soil: 0x2a3a4a, light: 0.8, prop: 'cattail', water: true },
   { name: 'NIGHT GARDEN', sky: [0x0b1026, 0x1f2a4d], hill: 0x24304a, hill2: 0x16283a, ground: 0x1d4a2a, soil: 0x2a1d14, light: 0.5, prop: 'mushroom', night: true },
+  { name: 'DESERT BLOOM', sky: [0x1a1240, 0x7a3b6b], hill: 0x7a5a6a, hill2: 0x5a3a4a, ground: 0xc9a25a, soil: 0x8a6a3a, light: 0.62, prop: 'cactus', night: true, desert: true },
+  { name: 'SNOWY GARDEN', sky: [0x8fb8de, 0xeaf4ff], hill: 0xdfe8f0, hill2: 0xb8c8d8, ground: 0xf0f6fc, soil: 0x8a9aaa, light: 0.95, prop: 'pine', snow: true },
+  { name: 'ROOFTOPS', sky: [0xd9774a, 0xffd59a], hill: 0x5a5a7a, hill2: 0x3a3a5a, ground: 0x6a4a4a, soil: 0x4a3030, light: 0.88, prop: 'chimney', roof: true },
 ];
+export const NIGHT_BIOME = BIOMES.findIndex(b => b.name === 'NIGHT GARDEN');
 export const biomeIdx = wx => Math.floor(Math.max(0, wx) / BIOME_LEN);
 export const biomeAt = wx => BIOMES[biomeIdx(wx) % BIOMES.length];
 export function skyAt(cam, forceNight) {
-  if (forceNight) return { top: 0x0b1026, bot: 0x1f2a4d, L: 0.5, hill: BIOMES[4].hill, hill2: BIOMES[4].hill2 };
-  const i = biomeIdx(cam), a = BIOMES[i % 5], b = BIOMES[(i + 1) % 5];
+  if (forceNight) return { top: 0x0b1026, bot: 0x1f2a4d, L: 0.5, hill: BIOMES[NIGHT_BIOME].hill, hill2: BIOMES[NIGHT_BIOME].hill2 };
+  const n = BIOMES.length, i = biomeIdx(cam), a = BIOMES[i % n], b = BIOMES[(i + 1) % n];
   const f = clamp(((cam % BIOME_LEN) - (BIOME_LEN - 700)) / 700, 0, 1);
   return { top: lerp(a.sky[0], b.sky[0], f), bot: lerp(a.sky[1], b.sky[1], f), L: a.light + (b.light - a.light) * f, hill: lerp(a.hill, b.hill, f), hill2: lerp(a.hill2, b.hill2, f) };
 }
@@ -77,6 +81,12 @@ export function drawWorld(cv, cam, now, gY, { forceNight = false, gardenPlants =
     const p = gardenPlants[((i % gardenPlants.length) + gardenPlants.length) % gardenPlants.length], st = clamp(Math.floor(p.g), 1, 4);
     const pal = plantPal(p.v); for (const k in pal) pal[k] = [scale(pal[k][0], L), pal[k][1]];
     cv.sprite(PLANT[st], sx, gY - PLANT[st].length, pal);
+  }
+  // snow
+  if (biomeAt(cam + W / 2).snow && !forceNight) for (let f = 0; f < W / 6; f++) {
+    const r = hash(f * 17 + 5), span = W + 10;
+    let fx = ((r % span) - cam * 0.3 + Math.sin(now / 1300 + f) * 3) % span; if (fx < 0) fx += span;
+    cv.px(fx, ((r >>> 7) % gY + now / (60 + (r % 40))) % gY, 0xffffff, '.');
   }
   // fireflies
   if (L < 0.7) for (let f = 0; f < W / 14; f++) {

@@ -10,9 +10,10 @@ const fmtDur = ms => { ms = Math.max(0, ms); const h = Math.floor(ms / 3600e3), 
 const fmtClock = ts => new Date(ts).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
 
 // ───────────────────────────── drawing ─────────────────────────────
-export function drawGame(cv, g, now, { forceNight = false } = {}) {
+// opts: forceNight (garden is resting), reduceMotion (no shake, flash or flicker), colorblind (hazards get a black/white outline)
+export function drawGame(cv, g, now, { forceNight = false, reduceMotion = false, colorblind = false } = {}) {
   const W = cv.w, H = cv.h >> 1, gY = cv.h - 6, ch = g.ch, [cw, chh] = charSize(g);
-  cv.ox = g.shake > 0 ? (hash(Math.floor(now / 40)) % 3) - 1 : 0; // deterministic shake
+  cv.ox = g.shake > 0 && !reduceMotion ? (hash(Math.floor(now / 40)) % 3) - 1 : 0; // deterministic shake
   const sk = drawWorld(cv, g.cam, now, gY, { forceNight, gardenPlants: g.garden });
   for (const s of g.streaks) cv.rect(s.x, s.y, s.len, 1, lerp(sk.bot, 0xffffff, 0.6), '-');
   const fr = Math.floor(now / 140) % 2;
@@ -33,23 +34,25 @@ export function drawGame(cv, g, now, { forceNight = false } = {}) {
     if (e.type === 'spider') for (let y = e.anchor; y < e.y; y++) cv.px(e.x + 4, y, lerp(sk.bot, 0xffffff, 0.6), '|');
     const A = ART[e.type];
     if (isGood(e) && Math.floor(now / 200 + e.x) % 5 === 0) cv.px(e.x - 1, e.y - 1, 0xffffff, '\''); // sparkle
-    cv.sprite(A.frames[(fr + (e.t * 3 | 0)) % A.frames.length], e.x, e.y, A.pal);
+    const spr = A.frames[(fr + (e.t * 3 | 0)) % A.frames.length];
+    if (colorblind && isHazard(e)) cv.outline(spr, e.x, e.y);
+    cv.sprite(spr, e.x, e.y, A.pal);
   }
   for (const q of g.parts) cv.px(q.x, q.y, q.col, '*');
   if (g.pulseFx > 0) { const r = ch.radius * (1 - g.pulseFx / 0.35) + 2; cv.ring(g.px + cw / 2, g.py + chh / 2, r, 0xd2b8ff); cv.ring(g.px + cw / 2, g.py + chh / 2, r * 0.75, ch.trail); }
   const blink = g.inv > 0 && g.dashT <= 0 && Math.floor(now / 80) % 2;
   if (!blink || g.over) {
     let pal = ch.pal;
-    if (g.fx.boost > 0 && Math.floor(now / 70) % 2) { pal = {}; for (const k in ch.pal) pal[k] = [lerp(ch.pal[k][0], 0xffffff, 0.5), ch.pal[k][1]]; }
+    if (g.fx.boost > 0 && !reduceMotion && Math.floor(now / 70) % 2) { pal = {}; for (const k in ch.pal) pal[k] = [lerp(ch.pal[k][0], 0xffffff, 0.5), ch.pal[k][1]]; }
     if (g.stuck > 0) { pal = {}; for (const k in ch.pal) pal[k] = [lerp(ch.pal[k][0], 0xc9d1d9, 0.5), ch.pal[k][1]]; }
     cv.sprite(ch.frames[Math.floor(now / (g.stuck > 0 ? 300 : 80)) % 2], g.px, g.py, pal);
   }
   if (g.fx.shield > 0 && (g.fx.shield > 2.5 || Math.floor(now / 120) % 2)) cv.ring(g.px + cw / 2, g.py + chh / 2, Math.max(cw, chh) / 2 + 2, 0x7cc4ff, 'o');
   if (g.fx.magnet > 0 && Math.floor(now / 200) % 2) cv.ring(g.px + cw / 2, g.py + chh / 2, Math.max(cw, chh) / 2 + 5, scale(0xff7b7b, 0.8), '.');
   cv.ox = 0;
-  if (g.flash > 0) cv.wash(g.flashCol, g.flash / 0.25 * 0.45);
+  if (g.flash > 0 && !reduceMotion) cv.wash(g.flashCol, g.flash / 0.25 * 0.45);
   for (const q of g.pops) if (q.y / 2 >= 3) cv.text(q.x - q.txt.length / 2, q.y / 2, q.txt, q.col);
-  if (g.bannerT > 0 && g.banner && !g.over) drawBig(cv, g.banner.replace('YOUR ', ''), W / 2, Math.max(TOP + 4, gY / 2 - 12), BIOMES[g.biome % 5].night ? 0xbdf4ff : 0xffe066, W >= 90 ? 2 : 1);
+  if (g.bannerT > 0 && g.banner && !g.over) drawBig(cv, g.banner.replace('YOUR ', ''), W / 2, Math.max(TOP + 4, gY / 2 - 12), BIOMES[g.biome % BIOMES.length].night ? 0xbdf4ff : 0xffe066, W >= 90 ? 2 : 1);
   drawHud(cv, g);
 }
 
@@ -68,7 +71,7 @@ function drawHud(cv, g) {
   if (g.fx.magnet > 0) fx.push(`MAGNET ${Math.ceil(g.fx.magnet)}`);
   if (g.fx.golden > 0) fx.push(`x2 ${Math.ceil(g.fx.golden)}`);
   if (g.fx.boost > 0) fx.push('BOOST');
-  const fxs = fx.join('  '), info = ` ${BIOMES[g.biome % 5].name.toLowerCase()} · ${Math.round(g.speed / PX * 3.6)} km/h `;
+  const fxs = fx.join('  '), info = ` ${BIOMES[g.biome % BIOMES.length].name.toLowerCase()} · ${Math.round(g.speed / PX * 3.6)} km/h `;
   cv.text(6 * hn + 2, 1, info.slice(0, Math.max(0, W - 6 * hn - 4 - fxs.length)), MUTED, HUD_BG);
   if (fxs) cv.text(W - fxs.length - 1, 1, fxs, 0x79c0ff, HUD_BG);
   if (g.msgT > 0 && g.msg) cv.textC(3, ` ${g.msg} `, 0x0d1117, GOLD);
@@ -76,15 +79,15 @@ function drawHud(cv, g) {
   cv.text(0, H - 1, ` arrows / wasd / hjkl fly · space ${g.ch.ability} · p pause · q quit `.slice(0, W - 1), MUTED, HUD_BG);
 }
 
-export function drawGameOver(cv, g, now, info) {
+export function drawGameOver(cv, g, now, info, opts = {}) {
   g.msgT = 0;
-  drawGame(cv, g, now);
+  drawGame(cv, g, now, opts);
   cv.dim(0.35);
   const W = cv.w, H = cv.h >> 1, y0 = Math.max(4, Math.floor(H / 2) - 7);
   drawBig(cv, 'GAME OVER', W / 2, y0 * 2, 0xff7b9c, W >= 70 ? 2 : 1);
   const lines = [
     [`score ${g.score}`, WHITE],
-    [`${Math.floor(g.cam / PX)} m flown · reached ${BIOMES[g.biome % 5].name.toLowerCase()}`, MUTED],
+    [`${Math.floor(g.cam / PX)} m flown · reached ${BIOMES[g.biome % BIOMES.length].name.toLowerCase()}`, MUTED],
     [`pollen ${g.caught} · close calls ${g.nearMiss} · smashed ${g.smashed}`, MUTED],
     [`+${info.nectar} nectar for your garden`, GREEN],
   ];

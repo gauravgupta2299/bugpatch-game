@@ -167,13 +167,13 @@ export function runApp({ mode: startMode, P, caps, cfg, flags }) {
       if (g.paused === 'pane too small') g.paused = null;
       if (!g.paused) { stepGame(g, W, H * 2, dt); gameSounds(g); }
       if (g.over) { endRun(); return; }
-      drawGame(cv, g, now, { forceNight: !!activeNight(save, now, demoAt) });
+      drawGame(cv, g, now, { forceNight: !!activeNight(save, now, demoAt), reduceMotion: !!cfg.reduceMotion, colorblind: !!cfg.colorblind });
       if (g.paused) {
         cv.dim(0.4);
         cv.textC(Math.floor(H / 2) - 1, `  ${g.paused}  `, 0x0d1117, GOLD);
         cv.textC(Math.floor(H / 2) + 1, '  any key to resume · q to end run  ', WHITE, 0x161b22);
       }
-    } else if (mode === 'over') drawGameOver(cv, game, now, game.result);
+    } else if (mode === 'over') drawGameOver(cv, game, now, game.result, { reduceMotion: !!cfg.reduceMotion, colorblind: !!cfg.colorblind });
     else {
       if (now - lastGardenDraw < 250 && !full) return; // a calm garden: ~4 fps
       lastGardenDraw = now;

@@ -151,7 +151,7 @@ Terminals can't play audio, so bugpatch writes tiny synthesized WAV effects to i
 | `bugpatch greet` | "Your garden grew 3 blooms while you were away": Claude Code shows it when a session starts |
 | `bugpatch remind` | Wait in the background for dawn (tokens back), notify once, exit |
 | `bugpatch doctor` | What bugpatch detected: terminal, colour, unicode, sound, logs, hooks |
-| `bugpatch config [key value]` | `sound` / `bell` / `autoFocus` `on|off`, `ui terminal|web` |
+| `bugpatch config [key value]` | `sound` / `bell` / `autoFocus` / `reduceMotion` / `colorblind` `on|off`, `ui terminal|web` |
 | `bugpatch snapshot` | Print one frame (`--screen=garden|night|select|play|over --size=WxH`) |
 | `bugpatch help [command]` | Usage, or details and examples for one command (same as `bugpatch <command> --help`) |
 

@@ -15,7 +15,7 @@ usage:
   bugpatch remind          wait for dawn (tokens back), notify, exit
   bugpatch greet           "your garden grew…" line for an agent's session start [--json]
   bugpatch doctor          what bugpatch detected about your setup
-  bugpatch config [k v]    sound|bell|autoFocus on|off · ui terminal|web
+  bugpatch config [k v]    sound|bell|autoFocus|reduceMotion|colorblind on|off · ui terminal|web
   bugpatch snapshot        print one frame (--screen=garden|night|select|play|over --size=WxH)
   bugpatch help [command]  more about one command (also: bugpatch <command> --help)
 
@@ -143,6 +143,8 @@ keys:
   sound on|off       game sound (also: m in game, --mute for one session)
   bell on|off        ring the terminal bell when your agent finishes
   autoFocus on|off   browser mode: bring the terminal back to the front when the agent finishes (macOS)
+  reduceMotion on|off  no screen shake, flashes or flicker (the browser also follows your OS setting)
+  colorblind on|off    outline every hazard in black and white
   ui terminal|web    what plain "bugpatch" opens
 
 examples:

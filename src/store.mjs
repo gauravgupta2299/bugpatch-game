@@ -24,7 +24,7 @@ export function loadSave(file) {
 }
 export function writeSave(file, save) { atomicWrite(file, JSON.stringify(save)); }
 
-const CONFIG_DEFAULTS = { sound: true, bell: false, autoFocus: true, ui: 'terminal' };
+const CONFIG_DEFAULTS = { sound: true, bell: false, autoFocus: true, ui: 'terminal', reduceMotion: false, colorblind: false };
 export function loadConfig(file) {
   const d = readJson(file);
   return { ...CONFIG_DEFAULTS, ...(d && typeof d === 'object' ? d : {}) };

@@ -62,7 +62,7 @@ export function startWeb({ P, save, cfg, port = 7777, open = true, termProgram =
     if (u.searchParams.get('t') !== token) return json(res, 401, { error: 'bad token: open the URL bugpatch printed' });
     if (u.pathname === '/state') {
       const t = bedsByRecency(save).find(([, b]) => b.plants.length);
-      return json(res, 200, { ...statusPayload(), bests: save.bests || {}, lastChar: save.lastChar || 0, bedName: targetBedName(save), plants: t ? t[1].plants.slice(0, MAX_PLANTS).map(p => ({ g: p.g, v: p.v })) : [], sound: cfg.sound, autoFocus: cfg.autoFocus });
+      return json(res, 200, { ...statusPayload(), bests: save.bests || {}, lastChar: save.lastChar || 0, bedName: targetBedName(save), plants: t ? t[1].plants.slice(0, MAX_PLANTS).map(p => ({ g: p.g, v: p.v })) : [], sound: cfg.sound, autoFocus: cfg.autoFocus, reduceMotion: !!cfg.reduceMotion, colorblind: !!cfg.colorblind });
     }
     if (u.pathname === '/events') {
       res.writeHead(200, { 'content-type': 'text/event-stream', 'cache-control': 'no-store', connection: 'keep-alive' });

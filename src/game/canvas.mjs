@@ -26,6 +26,15 @@ export class Canvas {
       else this.rect(x + i * k, y + j * k, k, k, pal[ch][0], pal[ch][1]);
     }
   }
+  // a 1-pixel black/white checker outline around a sprite (readable whatever your colour vision)
+  outline(spr, x, y) {
+    x = Math.round(x); y = Math.round(y);
+    const on = (i, j) => j >= 0 && j < spr.length && i >= 0 && i < spr[j].length && spr[j][i] !== '.';
+    for (let j = -1; j <= spr.length; j++) for (let i = -1; i <= spr[0].length; i++) {
+      if (on(i, j) || !(on(i - 1, j) || on(i + 1, j) || on(i, j - 1) || on(i, j + 1))) continue;
+      this.px(x + i, y + j, (x + i + y + j) & 1 ? 0xffffff : 0x000000, ':');
+    }
+  }
   ring(cx, cy, r, rgb, a = 'o') { for (let t = 0; t < 6.283; t += 1 / Math.max(2, r)) this.px(cx + Math.cos(t) * r, cy + Math.sin(t) * r * 0.85, rgb, a); }
   text(x, y, s, fg, bg = null) { x = Math.round(x); y = Math.round(y); for (let i = 0; i < s.length; i++) if (x + i >= 0 && x + i < this.w && y >= 0 && y * 2 < this.h) this.ov.set(y * this.w + x + i, [s[i], fg, bg]); }
   textC(y, s, fg, bg) { this.text(Math.max(0, Math.floor((this.w - s.length) / 2)), y, s, fg, bg); }

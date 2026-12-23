@@ -96,6 +96,21 @@ export const ART = {
     pal: { k: [0x2a2233, '*'], m: [0xb9a7c9, '*'], M: [0xe2d7ef, '*'], e: [0xff7b39, '*'] },
     frames: [['m...m', 'MmkmM', '.mem.', '..k..'], ['.....', 'MMkMM', 'mmemm', '..k..']],
   },
+  scorpion: {
+    pal: { o: [0xd9822b, 'S'], O: [0xf2b25c, 'S'], k: [0x5a2d0c, 'S'], e: [0x161b22, 'S'], t: [0xff4d4d, 'S'] },
+    frames: [
+      ['.....ooo..', '....o...t.', '........o.', '.oOOOOoo..', 'oeOOOOOo..', '.k.k.k.k..'],
+      ['.....ooo..', '....o...t.', '........o.', '.oOOOOoo..', 'oeOOOOOo..', '..k.k.k.k.'],
+    ],
+  },
+  hail: { pal: { c: [0x7fb8e6, 'o'], w: [0xcfe9ff, 'o'], W: [0xffffff, 'o'] }, frames: [['.ww.', 'wWWw', 'wWcw', '.ww.'], ['.ww.', 'wcWw', 'wWWw', '.ww.']] },
+  pigeon: {
+    pal: { g: [0x6e7681, 'v'], G: [0xa8b1bb, 'v'], p: [0x8a5a9e, 'v'], k: [0xffb347, 'v'], e: [0x161b22, 'v'] },
+    frames: [
+      ['...gg....', '..gGGgg..', 'kegpGGGgg', '..gGGGg..', '...k.k...'],
+      ['.........', '..gGGgg..', 'kegpGGGgg', '.ggGGGgg.', 'g..k.k..g'],
+    ],
+  },
   pollen: { pal: { y: [0xffd33d, '+'], Y: [0xffe98a, '+'], W: [0xffffff, '+'] }, frames: [['.y.', 'yWy', '.y.'], ['y.y', '.W.', 'y.y']] },
   nectar: { pal: { p: [0xff5fa2, 'o'], P: [0xffa3c9, 'o'], W: [0xffffff, 'o'] }, frames: [['.p.', 'pPp', 'pWp', '.p.'], ['.p.', 'pWp', 'pPp', '.p.']] },
   star: { pal: { s: [0xffb700, '*'], S: [0xffe066, '*'], W: [0xffffff, '*'] }, frames: [['...s...', '..sSs..', 'sSSWSSs', '.sSSSs.', '..sSs..', '.s...s.'], ['...s...', '..sWs..', 'sSWWWSs', '.sSWSs.', '..sSs..', '.s...s.']] },
@@ -116,6 +131,9 @@ export const SCENERY = {
   tree: { pal: { g: [0x1f5f2a, '&'], G: [0x2e8b3d, '&'], L: [0x56c464, '&'], R: [0xe5534b, 'o'], B: [0x6e4520, '|'], b: [0x4a2e16, '|'] }, spr: ['.....gGGGg.....', '...gGGLLGGGg...', '..gGLLGGGRGGg..', '.gGGGGGRGGGLGg.', '.gGRGGLLGGGGGg.', 'gGGGGGGGGRGGGGg', 'gGLGGRGGGGGLGGg', '.gGGGGGGRGGGGg.', '..gGGgGGGgGGg..', '....ggBBBgg....', '......BBb......', '......BBb......', '......BBb......', '.....BBBbb.....', '....BB.B.bb....'] },
   cattail: { pal: { B: [0x6e4520, '|'], G: [0x3f7a3a, '|'], L: [0x6fbf5a, '/'] }, spr: ['..B..', '.BBB.', '.BBB.', '.BBB.', '..G..', '.LG..', '..G.L', '..GL.', 'L.G..', '.LG..', '..G..', '..G..'] },
   mushroom: { pal: { c: [0x3fb6e8, 'n'], C: [0xbdf4ff, 'n'], s: [0xd8c8a0, '|'] }, spr: ['..ccc..', '.cCcCc.', 'cCcCcCc', '...s...', '..sss..', '..sss..'], glow: true },
+  cactus: { pal: { G: [0x3f8f3a, '|'], g: [0x2d6b2a, '|'], p: [0xff7b9c, '*'] }, spr: ['...p...', '..GGG..', 'G.GGg.G', 'G.GGg.G', 'GGGGgGG', '..GGg..', '..GGg..', '..GGg..', '..GGg..'] },
+  pine: { pal: { G: [0x1f5f2a, '^'], w: [0xffffff, '^'], B: [0x6e4520, '|'] }, spr: ['....w....', '...wGw...', '..wGGGw..', '...GGG...', '..wGGGw..', '.wGGGGGw.', '..GGGGG..', '.wGGGGGGw', 'wGGGGGGGw', '....B....', '....B....'] },
+  chimney: { pal: { R: [0xa4442a, '#'], r: [0x7a2f1c, '#'], s: [0xc9d1d9, '~'] }, spr: ['.s....', 's..s..', '.ss...', 'RRRR..', 'RrRR..', 'RRrR..', 'RrRR..', 'RRRR..', 'RrRR..'] },
   dandelion: { pal: { w: [0xe6edf3, '*'], W: [0xffffff, '*'], G: [0x3f8a3a, '|'], L: [0x56d364, '/'] }, spr: ['.w.w.', 'w.W.w', '.wWw.', 'w.W.w', '.w.w.', '..G..', '..G..', '.LG..', '..G..'] },
 };
 

@@ -41,7 +41,7 @@ export function greet(P) {
   return `🌱 bugpatch: your garden ${parts.join(' and ')} while you were away. Play: bugpatch`;
 }
 
-const BOOL_KEYS = ['sound', 'bell', 'autoFocus'];
+const BOOL_KEYS = ['sound', 'bell', 'autoFocus', 'reduceMotion', 'colorblind'];
 export function config(P, pos) {
   const cfg = loadConfig(P.config);
   const show = () => Object.entries(cfg).map(([k, v]) => `${k}: ${v === true ? 'on' : v === false ? 'off' : v}`).join('\n');
@@ -49,7 +49,7 @@ export function config(P, pos) {
   const [k, v] = pos;
   if (BOOL_KEYS.includes(k) && ['on', 'off'].includes(v)) cfg[k] = v === 'on';
   else if (k === 'ui' && ['terminal', 'web'].includes(v)) cfg.ui = v;
-  else return { code: 2, err: 'usage: bugpatch config [sound|bell|autoFocus on|off] [ui terminal|web]' };
+  else return { code: 2, err: 'usage: bugpatch config [sound|bell|autoFocus|reduceMotion|colorblind on|off] [ui terminal|web]' };
   writeConfig(P.config, cfg);
   return { code: 0, out: show() };
 }

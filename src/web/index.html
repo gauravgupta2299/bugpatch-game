@@ -229,13 +229,13 @@ function frame(t) {
       soundDiff(g);
     }
     if (g.over) finish();
-    drawGame(cv, g, now, { forceNight: night });
+    drawGame(cv, g, now, { forceNight: night, reduceMotion: !!state.reduceMotion || matchMedia('(prefers-reduced-motion: reduce)').matches, colorblind: !!state.colorblind });
     if (g.paused) {
       cv.dim(0.4);
       cv.textC(Math.floor(H2 / 4) - 1, `  ${g.paused}  `, 0x0d1117, 0xe3b341);
       cv.textC(Math.floor(H2 / 4) + 1, '  any key to resume · esc to end run  ', 0xf0f6fc, 0x161b22);
     }
-  } else if (mode === 'over') drawGameOver(cv, game, now, info || { nectar: 0, newBest: false });
+  } else if (mode === 'over') drawGameOver(cv, game, now, info || { nectar: 0, newBest: false }, { reduceMotion: !!state.reduceMotion, colorblind: !!state.colorblind });
   blit(cv);
   requestAnimationFrame(frame);
 }
