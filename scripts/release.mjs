@@ -14,10 +14,6 @@ export const VERSION_FILES = [
   'package.json',
   'man/bugpatch.1',
   'packaging/homebrew/bugpatch.rb',
-  'packaging/scoop/bugpatch.json',
-  'packaging/winget/gauravgupta2299.bugpatch.yaml',
-  'packaging/winget/gauravgupta2299.bugpatch.installer.yaml',
-  'packaging/winget/gauravgupta2299.bugpatch.locale.en-US.yaml',
   'packaging/aur/PKGBUILD',
   'packaging/aur/.SRCINFO',
 ];

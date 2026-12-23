@@ -1,10 +1,9 @@
 name: release
 # Releases a version: when a pull request that bumps package.json's version (npm run release) is merged
 # into main, this tags it; a tag like v0.1.0 pushed by hand releases that version too.
-# Builds the npm tarball, the .deb and single executables for five platforms; publishes to npm through
-# trusted publishing, staged for a maintainer's 2FA approval (no token: npm checks that this file,
-# release.yml, in this repository, is publishing);
-# attaches everything to a GitHub release, and refreshes the apt repository on GitHub Pages.
+# Builds the npm tarball and the .deb, stages the version on npm through trusted publishing for a
+# maintainer's 2FA approval (no token: npm checks that this file, release.yml, in this repository, is
+# publishing), attaches both to a GitHub release, and refreshes the apt repository on GitHub Pages.
 # Secrets: APT_GPG_PRIVATE_KEY (optional: signs the apt repository). No npm secret.
 on:
   push:
@@ -65,37 +64,9 @@ jobs:
       - uses: actions/upload-artifact@v7
         with: { name: npm-deb, path: dist/* }
 
-  sea:
-    # single executables for machines without Node (official Node builds carry the SEA fuse)
-    needs: version
-    if: needs.version.outputs.tag != ''
-    timeout-minutes: 30
-    env:
-      TAG: ${{ needs.version.outputs.tag }}
-    strategy:
-      matrix:
-        # No Apple-silicon Mac here: GitHub's pool keeps dropping queued jobs. A maintainer builds
-        # bugpatch-macos-arm64 on their own Mac and attaches it to the release (docs/RELEASING.md).
-        os: [ubuntu-latest, ubuntu-24.04-arm, macos-15-intel, windows-latest]
-    runs-on: ${{ matrix.os }}
-    steps:
-      - uses: actions/checkout@v7
-        with: { persist-credentials: false }
-      - uses: actions/setup-node@v7
-        with: { node-version: 22 }
-      - run: node scripts/build-sea.mjs
-      - name: smoke test
-        shell: bash
-        run: |
-          exe=$(ls dist/bugpatch-*)
-          "$exe" --version
-          BUGPATCH_HOME=$(mktemp -d) "$exe" status --line
-      - uses: actions/upload-artifact@v7
-        with: { name: 'sea-${{ matrix.os }}', path: dist/* }
-
   publish:
     # npm can't take a version back, so it goes out only after every build above passed.
-    needs: [version, npm, sea]
+    needs: [version, npm]
     if: needs.version.outputs.npm == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 10
@@ -117,9 +88,9 @@ jobs:
 
   release:
     # After npm took the version, or when it was already there.
-    needs: [version, npm, sea, publish]
+    needs: [version, npm, publish]
     if: >-
-      always() && needs.version.outputs.tag != '' && needs.npm.result == 'success' && needs.sea.result == 'success'
+      always() && needs.version.outputs.tag != '' && needs.npm.result == 'success'
       && (needs.publish.result == 'success' || needs.publish.result == 'skipped')
     runs-on: ubuntu-latest
     timeout-minutes: 10
@@ -139,10 +110,9 @@ jobs:
           # Creates the tag on this run's commit when it doesn't exist yet (a merged version bump). Tagging
           # last means a failed build leaves no tag behind, so re-running the workflow releases it.
           gh release create "$TAG" dist/* --target "$GITHUB_SHA" --title "$TAG" --notes-file <(awk -v h="## ${TAG#v} " 'index($0, h) == 1 { on = 1; next } /^## / { on = 0 } on' CHANGELOG.md)
-      - name: checksums for the Homebrew, Scoop, winget and AUR files (see docs/RELEASING.md)
+      - name: checksum for the Homebrew and AUR files (see docs/RELEASING.md)
         run: |
           echo "npm tarball: $(sha256sum dist/bugpatch-*.tgz | cut -d' ' -f1)"
-          echo "windows exe: $(sha256sum dist/bugpatch-windows-x64.exe | cut -d' ' -f1)"
 
   apt:
     # An apt repository on the gh-pages branch: https://<owner>.github.io/<repo>/apt

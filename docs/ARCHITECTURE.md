@@ -64,4 +64,4 @@ bugpatch is plain Node.js (≥ 18, ES modules, no dependencies). One codebase dr
 - `npm test`: unit and integration tests (`node:test`), including CLI runs against temp dirs, the web server over real HTTP, hooks against temp config files, and the WAV format.
 - `npm run soak`: a bot plays 30 seeded runs per guardian and fails on any exception.
 - `node scripts/screenshot.mjs` and `node scripts/demo.mjs`: regenerate `docs/img/` (PNGs, the logo and the demo GIF) from sample data.
-- CI also runs the whole suite inside a network namespace with only loopback (the `offline` job), and builds and runs a single executable without Node on `PATH`.
+- CI also runs the whole suite inside a network namespace with only loopback (the `offline` job).

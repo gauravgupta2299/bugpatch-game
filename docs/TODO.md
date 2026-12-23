@@ -27,8 +27,8 @@ These need a real machine, an account, or a live agent to check. The code is wri
 - [ ] **Live rate-limit messages:** check Claude Code's `rate_limit` message and Codex's `rate_limits` / `rate_limit_reached_type` against fresh logs after each agent release.
 - [ ] **New agent hooks against the real agents:** Antigravity (does it accept `{}` from a `Stop` hook?), Aider (does `notifications_command` run without a terminal bell?), OpenCode (event names `session.idle`, `file.edited`, `permission.*`). The formats come from their docs; none was run against the real tool here.
 - [ ] **Claude Code `SessionStart` greeting:** check that `{"systemMessage": …}` shows in the UI on a fresh session.
-- [ ] **CI jobs that only run on GitHub:** the `offline` network-namespace job, the single-executable job, the release workflow, and the Intel-Mac (`macos-15-intel`) and Linux arm64 runners.
-- [ ] **Package managers:** Homebrew (`brew install` from the tap, `brew test`), the `.deb` on Debian and Ubuntu, the apt repository, Scoop, winget, the AUR package and the Nix flake. Each needs the first release and, for most, an account (see [RELEASING.md](RELEASING.md)).
+- [ ] **CI jobs that only run on GitHub:** the `offline` network-namespace job, the release workflow, and the Intel-Mac (`macos-15-intel`) and Linux arm64 runners.
+- [ ] **Package managers:** Homebrew (`brew install` from the tap, `brew test`), the `.deb` on Debian and Ubuntu, the apt repository, the AUR package and the Nix flake. Each needs the first release and, for most, an account (see [RELEASING.md](RELEASING.md)).
 
 ## Planned features
 
@@ -36,9 +36,7 @@ These need a real machine, an account, or a live agent to check. The code is wri
 - [x] Publish to npm (`npx bugpatch`, `npm i -g bugpatch`): 0.1.0 is out; later versions publish from CI ([RELEASING.md](RELEASING.md)).
 - [ ] Homebrew tap `gauravgupta2299/homebrew-bugpatch`; homebrew-core once there are enough users.
 - [x] An apt repository (built by the release workflow on GitHub Pages; needs Pages turned on, and a GPG key to sign it).
-- [x] Windows: Scoop manifest and winget manifests (`packaging/`; winget needs a PR to `microsoft/winget-pkgs` after the first release).
 - [x] Arch Linux (AUR `PKGBUILD`) and a Nix flake.
-- [x] Single-file executables (Node SEA) for machines without Node, built for five platforms on release.
 
 ### Agents
 - [x] Antigravity (Gemini CLI's successor), Aider and OpenCode, through their own hook settings.

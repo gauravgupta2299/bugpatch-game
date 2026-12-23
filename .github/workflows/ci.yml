@@ -73,22 +73,6 @@ jobs:
           bugpatch --version
           man -w bugpatch
           BUGPATCH_HOME=$(mktemp -d) bugpatch status --line
-  single-executable:
-    runs-on: ubuntu-latest
-    timeout-minutes: 20
-    steps:
-      - uses: actions/checkout@v7
-      - uses: actions/setup-node@v7
-        with:
-          node-version: 22
-      - run: node scripts/build-sea.mjs
-      - name: run it without node on PATH
-        run: |
-          exe=$(realpath dist/bugpatch-linux-x64)
-          cd "$(mktemp -d)"
-          env -i HOME="$PWD" PATH=/usr/bin:/bin "$exe" --version
-          env -i HOME="$PWD" PATH=/usr/bin:/bin BUGPATCH_HOME="$PWD/s" "$exe" emit edit --project demo
-          env -i HOME="$PWD" PATH=/usr/bin:/bin BUGPATCH_HOME="$PWD/s" "$exe" status --line
   offline:
     # bugpatch promises it never uses the network (spec §8). Run everything in a network namespace
     # that has only loopback: any outbound connection fails, so a test that needs one would fail too.
@@ -118,7 +102,7 @@ jobs:
   ci-passed:
     name: ci passed
     if: always()
-    needs: [test, package, single-executable, offline]
+    needs: [test, package, offline]
     runs-on: ubuntu-latest
     timeout-minutes: 20
     steps:

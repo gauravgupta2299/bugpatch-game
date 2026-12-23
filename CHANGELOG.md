@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- bugpatch now needs Node.js 18+ everywhere: the standalone executables and the Scoop and winget packages are gone (Homebrew and apt install Node for you; on Windows use `npm i -g bugpatch`). Releases no longer wait on GitHub's Apple-silicon Mac runners.
+
 ## 0.1.1 (2026-12-23)
 
 - Releases are staged on npm from CI through trusted publishing, with provenance (which commit and workflow built each version), and go live when a maintainer approves them with 2FA. They are tagged only after every build passed.

@@ -34,20 +34,17 @@ It runs in your terminal (any terminal, over SSH, in tmux) or in your browser. Z
 
 ## Install
 
-Most options need Node.js 18 or newer (`node --version`); the standalone binaries don't. bugpatch itself has no dependencies.
+bugpatch needs Node.js 18 or newer (`node --version`); Homebrew and apt install it for you. bugpatch itself has no dependencies.
 
 | How | Command | Notes |
 |---|---|---|
 | **npx** (try it, nothing installed) | `npx bugpatch` | Hooks need a permanent install |
-| **npm** | `npm i -g bugpatch` | Also works with `pnpm add -g` and `bun add -g` |
+| **npm** (macOS, Linux, Windows) | `npm i -g bugpatch` | Also works with `pnpm add -g` and `bun add -g`. On Windows, get Node from [nodejs.org](https://nodejs.org) or `winget install OpenJS.NodeJS.LTS` |
 | **Homebrew** (macOS / Linux) | `brew install gauravgupta2299/bugpatch/bugpatch` | Installs Node for you, plus `man bugpatch` |
-| **Debian / Ubuntu** (apt) | see [apt repository](#apt-repository) below, then `sudo apt-get install bugpatch` | Needs Node 18+ from your distro or [NodeSource](https://github.com/nodesource/distributions) |
+| **Debian / Ubuntu** (apt) | see [apt repository](#apt-repository) below, then `sudo apt-get install bugpatch` | Installs your distro's Node; if that's older than 18, get one from [NodeSource](https://github.com/nodesource/distributions) |
 | **Debian / Ubuntu** (.deb) | download `bugpatch_<version>_all.deb` from [Releases](https://github.com/gauravgupta2299/bugpatch-game/releases), then `sudo apt install ./bugpatch_*_all.deb` | Same, without adding a repository |
-| **Windows** (Scoop) | `scoop install https://raw.githubusercontent.com/gauravgupta2299/bugpatch-game/main/packaging/scoop/bugpatch.json` | Standalone, no Node needed |
-| **Windows** (winget) | `winget install gauravgupta2299.bugpatch` | Once the manifest is accepted into winget-pkgs |
 | **Arch Linux** (AUR) | `yay -S bugpatch` (or any AUR helper) | |
 | **Nix** | `nix run github:gauravgupta2299/bugpatch-game` | `nix profile install …` to keep it |
-| **Standalone binary** | download `bugpatch-<os>-<arch>` from [Releases](https://github.com/gauravgupta2299/bugpatch-game/releases) | Linux, macOS and Windows; no Node needed (about 100 MB, it carries Node inside) |
 | **From source** | `git clone https://github.com/gauravgupta2299/bugpatch-game && cd bugpatch-game && npm link` | For hacking on it |
 
 Check it worked: `bugpatch --version`, then `bugpatch doctor`.
