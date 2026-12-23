@@ -33,7 +33,7 @@ These need a real machine, an account, or a live agent to check. The code is wri
 ## Planned features
 
 ### Installing
-- [ ] Publish to npm (`npx bugpatch`, `npm i -g bugpatch`). Needs the npm account and `NPM_TOKEN`: [RELEASING.md](RELEASING.md).
+- [x] Publish to npm (`npx bugpatch`, `npm i -g bugpatch`): 0.1.0 is out; later versions publish from CI ([RELEASING.md](RELEASING.md)).
 - [ ] Homebrew tap `gauravgupta2299/homebrew-bugpatch`; homebrew-core once there are enough users.
 - [x] An apt repository (built by the release workflow on GitHub Pages; needs Pages turned on, and a GPG key to sign it).
 - [x] Windows: Scoop manifest and winget manifests (`packaging/`; winget needs a PR to `microsoft/winget-pkgs` after the first release).

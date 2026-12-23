@@ -4,12 +4,12 @@ Versions follow [semver](https://semver.org): **patch** (0.1.1) for fixes, **min
 
 1. `npm run release` suggests the next version from the commit messages since the last tag (`fix:` → patch, `feat:` → minor, `feat!:` or `BREAKING CHANGE:` → major).
 2. `npm run release -- minor` (or `patch`, `major`, or an exact `1.2.3`) bumps the version in `package.json`, the man page and every file under `packaging/`, moves the "Unreleased" notes in `CHANGELOG.md` under the new version, and commits that on a `release/vX.Y.Z` branch. It refuses if "Unreleased" is empty.
-3. Push the branch and open a pull request into `main`. When CI passes, merge it: the `tag` workflow tags `vX.Y.Z` and runs the release below. (Automatic releases start once the `NPM_TOKEN` secret is set; until then, or to release by hand, push the tag yourself: `git tag v0.2.0 && git push origin v0.2.0`.)
+3. Push the branch and open a pull request into `main`. When CI passes, merge it, and the `release` workflow releases `vX.Y.Z`. (Merges that keep the version release nothing. To release a version by hand, push its tag: `git tag v0.2.0 && git push origin v0.2.0`.)
 4. The `release` workflow then:
    - runs the tests and builds `bugpatch_<version>_all.deb` and the npm tarball;
    - builds single executables on five runners: `bugpatch-linux-x64`, `bugpatch-linux-arm64`, `bugpatch-macos-arm64`, `bugpatch-macos-x64` and `bugpatch-windows-x64.exe` (each is smoke-tested);
-   - only when all of that passed, publishes to npm (needs the `NPM_TOKEN` secret);
-   - creates the GitHub release with all of them plus `SHA256SUMS`, and prints the checksums the package files below need;
+   - only when all of that passed, stages the version on npm through trusted publishing: no token, and a provenance badge on npm saying which commit and workflow built it (a version already on npm is skipped). **Approve it** on https://www.npmjs.com/package/bugpatch with your 2FA; until then `npm i -g bugpatch` still installs the previous version;
+   - tags the version and creates the GitHub release with all of them plus `SHA256SUMS`, and prints the checksums the package files below need;
    - rebuilds the apt repository on the `gh-pages` branch (signed when the `APT_GPG_PRIVATE_KEY` secret is set).
 5. Update the package managers that live outside this repo, using the checksums from step 4:
    - **Homebrew:** copy `packaging/homebrew/bugpatch.rb` to `Formula/bugpatch.rb` in `gauravgupta2299/homebrew-bugpatch`, set `sha256` to the npm tarball's. Check: `brew install --build-from-source gauravgupta2299/bugpatch/bugpatch && brew test bugpatch`.
@@ -28,7 +28,7 @@ Versions follow [semver](https://semver.org): **patch** (0.1.1) for fixes, **min
 
 ## One-time setup
 
-- **npm:** publish once by hand (`npm publish --access public`) to create the package, then add an automation token as the `NPM_TOKEN` secret.
+- **npm** (done for `bugpatch`): publish once by hand (`npm publish --access public`) to create the package. Then on npmjs.com → the package → Settings → Trusted Publisher → GitHub Actions: this repository, workflow `release.yml`, "Allow npm publish" left unticked, so CI can only stage a version and a maintainer approves it with 2FA; and under Publishing access, require 2FA and disallow tokens. No secret is needed. A failed release run can be re-run: nothing is tagged until every build passed.
 - **Homebrew:** create a public repo named `homebrew-bugpatch` containing `Formula/bugpatch.rb`.
 - **apt:** turn on GitHub Pages for the `gh-pages` branch. For a signed repository, make a GPG key just for this (`gpg --quick-gen-key "bugpatch apt" default default never`) and save `gpg --armor --export-secret-keys` as the `APT_GPG_PRIVATE_KEY` secret. Without the key the README's apt instructions need `[trusted=yes]` instead of `signed-by`.
 - **AUR:** create an AUR account with your SSH key; the first push to `aur@aur.archlinux.org:bugpatch.git` creates the package.
