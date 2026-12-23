@@ -4,7 +4,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { spawnSync } from 'node:child_process';
-import { fileURLToPath } from 'node:url';
+import { fileURLToPath, pathToFileURL } from 'node:url';
 import { paths } from '../src/paths.mjs';
 import { planInstall, applyInstall, removeHooks, hooksStatus, parseTomlStrings } from '../src/hooks/install.mjs';
 
@@ -113,7 +113,7 @@ test('codex-notify never fails, even on garbage', () => {
   const r = spawnSync(process.execPath, [NOTIFY, 'not json'], { env: { ...process.env, ...env }, encoding: 'utf8' });
   assert.equal(r.status, 0);
 });
-test('hooks use a stable node path from PATH when it is the same binary', async () => {
+test('hooks use a stable node path from PATH when it is the same binary', { skip: process.platform === 'win32' && 'symlinks need admin rights on Windows' }, async () => {
   const { stableNode } = await import('../src/hooks/install.mjs');
   const d = fs.mkdtempSync(path.join(os.tmpdir(), 'bp-node-'));
   const real = path.join(d, 'Cellar', 'node', '9.9.9', 'bin', 'node'), stable = path.join(d, 'bin', 'node');
@@ -224,7 +224,8 @@ test('opencode: a plugin file is written to the global plugins folder and remove
   fs.mkdirSync(P.opencode, { recursive: true }); install(P);
   const f = path.join(P.opencode, 'plugins', 'bugpatch.js'), src = fs.readFileSync(f, 'utf8');
   assert.match(src, /session\.idle/); assert.match(src, /'--agent', 'opencode'/);
-  const mod = await import(`file://${f}?${Date.now()}`);
+  const m = f.replace(/\.js$/, '.test.mjs'); fs.copyFileSync(f, m); // OpenCode runs it with Bun; old Node needs .mjs to see ESM
+  const mod = await import(pathToFileURL(m).href); fs.unlinkSync(m);
   const hooks = await Object.values(mod)[0]({});
   assert.equal(typeof hooks.event, 'function');
   removeHooks(P); assert.equal(fs.existsSync(f), false);

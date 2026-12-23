@@ -22,7 +22,7 @@ test('agent dirs honor CLAUDE_CONFIG_DIR and CODEX_HOME', () => {
 });
 test('state files live in the state dir', () => {
   const p = paths({ BUGPATCH_HOME: '/x' }, 'darwin', '/h');
-  for (const k of ['save', 'events', 'config', 'lock', 'sounds']) assert.ok(p[k].startsWith('/x'), k);
+  for (const k of ['save', 'events', 'config', 'lock', 'sounds']) assert.ok(p[k].startsWith(path.join('/x')), k);
 });
 test('parseArgs handles commands, positionals and flags', () => {
   assert.deepEqual(parseArgs(['emit', 'edit', '--agent', 'codex', '--color=16', '--ascii']),
@@ -32,6 +32,6 @@ test('parseArgs handles commands, positionals and flags', () => {
   assert.equal(parseArgs(['--demo-night']).cmd, 'garden');
 });
 test('home: HOME on unix, USERPROFILE on Windows (Git Bash may set an MSYS-style HOME)', () => {
-  assert.ok(paths({ HOME: '/h' }, 'linux', '/x').aider.startsWith('/h'));
+  assert.ok(paths({ HOME: '/h' }, 'linux', '/x').aider.startsWith(path.join('/h')));
   assert.ok(paths({ HOME: '/c/Users/me', USERPROFILE: 'C:\\Users\\me' }, 'win32', 'C:\\x').aider.startsWith('C:\\Users\\me'));
 });
