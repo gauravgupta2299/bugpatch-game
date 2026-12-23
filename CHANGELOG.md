@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- The garden says when a newer bugpatch is out, with the command to upgrade (npm, Homebrew, apt or npx). It asks the npm registry at most once a day; nothing about you is sent. Off with `bugpatch config updateCheck off` or `NO_UPDATE_NOTIFIER=1`, and never in CI.
 - bugpatch now needs Node.js 18+ everywhere: the standalone executables and the Scoop and winget packages are gone (Homebrew and apt install Node for you; on Windows use `npm i -g bugpatch`). Releases no longer wait on GitHub's Apple-silicon Mac runners.
 
 ## 0.1.1 (2026-12-23)

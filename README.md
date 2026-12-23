@@ -20,7 +20,7 @@ Read this in: **English** · [Español](docs/i18n/README.es.md) · [简体中文
 
 Your agent's real work grows a pixel garden: every prompt plants a seed, edits water it, passing tests bring sun, and commits make it bloom. While you wait, fly a dragonfly, hummingbird or bat through that garden in an endless side-scroller. When your agent finishes or needs you, the game pauses and tells you. When you hit your usage limit, night falls with a countdown to dawn, when your tokens come back.
 
-It runs in your terminal (any terminal, over SSH, in tmux) or in your browser. Zero dependencies, no network, and it only ever *reads* your agent's logs.
+It runs in your terminal (any terminal, over SSH, in tmux) or in your browser. Zero dependencies, one tiny network request (a daily "is there a new version?" check you can turn off), and it only ever *reads* your agent's logs.
 
 ![bugpatch: the garden your agent grew, then a run through it](docs/img/demo.gif)
 
@@ -170,7 +170,7 @@ Terminals can't play audio, so bugpatch writes tiny synthesized WAV effects to i
 | `bugpatch greet` | "Your garden grew 3 blooms while you were away": Claude Code shows it when a session starts |
 | `bugpatch remind` | Wait in the background for dawn (tokens back), notify once, exit |
 | `bugpatch doctor` | What bugpatch detected: terminal, colour, unicode, sound, logs, hooks |
-| `bugpatch config [key value]` | `sound` / `bell` / `autoFocus` / `reduceMotion` / `colorblind` `on|off`, `ui terminal|web` |
+| `bugpatch config [key value]` | `sound` / `bell` / `autoFocus` / `reduceMotion` / `colorblind` / `updateCheck` `on|off`, `ui terminal|web` |
 | `bugpatch snapshot` | Print one frame (`--screen=garden|night|select|play|over --size=WxH`) |
 | `bugpatch help [command]` | Usage, or details and examples for one command (same as `bugpatch <command> --help`) |
 
@@ -195,7 +195,8 @@ The full manual is in `man bugpatch` (installed by npm -g, Homebrew and the .deb
 ## Privacy
 
 - Agent logs are read locally and **never modified**. Only these are kept: timestamps, agent name, project folder name, the *kind* of action (prompt, edit, test pass/fail, commit), and rate-limit reset times and usage %. Prompts, code, file paths and commands are never stored.
-- No network access, ever. The browser mode listens only on 127.0.0.1, with a token and a Host-header check.
+- One network request, at most once a day: the garden asks the npm registry for bugpatch's latest version number, to show "bugpatch 0.2.0 is out". Nothing about you or your projects is sent (npm sees your IP address, as with any download). Turn it off with `bugpatch config updateCheck off` or `NO_UPDATE_NOTIFIER=1`; it never runs in CI. Nothing else uses the network.
+- The browser mode listens only on 127.0.0.1, with a token and a Host-header check.
 - Everything lives in one folder: `~/.local/state/bugpatch` (or `$XDG_STATE_HOME/bugpatch`, `%LOCALAPPDATA%\bugpatch` on Windows, or `$BUGPATCH_HOME`).
 
 ## Uninstall

@@ -38,12 +38,12 @@ export function finishGame(g, save) {
 export const lookedIn = P => `${P.claude} and ${P.codex}`;
 
 // What the garden screen needs, and nothing else (also sent to the browser).
-export function gardenView(save, now, { demoAt = null, lookedIn = '', ascii = false } = {}) {
+export function gardenView(save, now, { demoAt = null, lookedIn = '', ascii = false, update = null } = {}) {
   const totals = { seeds: 0, water: 0, sun: 0, compost: 0 };
   const beds = bedsByRecency(save).map(([name, b]) => {
     totals.seeds += b.seeds; totals.water += b.water; totals.sun += b.sun; totals.compost += b.compost;
     return { name, agent: b.agent, status: bedStatus(b, save, now), plants: plantView(b.plants), fruit: b.plants.filter(p => p.g >= RIPE).length };
   });
   const usage = save.usage.codex && save.usage.codex.resetsAt > now ? save.usage.codex : null;
-  return { beds, totals, nectar: save.nectar, night: activeNight(save, now, demoAt), usage, lookedIn, ascii, longTurn: longTurn(save, now), trophies: trophies(save) };
+  return { beds, totals, nectar: save.nectar, night: activeNight(save, now, demoAt), usage, lookedIn, ascii, update, longTurn: longTurn(save, now), trophies: trophies(save) };
 }

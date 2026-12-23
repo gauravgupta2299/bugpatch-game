@@ -17,6 +17,7 @@ export function paths(env = process.env, platform = process.platform, home = os.
     save: path.join(state, 'save.json'),
     events: path.join(state, 'events.jsonl'),
     config: path.join(state, 'config.json'),
+    update: path.join(state, 'update.json'),
     lock: path.join(state, 'writer.lock'),
     sounds: path.join(state, 'sounds'),
     claude: env.CLAUDE_CONFIG_DIR || path.join(home, '.claude'),

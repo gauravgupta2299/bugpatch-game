@@ -14,7 +14,7 @@
 
 El trabajo real de tu agente (Claude Code, Codex, Antigravity, Aider, OpenCode…) hace crecer un jardín de píxeles: cada prompt planta una semilla, las ediciones la riegan, los tests que pasan traen sol y los commits la hacen florecer. Mientras esperas, vuela con una libélula, un colibrí o un murciélago sobre ese jardín. Cuando tu agente termina o te necesita, el juego se pausa y te avisa. Cuando llegas al límite de uso, cae la noche con una cuenta atrás hasta el amanecer.
 
-Funciona en tu terminal (cualquiera, también por SSH y en tmux) o en el navegador. Sin dependencias, sin red, y solo *lee* los registros de tu agente.
+Funciona en tu terminal (cualquiera, también por SSH y en tmux) o en el navegador. Sin dependencias, una sola petición de red (una vez al día comprueba si hay versión nueva; se desactiva con `bugpatch config updateCheck off`), y solo *lee* los registros de tu agente.
 
 ## Instalar
 

@@ -15,7 +15,7 @@ usage:
   bugpatch remind          wait for dawn (tokens back), notify, exit
   bugpatch greet           "your garden grew…" line for an agent's session start [--json]
   bugpatch doctor          what bugpatch detected about your setup
-  bugpatch config [k v]    sound|bell|autoFocus|reduceMotion|colorblind on|off · ui terminal|web
+  bugpatch config [k v]    sound|bell|autoFocus|reduceMotion|colorblind|updateCheck on|off · ui terminal|web
   bugpatch snapshot        print one frame (--screen=garden|night|select|play|over --size=WxH)
   bugpatch help [command]  more about one command (also: bugpatch <command> --help)
 
@@ -150,6 +150,7 @@ keys:
   autoFocus on|off   browser mode: bring the terminal back to the front when the agent finishes (macOS)
   reduceMotion on|off  no screen shake, flashes or flicker (the browser also follows your OS setting)
   colorblind on|off    outline every hazard in black and white
+  updateCheck on|off   once a day, ask npm whether a newer bugpatch is out (the only network use)
   ui terminal|web    what plain "bugpatch" opens
 
 examples:
