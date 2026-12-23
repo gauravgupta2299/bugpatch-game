@@ -5,6 +5,7 @@ import { fmtDur, fmtClock } from './game/text.mjs';
 export { MAX_PLANTS, fmtDur, fmtClock };
 export const CAPS = { prompt: 10, edit: 30, test_pass: 12, test_fail: 12, commit: 6 };
 export const NECTAR_PER_FRUIT = 5;
+export const HISTORY_DAYS = 30; // how far back agent logs are read
 const H = 3600e3, OFFLINE_CAP = 12 * H;
 const ACTIVE_MS = 120e3; // a bed with an event this recent counts as being worked on
 
@@ -33,12 +34,14 @@ function count(b, kind) {
   else if (kind === 'test_fail') b.compost++;
   else if (kind === 'commit') b.blooms++;
 }
-export function applyEvents(save, events) {
+export function applyEvents(save, events, now = Date.now()) {
+  const touched = new Set();
   for (const e of events) {
     if (e.kind === 'rate_limited') { save.limits[e.agent] = { at: e.t, until: e.until || e.t + 5 * H }; continue; }
     if (e.kind === 'ok') { const l = save.limits[e.agent]; if (l && e.t > l.at + 1000) delete save.limits[e.agent]; continue; }
     if (e.kind === 'usage') { const u = save.usage[e.agent]; if (!u || e.t >= u.t) save.usage[e.agent] = { t: e.t, pct: e.pct, resetsAt: e.resetsAt }; continue; }
     const b = bed(save, e.project);
+    touched.add(e.project);
     if (e.t >= b.lastT) { b.lastT = e.t; b.lastKind = e.kind; b.agent = e.agent; }
     if (e.kind === 'prompt' && e.t >= (b.promptT || 0)) b.promptT = e.t;
     if (e.echo || !capOk(save, e)) continue;
@@ -58,7 +61,13 @@ export function applyEvents(save, events) {
       }
     }
   }
-  delete save.recount; // one batch: the first scan after loading reads the whole history
+  if (save.recount) {
+    // One batch: the first scan after loading reads the whole history. A bed from inside that window that
+    // the history no longer names was made by older naming (a subfolder, before its repo had git): drop it.
+    const since = now - HISTORY_DAYS * 864e5;
+    for (const [name, b] of Object.entries(save.beds)) if (!touched.has(name) && b.lastT >= since) delete save.beds[name];
+    delete save.recount;
+  }
   const keepHour = Math.floor(Date.now() / H) - 48;
   for (const k of Object.keys(save.caps)) if (+k.split('|').pop() < keepHour) delete save.caps[k];
 }
