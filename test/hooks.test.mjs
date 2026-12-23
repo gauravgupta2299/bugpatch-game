@@ -1,0 +1,129 @@
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
+import { spawnSync } from 'node:child_process';
+import { fileURLToPath } from 'node:url';
+import { paths } from '../src/paths.mjs';
+import { planInstall, applyInstall, removeHooks, hooksStatus, parseTomlStrings } from '../src/hooks/install.mjs';
+
+const ROOT = path.join(path.dirname(fileURLToPath(import.meta.url)), '..');
+const NOTIFY = path.join(ROOT, 'src', 'hooks', 'codex-notify.mjs');
+function setup() {
+  const d = fs.mkdtempSync(path.join(os.tmpdir(), 'bp-hooks-'));
+  const env = { BUGPATCH_HOME: path.join(d, 's'), CLAUDE_CONFIG_DIR: path.join(d, 'c'), CODEX_HOME: path.join(d, 'x') };
+  const P = paths(env);
+  fs.mkdirSync(P.claude, { recursive: true }); fs.mkdirSync(P.codex, { recursive: true });
+  return { d, P, env, settings: path.join(P.claude, 'settings.json'), toml: path.join(P.codex, 'config.toml') };
+}
+const THEIRS = { matcher: '', hooks: [{ type: 'command', command: 'say done' }] };
+const CODEX = 'notify = ["/x/Notify App", "turn-ended"]\nmodel = "y"\n\n[tui]\nnotifications = true\n';
+const install = P => { const plan = planInstall(P); assert.equal(plan.error, undefined); applyInstall(P, plan); return plan; };
+
+test('claude: ours are added next to theirs; reinstall is a no-op; remove keeps theirs', () => {
+  const { P, settings } = setup();
+  fs.writeFileSync(settings, JSON.stringify({ model: 'opus', hooks: { Stop: [THEIRS] } }, null, 2));
+  install(P);
+  const s = JSON.parse(fs.readFileSync(settings, 'utf8'));
+  assert.equal(s.model, 'opus'); assert.equal(s.hooks.Stop.length, 2); assert.deepEqual(s.hooks.Stop[0], THEIRS);
+  for (const [ev, kind] of [['UserPromptSubmit', 'prompt'], ['Stop', 'turn_end'], ['Notification', 'needs_input']]) {
+    const cmd = s.hooks[ev].at(-1).hooks[0].command;
+    assert.match(cmd, /bugpatch\.mjs" emit /); assert.ok(cmd.endsWith(`emit ${kind} --agent claude`), cmd);
+  }
+  const bytes = fs.readFileSync(settings, 'utf8');
+  assert.equal(planInstall(P).changes.length, 0);
+  removeHooks(P);
+  assert.deepEqual(JSON.parse(fs.readFileSync(settings, 'utf8')), { model: 'opus', hooks: { Stop: [THEIRS] } });
+  assert.ok(bytes.length > 0);
+});
+test('claude: a missing settings file is created; broken JSON is refused untouched', () => {
+  const { P, settings } = setup();
+  install(P); assert.ok(JSON.parse(fs.readFileSync(settings, 'utf8')).hooks.Stop);
+  fs.writeFileSync(settings, '{ not json');
+  assert.match(planInstall(P).error, /settings\.json/);
+  assert.equal(fs.readFileSync(settings, 'utf8'), '{ not json');
+});
+test('codex: our notify replaces theirs and remove restores the file byte for byte', () => {
+  const { P, toml } = setup();
+  fs.writeFileSync(toml, CODEX);
+  install(P);
+  const lines = fs.readFileSync(toml, 'utf8').split('\n');
+  assert.match(lines[0], /^notify = \[".*", ".*codex-notify\.mjs"\]$/);
+  assert.equal(lines.slice(1).join('\n'), CODEX.split('\n').slice(1).join('\n'));
+  const orig = JSON.parse(fs.readFileSync(path.join(P.state, 'codex-notify-original.json'), 'utf8'));
+  assert.deepEqual(orig.argv, ['/x/Notify App', 'turn-ended']);
+  assert.equal(planInstall(P).changes.length, 0);
+  removeHooks(P);
+  assert.equal(fs.readFileSync(toml, 'utf8'), CODEX);
+});
+test('codex: with no notify line ours is inserted, and removed cleanly', () => {
+  const { P, toml } = setup();
+  fs.writeFileSync(toml, 'model = "y"\n');
+  install(P);
+  assert.match(fs.readFileSync(toml, 'utf8'), /^notify = /);
+  removeHooks(P);
+  assert.equal(fs.readFileSync(toml, 'utf8'), 'model = "y"\n');
+});
+test('codex: a notify inside a table is not top-level; a multi-line notify is refused', () => {
+  const { P, toml } = setup();
+  fs.writeFileSync(toml, 'model = "y"\n[profiles.x]\nnotify = ["a"]\n');
+  install(P);
+  const t = fs.readFileSync(toml, 'utf8');
+  assert.match(t.split('\n')[0], /^notify = /); assert.match(t, /\[profiles\.x\]\nnotify = \["a"\]/);
+  const m = setup();
+  const multi = 'notify = [\n  "a",\n  "b",\n]\n';
+  fs.writeFileSync(m.toml, multi);
+  assert.match(planInstall(m.P).error, /multi-line/);
+  assert.equal(fs.readFileSync(m.toml, 'utf8'), multi);
+});
+test('backups are written before files change', () => {
+  const { P, settings, toml } = setup();
+  fs.writeFileSync(settings, '{}'); fs.writeFileSync(toml, CODEX);
+  install(P);
+  const b = f => fs.readdirSync(path.dirname(f)).filter(n => n.startsWith(path.basename(f) + '.bugpatch-backup-'));
+  assert.equal(b(settings).length, 1); assert.equal(b(toml).length, 1);
+  assert.equal(fs.readFileSync(path.join(P.codex, b(toml)[0]), 'utf8'), CODEX);
+});
+test('hooksStatus reports each agent', () => {
+  const { P, toml } = setup();
+  assert.match(hooksStatus(P), /claude: not installed/);
+  fs.writeFileSync(toml, CODEX); install(P);
+  assert.match(hooksStatus(P), /claude: installed/); assert.match(hooksStatus(P), /codex: installed/);
+});
+test('TOML string arrays parse both quote styles and escapes', () => {
+  assert.deepEqual(parseTomlStrings(`["/a b", 'c\\d', "e\\"f"]`), ['/a b', 'c\\d', 'e"f']);
+});
+test('codex-notify records turn_end and chains to the original notifier', () => {
+  const { d, P, env } = setup();
+  const out = path.join(d, 'out.txt');
+  fs.mkdirSync(P.state, { recursive: true });
+  fs.writeFileSync(path.join(P.state, 'codex-notify-original.json'), JSON.stringify({ line: 'x', argv: [process.execPath, '-e', "require('fs').writeFileSync(process.env.OUT, process.argv.at(-1))"] }));
+  const payload = JSON.stringify({ type: 'agent-turn-complete', cwd: '/tmp/r' });
+  const r = spawnSync(process.execPath, [NOTIFY, payload], { env: { ...process.env, ...env, OUT: out }, encoding: 'utf8' });
+  assert.equal(r.status, 0); assert.equal(r.stdout, '');
+  const ev = JSON.parse(fs.readFileSync(P.events, 'utf8').trim());
+  assert.equal(ev.kind, 'turn_end'); assert.equal(ev.agent, 'codex'); assert.equal(ev.project, 'r');
+  for (let i = 0; i < 100 && !fs.existsSync(out); i++) spawnSync('sleep', ['0.05']);
+  assert.equal(fs.readFileSync(out, 'utf8'), payload);
+});
+test('codex-notify never fails, even on garbage', () => {
+  const { env } = setup();
+  const r = spawnSync(process.execPath, [NOTIFY, 'not json'], { env: { ...process.env, ...env }, encoding: 'utf8' });
+  assert.equal(r.status, 0);
+});
+test('hooks use a stable node path from PATH when it is the same binary', async () => {
+  const { stableNode } = await import('../src/hooks/install.mjs');
+  const d = fs.mkdtempSync(path.join(os.tmpdir(), 'bp-node-'));
+  const real = path.join(d, 'Cellar', 'node', '9.9.9', 'bin', 'node'), stable = path.join(d, 'bin', 'node');
+  fs.mkdirSync(path.dirname(real), { recursive: true }); fs.mkdirSync(path.dirname(stable), { recursive: true });
+  fs.writeFileSync(real, ''); fs.chmodSync(real, 0o755); fs.symlinkSync(real, stable);
+  assert.equal(stableNode(real, [path.join(d, 'nope'), path.dirname(stable)].join(path.delimiter)), stable);
+  assert.equal(stableNode(real, '/definitely/not'), real);
+});
+test('installing from a temporary npx cache is refused', () => {
+  const { P, settings } = setup();
+  const plan = planInstall(P, { bin: '/Users/me/.npm/_npx/abc123/node_modules/bugpatch/bin/bugpatch.mjs' });
+  assert.match(plan.error, /npm i -g bugpatch/);
+  assert.equal(fs.existsSync(settings), false);
+});

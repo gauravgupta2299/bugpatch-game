@@ -1,0 +1,178 @@
+// `bugpatch hooks install|remove|status`: optional live hooks so a run pauses the moment an agent finishes.
+// Every change is backed up, shown as a diff, and reversible byte for byte.
+import fs from 'node:fs';
+import path from 'node:path';
+import readline from 'node:readline';
+import { fileURLToPath } from 'node:url';
+
+const HERE = path.dirname(fileURLToPath(import.meta.url));
+export const BIN = path.resolve(HERE, '..', '..', 'bin', 'bugpatch.mjs');
+export const NOTIFY = path.join(HERE, 'codex-notify.mjs');
+const MARK = 'bugpatch.mjs" emit';
+const CLAUDE_HOOKS = [['UserPromptSubmit', 'prompt'], ['Stop', 'turn_end'], ['Notification', 'needs_input']];
+
+const files = P => ({ settings: path.join(P.claude, 'settings.json'), toml: path.join(P.codex, 'config.toml'), orig: path.join(P.state, 'codex-notify-original.json') });
+const read = f => { try { return fs.readFileSync(f, 'utf8'); } catch { return null; } };
+// Prefer a PATH entry (e.g. /opt/homebrew/bin/node) over a versioned install path that breaks on upgrade.
+export function stableNode(execPath = process.execPath, pathEnv = process.env.PATH || '') {
+  let real; try { real = fs.realpathSync(execPath); } catch { return execPath; }
+  for (const d of pathEnv.split(path.delimiter)) {
+    if (!d) continue;
+    for (const name of process.platform === 'win32' ? ['node.exe'] : ['node']) {
+      const c = path.join(d, name);
+      try { if (fs.realpathSync(c) === real) return c; } catch { }
+    }
+  }
+  return execPath;
+}
+const stamp = (d = new Date()) => d.toISOString().replace(/[-:T]/g, '').slice(0, 14);
+
+// TOML array of strings → JS strings (basic "..." with JSON-style escapes, literal '...').
+export function parseTomlStrings(s) {
+  const out = [], re = /"((?:[^"\\]|\\.)*)"|'([^']*)'/g;
+  let m;
+  while ((m = re.exec(s))) out.push(m[2] !== undefined ? m[2] : JSON.parse(`"${m[1]}"`));
+  return out;
+}
+
+function claudePlan(P, node, bin) {
+  const f = files(P).settings, before = read(f);
+  let s = {};
+  if (before !== null && before.trim()) {
+    try { s = JSON.parse(before); } catch { return { error: `${f} is not valid JSON; fix it first (nothing was changed)` }; }
+    if (!s || typeof s !== 'object' || Array.isArray(s)) return { error: `${f} is not a JSON object (nothing was changed)` };
+  }
+  s.hooks = s.hooks && typeof s.hooks === 'object' ? s.hooks : {};
+  let added = 0;
+  for (const [ev, kind] of CLAUDE_HOOKS) {
+    const list = Array.isArray(s.hooks[ev]) ? s.hooks[ev] : (s.hooks[ev] = []);
+    if (JSON.stringify(list).includes(MARK.replace(/"/g, '\\"'))) continue;
+    list.push({ hooks: [{ type: 'command', command: `"${node}" "${bin}" emit ${kind} --agent claude` }] });
+    added++;
+  }
+  if (!added) return { change: null };
+  return { change: { file: f, label: 'Claude Code hooks', before: before ?? '', after: JSON.stringify(s, null, 2) + '\n' } };
+}
+
+function topLevelNotify(lines) {
+  for (let i = 0; i < lines.length; i++) {
+    if (/^\s*\[/.test(lines[i])) return -1;
+    if (/^\s*notify\s*=/.test(lines[i])) return i;
+  }
+  return -1;
+}
+
+function codexPlan(P, node) {
+  const f = files(P).toml, before = read(f);
+  if (before === null) return { change: null, skipped: 'no Codex config found' };
+  const lines = before.split('\n'), i = topLevelNotify(lines);
+  const ours = `notify = [${JSON.stringify(node)}, ${JSON.stringify(NOTIFY)}]`;
+  if (i >= 0) {
+    if (lines[i].includes('codex-notify.mjs')) return { change: null };
+    const value = lines[i].slice(lines[i].indexOf('=') + 1).trim();
+    if (value.startsWith('[') && !/\]\s*(#.*)?\r?$/.test(value)) return { error: `${f} has a multi-line notify setting; bugpatch won't edit it. Add bugpatch by hand (see docs/ADAPTERS.md).` };
+    const after = [...lines.slice(0, i), ours, ...lines.slice(i + 1)].join('\n');
+    return { change: { file: f, label: 'Codex notify', before, after }, original: { line: lines[i], argv: parseTomlStrings(value) } };
+  }
+  return { change: { file: f, label: 'Codex notify', before, after: `${ours}\n${before}` }, original: { line: null, argv: [] } };
+}
+
+export function planInstall(P, { node = stableNode(), bin = BIN } = {}) {
+  if (/[\\/]_npx[\\/]/.test(bin)) return { error: 'bugpatch is running from a temporary npx cache, so hooks would break when it is cleaned. Install it first: npm i -g bugpatch', changes: [] };
+  const c = claudePlan(P, node, bin), x = codexPlan(P, node);
+  const error = c.error || x.error;
+  if (error) return { error, changes: [] };
+  return { changes: [c.change, x.change].filter(Boolean), codexOriginal: x.original || null, notes: x.skipped ? [x.skipped] : [] };
+}
+
+function writeWithBackup(file, before, after) {
+  fs.mkdirSync(path.dirname(file), { recursive: true });
+  if (before) fs.writeFileSync(`${file}.bugpatch-backup-${stamp()}`, before);
+  const tmp = `${file}.${process.pid}.tmp`;
+  fs.writeFileSync(tmp, after); fs.renameSync(tmp, file);
+}
+
+export function applyInstall(P, plan) {
+  for (const c of plan.changes) {
+    if (c.label === 'Codex notify' && plan.codexOriginal) { fs.mkdirSync(P.state, { recursive: true }); fs.writeFileSync(files(P).orig, JSON.stringify(plan.codexOriginal, null, 2)); }
+    writeWithBackup(c.file, c.before, c.after);
+  }
+}
+
+export function planRemove(P) {
+  const F = files(P), changes = [];
+  const before = read(F.settings);
+  if (before && before.includes(MARK.replace(/"/g, '\\"'))) {
+    try {
+      const s = JSON.parse(before);
+      for (const [ev] of CLAUDE_HOOKS) {
+        if (!Array.isArray(s.hooks?.[ev])) continue;
+        s.hooks[ev] = s.hooks[ev].filter(e => !JSON.stringify(e).includes(MARK.replace(/"/g, '\\"')));
+        if (!s.hooks[ev].length) delete s.hooks[ev];
+      }
+      if (s.hooks && !Object.keys(s.hooks).length) delete s.hooks;
+      changes.push({ file: F.settings, label: 'Claude Code hooks', before, after: JSON.stringify(s, null, 2) + '\n' });
+    } catch { }
+  }
+  const t = read(F.toml);
+  if (t) {
+    const lines = t.split('\n'), i = topLevelNotify(lines);
+    if (i >= 0 && lines[i].includes('codex-notify.mjs')) {
+      let orig = { line: null };
+      try { orig = JSON.parse(fs.readFileSync(F.orig, 'utf8')); } catch { }
+      const rest = orig.line == null ? [...lines.slice(0, i), ...lines.slice(i + 1)] : [...lines.slice(0, i), orig.line, ...lines.slice(i + 1)];
+      changes.push({ file: F.toml, label: 'Codex notify', before: t, after: rest.join('\n') });
+    }
+  }
+  return { changes };
+}
+
+export function removeHooks(P) {
+  const plan = planRemove(P);
+  for (const c of plan.changes) writeWithBackup(c.file, c.before, c.after);
+  if (plan.changes.some(c => c.label === 'Codex notify')) try { fs.unlinkSync(files(P).orig); } catch { }
+  return plan;
+}
+
+export function hooksStatus(P) {
+  const F = files(P), s = read(F.settings), t = read(F.toml);
+  const claude = s && s.includes(MARK.replace(/"/g, '\\"')) ? 'installed' : 'not installed';
+  const codex = t == null ? 'no config' : t.includes('codex-notify.mjs') ? 'installed' : 'not installed';
+  return `claude: ${claude} · codex: ${codex}`;
+}
+
+// Minimal line diff (LCS) for the preview.
+export function diff(a, b) {
+  const A = a.split('\n'), B = b.split('\n'), n = A.length, m = B.length;
+  const L = Array.from({ length: n + 1 }, () => new Int32Array(m + 1));
+  for (let i = n - 1; i >= 0; i--) for (let j = m - 1; j >= 0; j--) L[i][j] = A[i] === B[j] ? L[i + 1][j + 1] + 1 : Math.max(L[i + 1][j], L[i][j + 1]);
+  const out = [];
+  let i = 0, j = 0;
+  while (i < n || j < m) {
+    if (i < n && j < m && A[i] === B[j]) { i++; j++; continue; }
+    if (j < m && (i >= n || L[i][j + 1] >= L[i + 1][j])) out.push(`+ ${B[j++]}`);
+    else out.push(`- ${A[i++]}`);
+  }
+  return out.join('\n');
+}
+
+const ask = q => new Promise(ok => { const rl = readline.createInterface({ input: process.stdin, output: process.stdout }); rl.question(q, a => { rl.close(); ok(/^y(es)?$/i.test(a.trim())); }); });
+
+export async function hooksCommand(P, pos, flags) {
+  const sub = pos[0] || 'status';
+  if (sub === 'status') { console.log(hooksStatus(P)); return 0; }
+  if (sub !== 'install' && sub !== 'remove') { console.error('usage: bugpatch hooks install|remove|status [--yes] [--dry-run]'); return 2; }
+  const plan = sub === 'install' ? planInstall(P) : planRemove(P);
+  if (plan.error) { console.error(`bugpatch: ${plan.error}`); return 1; }
+  for (const n of plan.notes || []) console.log(`(${n})`);
+  if (!plan.changes.length) { console.log(sub === 'install' ? 'hooks are already installed.' : 'no bugpatch hooks found.'); return 0; }
+  for (const c of plan.changes) console.log(`\n${c.label}: ${c.file}\n${diff(c.before, c.after)}`);
+  if (flags['dry-run']) { console.log('\n(dry run: nothing was changed)'); return 0; }
+  if (!flags.yes) {
+    if (!process.stdin.isTTY) { console.log('\nre-run with --yes to apply.'); return 1; }
+    if (!(await ask('\napply these changes? backups are written next to each file. [y/N] '))) { console.log('nothing was changed.'); return 0; }
+  }
+  if (sub === 'install') applyInstall(P, plan); else removeHooks(P);
+  console.log(sub === 'install' ? '\ndone. Your next agent turn will pause bugpatch the moment it ends. Undo: bugpatch hooks remove' : '\nremoved. Everything else was left as it was.');
+  return 0;
+}
