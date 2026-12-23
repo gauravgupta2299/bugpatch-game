@@ -2,34 +2,48 @@
   "name": "bugpatch",
   "version": "0.1.0",
   "description": "An endless garden flyer for your terminal (and browser) that your coding agent grows. Play while Claude Code, Codex & co. work, or while you wait for tokens.",
+  "keywords": [
+    "agentic-coding",
+    "ai-agents",
+    "ascii-art",
+    "claude-code",
+    "cli",
+    "codex",
+    "developer-tools",
+    "game",
+    "pixel-art",
+    "statusline",
+    "terminal",
+    "tmux",
+    "tui"
+  ],
+  "homepage": "https://github.com/gauravgupta2299/bugpatch-game#readme",
+  "bugs": {
+    "url": "https://github.com/gauravgupta2299/bugpatch-game/issues"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/gauravgupta2299/bugpatch-game.git"
+  },
+  "license": "Apache-2.0",
   "type": "module",
   "bin": {
     "bugpatch": "bin/bugpatch.mjs"
   },
-  "engines": {
-    "node": ">=18"
-  },
-  "license": "MIT",
-  "scripts": {
-    "test": "node --test",
-    "soak": "node scripts/soak.mjs 30"
-  },
-  "keywords": [
-    "terminal",
-    "game",
-    "claude-code",
-    "codex",
-    "cli",
-    "ai-agents"
-  ],
-  "repository": {
-    "type": "git",
-    "url": "https://github.com/gauravgupta2299/bugpatch-game.git"
-  },
+  "man": "./man/bugpatch.1",
   "files": [
     "bin",
     "src",
+    "man",
     "README.md",
-    "LICENSE"
-  ]
+    "LICENSE",
+    "NOTICE"
+  ],
+  "engines": {
+    "node": ">=18"
+  },
+  "scripts": {
+    "test": "node --test",
+    "soak": "node scripts/soak.mjs 30"
+  }
 }

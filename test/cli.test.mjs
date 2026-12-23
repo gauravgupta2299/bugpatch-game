@@ -89,3 +89,32 @@ test('a window that does not own the save refuses to harvest instead of faking i
   assert.match(harvestAction(s, false), /another bugpatch window/); assert.equal(s.nectar, 0);
   assert.match(harvestAction(s, true), /harvested 1/); assert.equal(s.nectar, 5);
 });
+test('--version, -v and version print the package version', () => {
+  const { run } = sandbox();
+  const v = JSON.parse(fs.readFileSync(path.join(ROOT, 'package.json'), 'utf8')).version;
+  for (const a of ['--version', '-v', 'version']) { const r = run(a); assert.equal(r.status, 0); assert.equal(r.stdout.trim(), `bugpatch ${v}`); }
+});
+test('help, -h and --help print usage; help <command> explains that command', () => {
+  const { run } = sandbox();
+  for (const a of [['help'], ['-h'], ['--help']]) { const r = run(...a); assert.equal(r.status, 0); assert.match(r.stdout, /usage:/); }
+  for (const c of ['play', 'web', 'pane', 'status', 'emit', 'hooks', 'remind', 'doctor', 'config', 'snapshot']) {
+    const a = run('help', c), b = run(c, '--help');
+    assert.equal(a.status, 0, c); assert.match(a.stdout, new RegExp(`bugpatch ${c}`)); assert.match(a.stdout, /examples?:/i, c);
+    assert.equal(b.stdout, a.stdout, `${c} --help`);
+  }
+  assert.equal(run('help', 'nope').status, 2);
+});
+test('emit --help prints help but records nothing', () => {
+  const { env, run } = sandbox();
+  assert.match(run('emit', '--help').stdout, /bugpatch emit/);
+  assert.equal(fs.existsSync(path.join(env.BUGPATCH_HOME, 'events.jsonl')), false);
+});
+test('the man page is shipped, lint-clean and covers every command', () => {
+  const pkg = JSON.parse(fs.readFileSync(path.join(ROOT, 'package.json'), 'utf8'));
+  assert.ok(pkg.files.includes('man')); assert.equal(pkg.man, './man/bugpatch.1');
+  const man = fs.readFileSync(path.join(ROOT, 'man', 'bugpatch.1'), 'utf8');
+  assert.match(man, new RegExp(`\\.TH BUGPATCH 1 .*${pkg.version}`));
+  for (const c of ['play', 'web', 'pane', 'status', 'emit', 'hooks', 'remind', 'doctor', 'config', 'snapshot', 'help']) assert.match(man, new RegExp(`^\\.B(?:R)? ${c}\\b`, 'm'), c);
+  const lint = spawnSync('mandoc', ['-T', 'lint', '-W', 'warning', path.join(ROOT, 'man', 'bugpatch.1')], { encoding: 'utf8' });
+  if (!lint.error) assert.equal(lint.stdout + lint.stderr, '', 'mandoc lint');
+});

@@ -1,0 +1,45 @@
+name: ci
+on:
+  push:
+    branches: [main, 'feat/**']
+  pull_request:
+permissions:
+  contents: read
+jobs:
+  test:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, macos-latest]
+        node: [18, 20, 22]
+        include:
+          - os: windows-latest
+            node: 22
+            experimental: true
+    runs-on: ${{ matrix.os }}
+    continue-on-error: ${{ matrix.experimental == true }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: ${{ matrix.node }}
+      - run: npm test
+      - run: npm run soak
+      - run: node bin/bugpatch.mjs --version
+      - run: node bin/bugpatch.mjs snapshot --screen=play --size=100x30 --color=none
+  package:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: npm package contents
+        run: npm pack --dry-run
+      - name: build and install the .deb
+        run: |
+          ./scripts/build-deb.sh
+          sudo apt-get install -y ./dist/bugpatch_*_all.deb
+          bugpatch --version
+          man -w bugpatch
+          BUGPATCH_HOME=$(mktemp -d) bugpatch status --line

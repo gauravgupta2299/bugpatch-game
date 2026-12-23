@@ -1,5 +1,12 @@
 # Changelog
 
+## Unreleased
+
+- License is now Apache-2.0 (was MIT); added NOTICE, CONTRIBUTING, CODE_OF_CONDUCT, SECURITY, issue/PR templates, CI and release workflows.
+- `bugpatch help <command>`, `<command> --help`, `-h`, `--version` / `-v`, and a man page (`man bugpatch`).
+- Packaging: Homebrew formula (tap), `.deb` build for apt, npm metadata.
+- docs/TODO.md with known issues and planned features.
+
 ## 0.1.0 (2026-12-23)
 
 First release.

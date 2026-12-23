@@ -1,32 +1,25 @@
 #!/usr/bin/env node
 import { parseArgs } from '../src/args.mjs';
 import { paths } from '../src/paths.mjs';
+import { USAGE, HELP } from '../src/cli/help.mjs';
+import { readFileSync } from 'node:fs';
 
-const USAGE = `bugpatch: an endless garden flyer your coding agent grows
 
-usage:
-  bugpatch                 open the garden (default)
-  bugpatch play            jump straight into a run
-  bugpatch web             play in your browser (local server, same save)
-  bugpatch pane            open in a split pane (tmux / Zellij)
-  bugpatch status --line   one-line status for statuslines and prompts
-  bugpatch emit <kind>     record an event: prompt edit test_pass test_fail commit
-                           turn_end needs_input rate_limited [--agent a] [--project p] [--minutes n]
-  bugpatch hooks install   add live hooks (Claude Code, Codex) with backup + diff [--yes] [--dry-run]
-  bugpatch hooks remove    restore exactly what was there
-  bugpatch remind          wait for dawn (tokens back), notify, exit
-  bugpatch doctor          what bugpatch detected about your setup
-  bugpatch config [k v]    sound|bell|autoFocus on|off · ui terminal|web
-  bugpatch snapshot        print one frame (--screen=garden|night|select|play|over --size=WxH)
-
-flags: --color=truecolor|256|16|none  --ascii  --mute  --demo-night  --terminal  --help
-`;
-
-const { cmd, pos, flags } = parseArgs(process.argv.slice(2));
+const argv = process.argv.slice(2);
+const { cmd, pos, flags } = parseArgs(argv.map(a => (a === '-h' ? '--help' : a === '-v' ? '--version' : a)));
 const P = paths();
 
 async function main() {
-  if (flags.help || cmd === 'help') { process.stdout.write(USAGE); return 0; }
+  if (flags.version || cmd === 'version') {
+    const { version } = JSON.parse(readFileSync(new URL('../package.json', import.meta.url), 'utf8'));
+    console.log(`bugpatch ${version}`); return 0;
+  }
+  if (cmd === 'help' || flags.help) {
+    const topic = cmd === 'help' ? pos[0] : cmd;
+    if (!topic || topic === 'garden') { process.stdout.write(USAGE); return 0; }
+    if (HELP[topic]) { process.stdout.write(HELP[topic]); return 0; }
+    process.stderr.write(`bugpatch: no help for "${topic}"\n\n${USAGE}`); return 2;
+  }
   if (cmd === 'emit') { (await import('../src/cli/commands.mjs')).emit(P, pos, flags); return 0; }
   const C = await import('../src/cli/commands.mjs');
   switch (cmd) {

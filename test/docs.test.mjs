@@ -8,7 +8,7 @@ const ROOT = path.join(path.dirname(fileURLToPath(import.meta.url)), '..');
 const read = f => fs.readFileSync(path.join(ROOT, f), 'utf8');
 
 test('every command in the usage text is in the README commands table', () => {
-  const usage = read('bin/bugpatch.mjs');
+  const usage = read('src/cli/help.mjs');
   const cmds = [...usage.matchAll(/^ {2}bugpatch ([a-z]+(?: [a-z]+)?)/gm)].map(m => m[1].split(' ')[0]);
   assert.ok(cmds.length >= 10, String(cmds));
   const readme = read('README.md');

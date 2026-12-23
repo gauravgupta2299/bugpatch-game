@@ -1,6 +1,18 @@
+<div align="center">
+
 # 🌱 bugpatch
 
 **A tiny endless flyer for the minutes your coding agent is busy, or the hours your tokens are gone.**
+
+[![npm](https://img.shields.io/npm/v/bugpatch?color=56d364)](https://www.npmjs.com/package/bugpatch)
+[![CI](https://github.com/gauravgupta2299/bugpatch-game/actions/workflows/ci.yml/badge.svg)](https://github.com/gauravgupta2299/bugpatch-game/actions/workflows/ci.yml)
+[![License: Apache-2.0](https://img.shields.io/badge/license-Apache--2.0-blue)](LICENSE)
+![Node 18+](https://img.shields.io/badge/node-%E2%89%A518-339933)
+![Zero dependencies](https://img.shields.io/badge/dependencies-0-success)
+
+[Install](#install) · [Use it with your agent](#use-it-with-your-agent) · [The game](#the-game) · [Commands](#commands) · [Contributing](CONTRIBUTING.md)
+
+</div>
 
 Your agent's real work grows a pixel garden: every prompt plants a seed, edits water it, passing tests bring sun, and commits make it bloom. While you wait, fly a dragonfly, hummingbird or bat through that garden in an endless side-scroller. When your agent finishes or needs you, the game pauses and tells you. When you hit your usage limit, night falls with a countdown to dawn, when your tokens come back.
 
@@ -18,12 +30,17 @@ It runs in your terminal (any terminal, over SSH, in tmux) or in your browser. Z
 
 ## Install
 
-Needs Node.js 18 or newer.
+Everything needs Node.js 18 or newer (`node --version`). bugpatch itself has no dependencies.
 
-```sh
-npx bugpatch            # try it
-npm i -g bugpatch       # keep it (needed for hooks)
-```
+| How | Command | Notes |
+|---|---|---|
+| **npx** (try it, nothing installed) | `npx bugpatch` | Hooks need a permanent install |
+| **npm** | `npm i -g bugpatch` | Also works with `pnpm add -g` and `bun add -g` |
+| **Homebrew** (macOS / Linux) | `brew install gauravgupta2299/bugpatch/bugpatch` | Installs Node for you, plus `man bugpatch` |
+| **Debian / Ubuntu** (.deb) | download `bugpatch_<version>_all.deb` from [Releases](https://github.com/gauravgupta2299/bugpatch-game/releases), then `sudo apt install ./bugpatch_*_all.deb` | Needs Node 18+ from your distro or [NodeSource](https://github.com/nodesource/distributions) |
+| **From source** | `git clone https://github.com/gauravgupta2299/bugpatch-game && cd bugpatch-game && npm link` | For hacking on it |
+
+Check it worked: `bugpatch --version`, then `bugpatch doctor`.
 
 ## Quick start
 
@@ -33,6 +50,54 @@ npm i -g bugpatch       # keep it (needed for hooks)
 4. Optional: `bugpatch hooks install` makes that pause instant (otherwise it notices within a couple of seconds from the logs).
 
 Works out of the box with **Claude Code** and **Codex** (it reads their session logs). Any other tool or script can join in with `bugpatch emit` (see [docs/ADAPTERS.md](docs/ADAPTERS.md)).
+
+## Use it with your agent
+
+bugpatch runs **beside** your agent, not inside it: agent tools like Claude Code's `!` run commands without a keyboard, so the game needs its own pane. It finds Claude Code and Codex on its own by reading their logs (read-only), so there's nothing to configure.
+
+**1. Open a pane next to the agent**
+
+| Where you run your agent | How to get a second pane |
+|---|---|
+| tmux / Zellij | `bugpatch pane` splits for you (or tmux `Ctrl-b %`) |
+| iTerm2 / Ghostty (macOS) | `Cmd+D`, then run `bugpatch` |
+| WezTerm | `Ctrl+Shift+Alt+%` |
+| Windows Terminal | `Alt+Shift+D` |
+| VS Code / Cursor / Windsurf terminal | the split-terminal button |
+| No splits at all | `bugpatch web` and play in a browser tab |
+
+**2. Optional: instant pause.** Without hooks, bugpatch notices within about 2 seconds that your agent finished. With hooks it's immediate:
+
+```sh
+bugpatch hooks install --dry-run   # see exactly what would change
+bugpatch hooks install             # Claude Code + Codex, with backups
+```
+
+**3. Optional: a status line**
+
+```jsonc
+// Claude Code: ~/.claude/settings.json
+"statusLine": { "type": "command", "command": "bugpatch status --line" }
+```
+
+```sh
+# tmux: ~/.tmux.conf
+set -g status-right '#(bugpatch status --line)'
+```
+
+Starship / powerlevel10k: add a custom segment that runs `bugpatch status --line`.
+
+**Other agents** (Aider, Gemini CLI, OpenCode, your own scripts) can feed the garden with one-line events:
+
+```sh
+bugpatch emit prompt --agent aider       # a seed
+bugpatch emit commit --agent aider       # a bloom
+bugpatch emit turn_end --agent aider     # pauses the run
+```
+
+Recipes for each tool are in [docs/ADAPTERS.md](docs/ADAPTERS.md).
+
+**When you hit your usage limit,** night falls with a countdown to the reset time it read from your agent. Close bugpatch if you like: `bugpatch remind` sends one desktop notification when your tokens are back.
 
 ## Terminal or browser?
 
@@ -84,8 +149,11 @@ Terminals can't play audio, so bugpatch writes tiny synthesized WAV effects to i
 | `bugpatch doctor` | What bugpatch detected: terminal, colour, unicode, sound, logs, hooks |
 | `bugpatch config [key value]` | `sound` / `bell` / `autoFocus` `on|off`, `ui terminal|web` |
 | `bugpatch snapshot` | Print one frame (`--screen=garden|night|select|play|over --size=WxH`) |
+| `bugpatch help [command]` | Usage, or details and examples for one command (same as `bugpatch <command> --help`) |
 
-Flags: `--color=truecolor|256|16|none`, `--ascii`, `--mute`, `--demo-night`, `--terminal` (ignore `ui web` once).
+Flags: `--color=truecolor|256|16|none`, `--ascii`, `--mute`, `--demo-night`, `--terminal` (ignore `ui web` once), `-h` / `--help`, `-v` / `--version`.
+
+The full manual is in `man bugpatch` (installed by npm -g, Homebrew and the .deb; from a clone: `man ./man/bugpatch.1`).
 
 ## Works with your setup
 
@@ -110,16 +178,25 @@ Flags: `--color=truecolor|256|16|none`, `--ascii`, `--mute`, `--demo-night`, `--
 ## Uninstall
 
 ```sh
-bugpatch hooks remove        # if you installed hooks
-npm rm -g bugpatch
-rm -rf ~/.local/state/bugpatch
+bugpatch hooks remove          # first, if you installed hooks
+npm rm -g bugpatch             # or: brew uninstall bugpatch / sudo apt remove bugpatch
+rm -rf ~/.local/state/bugpatch # your garden and settings
 ```
 
 ## More
 
 - [docs/TROUBLESHOOTING.md](docs/TROUBLESHOOTING.md): no beds, no sound, notifications, SSH, Windows, resetting
-- [docs/ADAPTERS.md](docs/ADAPTERS.md): the event format, and how to connect Aider, Gemini CLI or your own scripts
+- [docs/ADAPTERS.md](docs/ADAPTERS.md): the event format, and connecting Aider, Gemini CLI or your own scripts
 - [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md): how it's built
+- [docs/TODO.md](docs/TODO.md): known issues and what's planned
 - [CHANGELOG.md](CHANGELOG.md)
 
-MIT licensed.
+## Contributing
+
+Bug reports, adapters for more agents, art, sounds and fixes are welcome. Start with [CONTRIBUTING.md](CONTRIBUTING.md); [docs/TODO.md](docs/TODO.md) has issues marked **good first issue**. Please follow the [Code of Conduct](CODE_OF_CONDUCT.md), and report security problems privately ([SECURITY.md](SECURITY.md)).
+
+## License
+
+[Apache License 2.0](LICENSE). See [NOTICE](NOTICE).
+
+bugpatch is an independent project, not affiliated with Anthropic, OpenAI or any other agent vendor.

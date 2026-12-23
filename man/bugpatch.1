@@ -1,0 +1,214 @@
+.TH BUGPATCH 1 2026-12-23 "bugpatch 0.1.0" "User Commands"
+.SH NAME
+bugpatch \- an endless garden flyer your coding agent grows
+.SH SYNOPSIS
+.B bugpatch
+.RI [ command ]
+.RI [ options ]
+.SH DESCRIPTION
+.B bugpatch
+is a small game for the time your coding agent is busy, or the hours your usage
+limit is used up.
+It reads the session logs of Claude Code and Codex (read\-only) and turns your
+agent's work into a pixel garden: prompts plant seeds, edits water them, passing
+tests bring sun and commits make them bloom.
+Fly a dragonfly, hummingbird or bat through that garden in an endless
+side\-scroller.
+The run pauses when your agent finishes or needs input.
+When you hit a usage limit, night falls with a countdown to the reset.
+.PP
+It runs in any terminal (also over SSH and in tmux, screen or Zellij) or in a
+browser, has no dependencies and never uses the network.
+.SH COMMANDS
+.TP
+.B bugpatch
+Open the garden (the default).
+.TP
+.B play
+Go straight to choosing a guardian and start a run.
+.TP
+.B web
+Play in the browser: starts a server on 127.0.0.1 with a one\-time token.
+Options:
+.B \-\-port
+.IR N ,
+.BR \-\-no\-open .
+.TP
+.B pane
+Open bugpatch in a split pane (tmux or Zellij).
+.TP
+.B status
+Print a one\-line status (use
+.BR \-\-line )
+for statuslines and prompt themes.
+.TP
+.BR emit " \fIkind\fR"
+Record an event for tools bugpatch cannot read logs for.
+Kinds: prompt, edit, test_pass, test_fail, commit, turn_end, needs_input,
+rate_limited.
+Options:
+.B \-\-agent
+.IR name ,
+.B \-\-project
+.IR name ,
+.B \-\-minutes
+.IR n .
+Prints nothing and always exits 0.
+.TP
+.BR hooks " install|remove|status"
+Add or remove optional live hooks for Claude Code and Codex.
+Shows a diff and writes a backup first;
+.B remove
+restores the files exactly.
+Options:
+.BR \-\-dry\-run ,
+.BR \-\-yes .
+.TP
+.B remind
+Wait in the background until the usage limit resets, send one desktop
+notification and exit.
+.TP
+.B doctor
+Report the detected terminal, colours, unicode, multiplexer, SSH, sound player,
+log folders, hooks and state.
+.TP
+.BR config " [\fIkey value\fR]"
+Show or change settings:
+.BR sound ,
+.BR bell ,
+.B autoFocus
+.RB ( on | off ),
+.B ui
+.RB ( terminal | web ).
+.TP
+.B snapshot
+Print one frame and exit.
+Options:
+.BR \-\-screen =garden|night|select|play|over,
+.BR \-\-size = WxH ,
+.BR \-\-char = n ,
+.BR \-\-ppm = file .
+.TP
+.BR help " [\fIcommand\fR]"
+Show usage, or details and examples for one command (also
+.IB command " \-\-help" ).
+.SH OPTIONS
+.TP
+.BR \-\-color = truecolor|256|16|none
+Force a colour tier.
+.TP
+.B \-\-ascii
+Draw with ASCII characters instead of half\-block pixels.
+.TP
+.B \-\-mute
+No sound for this session.
+.TP
+.B \-\-demo\-night
+Preview night (the rate\-limit screen).
+.TP
+.B \-\-terminal
+Open the terminal version even if
+.B ui
+is set to
+.BR web .
+.TP
+.BR \-h ", " \-\-help
+Show help.
+.TP
+.BR \-v ", " \-\-version
+Show the version.
+.SH KEYS
+.TP
+Garden
+.B b
+play,
+.B h
+harvest,
+.B Tab
+more beds,
+.B n
+preview night,
+.B m
+sound,
+.B q
+quit.
+.TP
+Run
+Arrows, WASD or hjkl to fly,
+.B Space
+for your guardian's ability,
+.B p
+pause,
+.B m
+sound,
+.B q
+end the run.
+.SH ENVIRONMENT
+.TP
+.B BUGPATCH_HOME
+Where bugpatch keeps its save, settings and event file.
+Default:
+.I $XDG_STATE_HOME/bugpatch
+or
+.IR ~/.local/state/bugpatch ;
+on Windows
+.IR %LOCALAPPDATA%\(rsbugpatch .
+.TP
+.B CLAUDE_CONFIG_DIR
+Claude Code's folder (default
+.IR ~/.claude ).
+.TP
+.B CODEX_HOME
+Codex's folder (default
+.IR ~/.codex ).
+.TP
+.B NO_COLOR
+Draw without colour.
+.SH FILES
+.TP
+.I save.json
+The garden, scores and log read positions.
+.TP
+.I config.json
+Settings changed with
+.BR "bugpatch config" .
+.TP
+.I events.jsonl
+Events from
+.B bugpatch emit
+and hooks.
+.TP
+.I sounds/
+Generated sound effects.
+.SH PRIVACY
+Agent logs are only read, never changed.
+bugpatch keeps timestamps, agent names, project folder names, the kind of each
+action and rate\-limit reset times.
+It never stores prompts, code, file paths or commands, and never uses the
+network.
+.SH EXAMPLES
+Open bugpatch next to your agent in tmux:
+.PP
+.RS
+bugpatch pane
+.RE
+.PP
+Show the garden in Claude Code's statusline (in
+.IR settings.json ):
+.PP
+.RS
+"statusLine": {"type": "command", "command": "bugpatch status \-\-line"}
+.RE
+.PP
+Tell bugpatch about another agent:
+.PP
+.RS
+bugpatch emit prompt \-\-agent aider
+.RE
+.SH SEE ALSO
+.BR tmux (1),
+.BR node (1)
+.PP
+https://github.com/gauravgupta2299/bugpatch\-game
+.SH LICENSE
+Apache License 2.0.
