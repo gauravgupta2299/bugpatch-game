@@ -164,7 +164,11 @@ jobs:
           mkdir -p site/apt && cp dist/*.deb site/apt/
           cd site/apt
           dpkg-scanpackages --multiversion . /dev/null > Packages && gzip -k9 Packages
-          apt-ftparchive -o APT::FTPArchive::Release::Origin=bugpatch -o APT::FTPArchive::Release::Label=bugpatch release . > Release
+          # The Release index apt reads (written here: apt-ftparchive is no longer on the runner image).
+          {
+            echo "Origin: bugpatch"; echo "Label: bugpatch"; echo "Date: $(date -Ru)"; echo "SHA256:"
+            for f in Packages Packages.gz; do echo " $(sha256sum "$f" | cut -d' ' -f1) $(wc -c < "$f" | tr -d ' ') $f"; done
+          } > Release
           if [ -n "$KEY" ]; then
             echo "$KEY" | gpg --batch --import
             gpg --batch --yes --armor --detach-sign -o Release.gpg Release
