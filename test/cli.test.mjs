@@ -194,7 +194,7 @@ test('status rewrites the save only when something changed', async () => {
   const { refreshedSave } = await import('../src/cli/commands.mjs');
   const { paths } = await import('../src/paths.mjs');
   const d = fs.mkdtempSync(path.join(os.tmpdir(), 'bp-quiet-'));
-  const P = paths({ HOME: d, BUGPATCH_HOME: path.join(d, 's'), CLAUDE_CONFIG_DIR: path.join(d, 'c'), CODEX_HOME: path.join(d, 'x') });
+  const P = paths({ HOME: d, USERPROFILE: d, BUGPATCH_HOME: path.join(d, 's'), CLAUDE_CONFIG_DIR: path.join(d, 'c'), CODEX_HOME: path.join(d, 'x') });
   const { appendEvent } = await import('../src/sensors/manual.mjs');
   appendEvent(P.events, { t: Date.now(), agent: 'claude', project: 'p', kind: 'prompt' });
   refreshedSave(P);
