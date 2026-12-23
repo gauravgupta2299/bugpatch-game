@@ -127,3 +127,14 @@ test('a recount only counts: no plant grows or appears, then the flag is cleared
   assert.deepEqual([s.beds.p.water, s.beds.p.sun, s.beds.p.blooms], [1, 1, 1]);
   assert.equal(s.recount, undefined);
 });
+
+test('a recount drops beds its history no longer names (e.g. a subfolder from before the repo had git), keeping older ones', () => {
+  const s = freshSave(); s.recount = true;
+  const old = T0 - 60 * 24 * H;
+  s.beds.web = { plants: [{ g: 1, v: 0 }], blooms: 0, seeds: 0, water: 0, sun: 0, compost: 0, lastT: T0 - 1000 };
+  s.beds.ancient = { plants: [{ g: 4, v: 0 }], blooms: 0, seeds: 0, water: 0, sun: 0, compost: 0, lastT: old };
+  applyEvents(s, [ev('prompt', 0)], T0 + 5000);
+  assert.ok(s.beds.p);
+  assert.equal(s.beds.web, undefined);
+  assert.ok(s.beds.ancient, 'beds older than the history window were never re-read: kept');
+});
