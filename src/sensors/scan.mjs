@@ -6,7 +6,8 @@ import { codexEvents } from './codex.mjs';
 import { readManual } from './manual.mjs';
 import { printable } from '../game/text.mjs';
 
-export const HISTORY_DAYS = 30;
+import { HISTORY_DAYS } from '../world.mjs';
+export { HISTORY_DAYS };
 
 // keepDir(path) lets a caller skip whole folders (e.g. Codex's dated folders older than the history window).
 export function listJsonl(root, depth, keepDir = () => true) {
@@ -63,13 +64,27 @@ export function readNewLines(file, cursors, sinceMs) {
   return buf.subarray(0, nl).toString('utf8').split('\n');
 }
 
+// Every Claude Code config folder: the one this shell names (CLAUDE_CONFIG_DIR), ~/.claude, and ~/.claude-*
+// (one per account). Read by their real paths, each once: ~/.claude is often a link to one of the others, and
+// a log reached by two names must keep one position, or switching shells re-reads (and re-counts) its history.
+export function claudeProjectRoots(P) {
+  const dirs = [P.claude, path.join(P.home, '.claude')];
+  try { for (const n of fs.readdirSync(P.home)) if (/^\.claude-[\w.-]+$/.test(n)) dirs.push(path.join(P.home, n)); } catch { }
+  const roots = new Set();
+  for (const d of dirs) { try { roots.add(fs.realpathSync(path.join(d, 'projects'))); } catch { } }
+  return [...roots];
+}
+const realOr = f => { try { return fs.realpathSync(f); } catch { return f; } };
+// Agents whose logs bugpatch reads: their hooks' events only time a turn (the log already counts the work).
+const LOGGED = new Set(['claude', 'codex']);
+
 // Older saves keyed positions by absolute path with a bare offset: re-key them, keep the offset.
 function migrate(cursors) {
   for (const key of Object.keys(cursors)) {
     if (/^[0-9a-f]{16}$/.test(key)) continue;
     const v = cursors[key];
     delete cursors[key];
-    cursors[keyOf(key)] = typeof v === 'number' ? { o: v, i: null } : v;
+    cursors[keyOf(realOr(key))] = typeof v === 'number' ? { o: v, i: null } : v;
   }
 }
 
@@ -97,11 +112,11 @@ export function scanAll(save, P, mem, { inboxMax = 256 * 1024, rotate = false } 
   migrate(save.cursors);
   const evs = [], seen = new Set([keyOf(P.events)]);
   const read = (f, s) => { seen.add(keyOf(f)); return readNewLines(f, save.cursors, s); };
-  for (const f of listJsonl(path.join(P.claude, 'projects'), 1)) evs.push(...claudeEvents(f, read(f, since), mem));
+  for (const root of claudeProjectRoots(P)) for (const f of listJsonl(root, 1)) evs.push(...claudeEvents(f, read(f, since), mem));
   const sessions = path.join(P.codex, 'sessions');
   for (const f of listJsonl(sessions, 4, recentDir(sessions, new Date(since).toISOString().slice(0, 10)))) evs.push(...codexEvents(f, read(f, since), mem));
-  evs.push(...readManual(read(P.events, 0)));
-  if (rotate) evs.push(...readManual(rotateInbox(P, save.cursors, inboxMax)));
+  const inbox = [...readManual(read(P.events, 0)), ...(rotate ? readManual(rotateInbox(P, save.cursors, inboxMax)) : [])];
+  for (const e of inbox) evs.push(LOGGED.has(e.agent) && e.kind === 'prompt' ? { ...e, echo: true } : e);
   for (const k of Object.keys(save.cursors)) if (!seen.has(k)) delete save.cursors[k];
   for (const e of evs) { e.agent = label(e.agent, 'manual'); e.project = label(e.project, 'unknown'); }
   evs.sort((a, b) => a.t - b.t);

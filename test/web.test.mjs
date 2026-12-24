@@ -12,7 +12,7 @@ import { startWeb } from '../src/web/server.mjs';
 
 function setup() {
   const d = fs.mkdtempSync(path.join(os.tmpdir(), 'bp-web-'));
-  const P = paths({ BUGPATCH_HOME: path.join(d, 's'), CLAUDE_CONFIG_DIR: path.join(d, 'c'), CODEX_HOME: path.join(d, 'x') });
+  const P = paths({ HOME: d, USERPROFILE: d, BUGPATCH_HOME: path.join(d, 's'), CLAUDE_CONFIG_DIR: path.join(d, 'c'), CODEX_HOME: path.join(d, 'x') });
   return { P, d };
 }
 function req(port, p, { method = 'GET', host = `127.0.0.1:${port}`, body } = {}) {

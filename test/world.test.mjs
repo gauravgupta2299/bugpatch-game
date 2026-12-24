@@ -112,3 +112,29 @@ test('the statusline counts every bloom your commits made, not just plants bloom
   s.beds.p.plants.forEach(p => { p.g = 4; }); // all ripe: none "in bloom" any more
   assert.match(statusLine(s, T0 + 10e3), /3 blooms · 1 ripe fruit/);
 });
+
+test('an echoed prompt (also in the logs) marks the turn but grows nothing', () => {
+  const s = freshSave();
+  applyEvents(s, [ev('prompt', 0, { echo: true })]);
+  assert.equal(s.beds.p.plants.length, 0);
+  assert.equal(s.beds.p.promptT, T0);
+});
+
+test('a recount only counts: no plant grows or appears, then the flag is cleared', () => {
+  const s = freshSave(); s.recount = true;
+  applyEvents(s, [ev('prompt', 0), ev('edit', 1), ev('test_pass', 2), ev('commit', 3)]);
+  assert.deepEqual(s.beds.p.plants, []);
+  assert.deepEqual([s.beds.p.water, s.beds.p.sun, s.beds.p.blooms], [1, 1, 1]);
+  assert.equal(s.recount, undefined);
+});
+
+test('a recount drops beds its history no longer names (e.g. a subfolder from before the repo had git), keeping older ones', () => {
+  const s = freshSave(); s.recount = true;
+  const old = T0 - 60 * 24 * H;
+  s.beds.web = { plants: [{ g: 1, v: 0 }], blooms: 0, seeds: 0, water: 0, sun: 0, compost: 0, lastT: T0 - 1000 };
+  s.beds.ancient = { plants: [{ g: 4, v: 0 }], blooms: 0, seeds: 0, water: 0, sun: 0, compost: 0, lastT: old };
+  applyEvents(s, [ev('prompt', 0)], T0 + 5000);
+  assert.ok(s.beds.p);
+  assert.equal(s.beds.web, undefined);
+  assert.ok(s.beds.ancient, 'beds older than the history window were never re-read: kept');
+});

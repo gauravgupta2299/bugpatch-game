@@ -7,7 +7,7 @@ import { paths } from '../src/paths.mjs';
 import { runRemind, startRemind } from '../src/remind.mjs';
 import { paneCommand } from '../src/pane.mjs';
 
-const setup = () => { const d = fs.mkdtempSync(path.join(os.tmpdir(), 'bp-rem-')); return paths({ BUGPATCH_HOME: path.join(d, 's'), CLAUDE_CONFIG_DIR: path.join(d, 'c'), CODEX_HOME: path.join(d, 'x') }); };
+const setup = () => { const d = fs.mkdtempSync(path.join(os.tmpdir(), 'bp-rem-')); return paths({ HOME: d, USERPROFILE: d, BUGPATCH_HOME: path.join(d, 's'), CLAUDE_CONFIG_DIR: path.join(d, 'c'), CODEX_HOME: path.join(d, 'x') }); };
 
 test('remind notifies once when the wall clock passes dawn', async () => {
   let t = 1000; const sent = [];

@@ -85,7 +85,7 @@ test('listJsonl respects depth', () => {
 });
 test('scanAll merges every source, sorted, and only reads new data next time', () => {
   const d = tmp();
-  const P = paths({ BUGPATCH_HOME: path.join(d, 'state'), CLAUDE_CONFIG_DIR: path.join(d, 'claude'), CODEX_HOME: path.join(d, 'codex') });
+  const P = paths({ HOME: d, USERPROFILE: d, BUGPATCH_HOME: path.join(d, 'state'), CLAUDE_CONFIG_DIR: path.join(d, 'claude'), CODEX_HOME: path.join(d, 'codex') });
   fs.mkdirSync(path.join(P.claude, 'projects', 'p'), { recursive: true });
   fs.copyFileSync(path.join(FIX, 'claude/session.jsonl'), path.join(P.claude, 'projects', 'p', 's.jsonl'));
   fs.mkdirSync(path.join(P.codex, 'sessions', '2026', '12', '16'), { recursive: true });
@@ -99,7 +99,7 @@ test('scanAll merges every source, sorted, and only reads new data next time', (
 });
 
 // ── known-issue fixes ──
-const P4 = () => { const d = tmp(); return paths({ BUGPATCH_HOME: path.join(d, 'state'), CLAUDE_CONFIG_DIR: path.join(d, 'claude'), CODEX_HOME: path.join(d, 'codex') }); };
+const P4 = () => { const d = tmp(); return paths({ HOME: d, USERPROFILE: d, BUGPATCH_HOME: path.join(d, 'state'), CLAUDE_CONFIG_DIR: path.join(d, 'claude'), CODEX_HOME: path.join(d, 'codex') }); };
 const claudeLog = (P, name = 's.jsonl') => { const dir = path.join(P.claude, 'projects', 'p'); fs.mkdirSync(dir, { recursive: true }); return path.join(dir, name); };
 
 test('saved log positions are keyed by a hash, never by a path', () => {
@@ -150,7 +150,7 @@ test('only a caller that saves may rotate the inbox (status lines must not eat e
 });
 test('scanAll: agent and project names are plain text (no escape sequences), with fallbacks', () => {
   const d = tmp();
-  const P = paths({ BUGPATCH_HOME: path.join(d, 'state'), CLAUDE_CONFIG_DIR: path.join(d, 'claude'), CODEX_HOME: path.join(d, 'codex') });
+  const P = paths({ HOME: d, USERPROFILE: d, BUGPATCH_HOME: path.join(d, 'state'), CLAUDE_CONFIG_DIR: path.join(d, 'claude'), CODEX_HOME: path.join(d, 'codex') });
   appendEvent(P.events, { t: 5, agent: 'x\x1b]52;c;Zm9v\x07', project: 'p\x1b[2J', kind: 'commit' });
   appendEvent(P.events, { t: 6, project: { a: 1 }, kind: 'edit' });
   const [a, b] = scanAll(freshSave(), P, new Map());
@@ -159,7 +159,7 @@ test('scanAll: agent and project names are plain text (no escape sequences), wit
 });
 test('codex date folders older than the history window are not walked, and their positions are dropped', async () => {
   const d = fs.mkdtempSync(path.join(os.tmpdir(), 'bp-old-'));
-  const P = paths({ HOME: d, BUGPATCH_HOME: path.join(d, 's'), CLAUDE_CONFIG_DIR: path.join(d, 'c'), CODEX_HOME: path.join(d, 'x') });
+  const P = paths({ HOME: d, USERPROFILE: d, BUGPATCH_HOME: path.join(d, 's'), CLAUDE_CONFIG_DIR: path.join(d, 'c'), CODEX_HOME: path.join(d, 'x') });
   const day = t => new Date(t).toISOString().slice(0, 10).split('-');
   const old = path.join(P.codex, 'sessions', ...day(Date.now() - 90 * 864e5)), recent = path.join(P.codex, 'sessions', ...day(Date.now()));
   for (const dir of [old, recent]) { fs.mkdirSync(dir, { recursive: true }); fs.writeFileSync(path.join(dir, 'rollout.jsonl'), '{}\n'); }
@@ -169,4 +169,38 @@ test('codex date folders older than the history window are not walked, and their
   const { keyOf } = await import('../src/sensors/scan.mjs');
   assert.deepEqual(Object.keys(save.cursors), [keyOf(path.join(recent, 'rollout.jsonl'))]); // nothing for the old folder
   assert.ok(!('deadbeefdeadbeef' in save.cursors));
+});
+
+// ── one set of logs, however bugpatch is started ──
+const homeWith = () => { const h = tmp(); return { h, P: dir => paths({ HOME: h, USERPROFILE: h, BUGPATCH_HOME: path.join(h, 'state'), CODEX_HOME: path.join(h, 'codex'), ...(dir ? { CLAUDE_CONFIG_DIR: path.join(h, dir) } : {}) }) }; };
+const sessionIn = (root, name = 's.jsonl') => { const d = path.join(root, 'projects', 'p'); fs.mkdirSync(d, { recursive: true }); fs.copyFileSync(path.join(FIX, 'claude/session.jsonl'), path.join(d, name)); };
+
+test('logs reached by two names (~/.claude is a link to ~/.claude-personal) are read once, whichever name bugpatch starts under', () => {
+  const { h, P } = homeWith();
+  sessionIn(path.join(h, '.claude-personal'));
+  fs.symlinkSync(path.join(h, '.claude-personal'), path.join(h, '.claude'), process.platform === 'win32' ? 'junction' : 'dir');
+  const save = freshSave();
+  const first = scanAll(save, P('.claude-personal'), new Map()).filter(e => e.agent === 'claude');
+  assert.ok(first.length > 0);
+  assert.deepEqual(scanAll(save, P(), new Map()), [], 'started from a plain shell: nothing is read again');
+  assert.deepEqual(scanAll(save, P('.claude-personal'), new Map()), [], 'and back again: still nothing');
+});
+
+test('every Claude Code folder in the home is read (~/.claude and ~/.claude-*), each once', () => {
+  const { h, P } = homeWith();
+  sessionIn(path.join(h, '.claude'), 'a.jsonl');
+  sessionIn(path.join(h, '.claude-work'), 'b.jsonl');
+  const per = scanAll(freshSave(), P(), new Map()).filter(e => e.agent === 'claude' && e.kind === 'prompt').length;
+  const both = scanAll(freshSave(), P('.claude-work'), new Map()).filter(e => e.agent === 'claude' && e.kind === 'prompt').length;
+  assert.equal(per, both);
+  assert.equal(per, 2 * kinds(claudeEvents('x', lines('claude/session.jsonl'), new Map())).filter(k => k === 'prompt').length);
+});
+
+test("a prompt the Claude hook reports only times the turn: the log already counts it", () => {
+  const P = P4();
+  appendEvent(P.events, { t: 5, agent: 'claude', project: 'm', kind: 'prompt' });
+  appendEvent(P.events, { t: 6, agent: 'aider', project: 'm', kind: 'prompt' });
+  const evs = scanAll(freshSave(), P, new Map());
+  assert.equal(evs.find(e => e.agent === 'claude').echo, true);
+  assert.equal(evs.find(e => e.agent === 'aider').echo, undefined);
 });
