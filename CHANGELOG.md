@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+## 0.5.0 (2026-12-24)
+
 - Play in the terminal with one key, without the browser: `bugpatch setup` adds a "bugpatch" profile to iTerm2 (a file in its DynamicProfiles folder; nothing installed, iTerm2's settings untouched). Bind it to a key once and that key opens the game beside your agent. tmux keeps `prefix + B`.
 - Browser game: one tab. Each click on the statusline's ▶ Play opens a new tab; older bugpatch tabs now save their run (nectar kept) and close themselves, so the tab you just opened is the only one.
 
