@@ -35,6 +35,9 @@ function upgrade(s) {
   }
   if (s.v < 3 && !s.recount) s.backfill = true;
   if (s.v < 4 && !s.recount) s.backfillAgents = true;
+  if (s.v < 4) { // beds made only by steps of a Codex session whose folder wasn't known yet (fixed in 0.7.1)
+    for (const [n, b] of Object.entries(s.beds)) if (!b.agent && !b.lastKind && !b.plants.length) delete s.beds[n];
+  }
   s.record = { ...freshSave().record, ...s.record };
   s.v = SAVE_VERSION;
   return s;

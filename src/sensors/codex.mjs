@@ -1,10 +1,25 @@
+import fs from 'node:fs';
 import { projectName } from './project.mjs';
 import { TEST_RE, COMMIT_RE } from './claude.mjs';
+
+const HEAD_MAX = 64 * 1024; // the session_meta line (the first) is well under this
+
+// A session's folder, from its first line: Codex writes it only at the start, and a new bugpatch process (the
+// statusline runs one every few seconds) reads on from its saved position, past that line.
+function cwdFromHead(file) {
+  let fd;
+  try {
+    fd = fs.openSync(file, 'r');
+    const buf = Buffer.alloc(HEAD_MAX), n = fs.readSync(fd, buf, 0, HEAD_MAX, 0);
+    const p = JSON.parse(buf.toString('utf8', 0, n).split('\n')[0]).payload;
+    return p && typeof p.cwd === 'string' ? p.cwd : null;
+  } catch { return null; } finally { if (fd !== undefined) fs.closeSync(fd); }
+}
 
 // Codex rollout lines → events. `mem` keeps cwd + pending calls per file.
 export function codexEvents(file, lines, mem) {
   const evs = [];
-  if (!mem.has(file)) mem.set(file, { pending: new Map(), cwd: null });
+  if (!mem.has(file)) mem.set(file, { pending: new Map(), cwd: cwdFromHead(file) });
   const st = mem.get(file);
   for (const line of lines) {
     if (!line) continue;

@@ -104,3 +104,11 @@ test('a v3 save upgrades to v4: the agents of each bed are filled in once from h
   assert.equal(s.nectar, 9);
   assert.equal(freshSave().backfillAgents, undefined);
 });
+
+test('v4 drops a bed made only by steps of an unknown project (no agent, no work), and keeps real ones', () => {
+  const d = fs.mkdtempSync(path.join(os.tmpdir(), 'bp-v4b-')), f = path.join(d, 'save.json');
+  const empty = { plants: [], seeds: 0, water: 0, sun: 0, compost: 0, blooms: 0, agent: '', lastT: 5, lastKind: '', lastDay: '', pests: 0, slots: 5 };
+  fs.writeFileSync(f, JSON.stringify({ ...freshSave(), v: 3, beds: { codex: empty, real: { ...empty, agent: 'claude', lastKind: 'edit', plants: [{ g: 1, v: 0 }] } } }));
+  const s = loadSave(f);
+  assert.deepEqual(Object.keys(s.beds), ['real']);
+});

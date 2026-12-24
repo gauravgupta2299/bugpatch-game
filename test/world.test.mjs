@@ -198,3 +198,10 @@ test('statusline: one agent busy in two projects is still "is working"', () => {
   const line = statusLine(s, now, null, { play: t => t });
   assert.match(line, /claude is working/);
 });
+
+test('a bed first seen through a step inside a turn still knows its agent', () => {
+  const s = freshSave();
+  applyEvents(s, [ev('busy', 0, { agent: 'codex' })]);
+  assert.equal(s.beds.p.agent, 'codex');
+  assert.equal(s.beds.p.lastKind, '', 'a step still never opens or closes a turn');
+});

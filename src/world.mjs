@@ -69,7 +69,7 @@ export function applyEvents(save, events, now = Date.now()) {
     noteAgent(b, e.agent, e.t);
     // busy: a step inside a turn (reading, thinking, any tool). Only keeps the turn live; grows nothing, and
     // can't reopen a finished turn (lastKind is left alone).
-    if (e.kind === 'busy') { if (e.t > b.lastT) b.lastT = e.t; continue; }
+    if (e.kind === 'busy') { if (e.t > b.lastT) b.lastT = e.t; if (!b.agent) b.agent = e.agent; continue; }
     if (e.t >= b.lastT) { b.lastT = e.t; b.lastKind = e.kind; b.agent = e.agent; }
     if (e.kind === 'prompt' && e.t >= (b.promptT || 0)) b.promptT = e.t;
     if (e.echo || !capOk(save, e)) continue;

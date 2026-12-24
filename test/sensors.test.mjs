@@ -323,3 +323,14 @@ test('backfill: the agents that worked in each bed before the upgrade are filled
   assert.equal(JSON.stringify(save.beds.m.plants), before);
   assert.equal(save.backfillAgents, undefined);
 });
+
+test('codex: lines read after the session start still find the project (a new process starts mid-file)', () => {
+  const d = tmp(), f = path.join(d, 'rollout.jsonl');
+  const meta = { type: 'session_meta', timestamp: '2026-12-24T05:00:00.000Z', payload: { cwd: path.join(d, 'my-app') } };
+  const later = { type: 'event_msg', timestamp: '2026-12-24T05:01:00.000Z', payload: { type: 'user_message' } };
+  fs.mkdirSync(path.join(d, 'my-app'));
+  fs.writeFileSync(f, [meta, later].map(x => JSON.stringify(x)).join('\n') + '\n');
+  const evs = codexEvents(f, [JSON.stringify(later)], new Map()); // only the new line, fresh memory
+  assert.deepEqual(evs.map(e => e.project), ['my-app']);
+  assert.deepEqual(codexEvents(path.join(d, 'missing.jsonl'), [JSON.stringify(later)], new Map()).map(e => e.project), ['codex'], 'no file: the old fallback');
+});
