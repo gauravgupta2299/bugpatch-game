@@ -6,6 +6,7 @@ export function freshSave() {
   return {
     v: SAVE_VERSION, created: now, lastTick: now, nectar: 0, beds: {}, limits: {}, usage: {}, caps: {}, cursors: {},
     totals: { caught: 0, harvested: 0 }, bests: {}, lastChar: 0, hintedHooks: false,
+    days: {}, // the activity heatmap: counted agent events per local day (src/living.mjs)
   };
 }
 

@@ -1,6 +1,7 @@
 // The garden simulation: pure functions over the save. No I/O.
 import { MAX_PLANTS, BLOOM, RIPE, VARIETIES } from './game/art.mjs';
 import { fmtDur, fmtClock } from './game/text.mjs';
+import { markActive } from './living.mjs';
 
 export { MAX_PLANTS, fmtDur, fmtClock };
 export const CAPS = { prompt: 10, edit: 30, test_pass: 12, test_fail: 12, commit: 6 };
@@ -13,7 +14,7 @@ const ACTIVE_MS = 120e3; // a bed with an event this recent counts as being work
 // Own property only: a project named "constructor", "toString" or "__proto__" is a bed like any other.
 function bed(save, name) {
   if (!Object.hasOwn(save.beds, name)) {
-    const fresh = { plants: [], seeds: 0, water: 0, sun: 0, compost: 0, blooms: 0, agent: '', lastT: 0, lastKind: '' };
+    const fresh = { plants: [], seeds: 0, water: 0, sun: 0, compost: 0, blooms: 0, agent: '', lastT: 0, lastKind: '', lastDay: '' };
     Object.defineProperty(save.beds, name, { value: fresh, enumerable: true, writable: true, configurable: true });
   }
   return save.beds[name];
@@ -49,6 +50,7 @@ export function applyEvents(save, events, now = Date.now()) {
     if (e.t >= b.lastT) { b.lastT = e.t; b.lastKind = e.kind; b.agent = e.agent; }
     if (e.kind === 'prompt' && e.t >= (b.promptT || 0)) b.promptT = e.t;
     if (e.echo || !capOk(save, e)) continue;
+    if (CAPS[e.kind]) markActive(save, b, e.t); // only counted agent work marks a day (living.mjs)
     if (save.recount) { count(b, e.kind); continue; }
     const ps = b.plants;
     const pick = () => (ps.length ? ps[(b.water + b.sun + b.compost) % ps.length] : null);
