@@ -8,7 +8,7 @@
 
 **Tech Stack:** Node ≥ 18 ESM, zero dependencies, `node:test`.
 
-**Spec:** `docs/superpowers/specs/2026-12-24-living-garden-design.md`
+**Spec:** `docs/design/2026-12-24-living-garden-design.md`
 
 ## Global Constraints
 

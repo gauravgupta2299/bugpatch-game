@@ -320,6 +320,7 @@ rm -rf ~/.local/state/bugpatch # your garden and settings
 - [docs/ADAPTERS.md](docs/ADAPTERS.md): the event format, what each agent's hooks add, and connecting other tools or your own scripts
 - [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md): how it's built
 - [docs/TODO.md](docs/TODO.md): known issues and what's planned
+- [docs/design/](docs/design/README.md): how the bigger features were designed and planned
 - [CHANGELOG.md](CHANGELOG.md)
 
 ## Mascot
