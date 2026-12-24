@@ -6,6 +6,7 @@ export { MAX_PLANTS, fmtDur, fmtClock };
 export const CAPS = { prompt: 10, edit: 30, test_pass: 12, test_fail: 12, commit: 6 };
 export const NECTAR_PER_FRUIT = 5;
 export const HISTORY_DAYS = 30; // how far back agent logs are read
+export const LOG_AGENTS = new Set(['claude', 'codex']); // agents whose logs are read (not only hooks)
 const H = 3600e3, OFFLINE_CAP = 12 * H;
 const ACTIVE_MS = 120e3; // a bed with an event this recent counts as being worked on
 
@@ -65,7 +66,10 @@ export function applyEvents(save, events, now = Date.now()) {
     // One batch: the first scan after loading reads the whole history. A bed from inside that window that
     // the history no longer names was made by older naming (a subfolder, before its repo had git): drop it.
     const since = now - HISTORY_DAYS * 864e5;
-    for (const [name, b] of Object.entries(save.beds)) if (!touched.has(name) && b.lastT >= since) delete save.beds[name];
+    // Only beds of agents whose logs are re-read (hook-only agents' events don't come back), and nothing ripe is lost.
+    for (const [name, b] of Object.entries(save.beds)) {
+      if (!touched.has(name) && b.lastT >= since && LOG_AGENTS.has(b.agent) && !b.plants.some(p => p.g >= RIPE)) delete save.beds[name];
+    }
     delete save.recount;
   }
   const keepHour = Math.floor(Date.now() / H) - 48;

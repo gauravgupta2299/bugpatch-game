@@ -91,3 +91,10 @@ test('garden: a bed says how much of its fruit is ripe, in words', () => {
   const empty = mk(100, 30); drawGarden(empty, view({ beds: [{ ...bed, fruit: 0 }] }), T, 0, null);
   assert.ok(!all(empty).includes('ripe'));
 });
+
+test('garden: Patch, the mascot, sits in the corner of the sky', async () => {
+  const { MASCOT } = await import('../src/game/art.mjs');
+  const cv = mk(100, 30); drawGarden(cv, view({ beds: [bed] }), T, 0, null);
+  let red = 0; for (let y = 2; y < 12; y++) for (let x = 0; x < 12; x++) if (cv.get(x, y) === MASCOT.pal.R[0]) red++;
+  assert.ok(red >= 8, `red pixels: ${red}`);
+});

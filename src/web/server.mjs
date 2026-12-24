@@ -157,6 +157,7 @@ async function runBackground({ P, cfg }) {
   const tmp = `${P.web}.${process.pid}`;
   fs.writeFileSync(tmp, JSON.stringify({ pid: process.pid, port: w.port, token: w.token }), { mode: 0o600 });
   fs.renameSync(tmp, P.web);
+  try { fs.unlinkSync(`${P.web}.starting`); } catch { } // see claimStart in play-link.mjs
   let stopping = false;
   async function stop() {
     if (stopping) return; stopping = true;

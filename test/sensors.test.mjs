@@ -118,12 +118,15 @@ test('old path-keyed positions are migrated without re-reading', () => {
   assert.deepEqual(scanAll(save, P, new Map()).filter(e => e.agent === 'claude'), []);
   assert.ok(!(f in save.cursors));
 });
-test('positions for deleted logs are pruned', () => {
+test('positions for deleted logs are kept a while (another shell may see that folder), then pruned', () => {
   const P = P4(), a = claudeLog(P, 'a.jsonl'), b = claudeLog(P, 'b.jsonl');
   fs.writeFileSync(a, '{}\n'); fs.writeFileSync(b, '{}\n');
   const save = freshSave(); scanAll(save, P, new Map());
   const n = Object.keys(save.cursors).length;
   fs.unlinkSync(b); scanAll(save, P, new Map());
+  assert.equal(Object.keys(save.cursors).length, n, 'kept, stamped');
+  for (const c of Object.values(save.cursors)) if (c.l != null) c.l -= 31; // unseen for longer than the history window
+  scanAll(save, P, new Map());
   assert.equal(Object.keys(save.cursors).length, n - 1);
 });
 test('a log replaced by a different, larger file is read from the start', () => {
@@ -164,10 +167,10 @@ test('codex date folders older than the history window are not walked, and their
   const old = path.join(P.codex, 'sessions', ...day(Date.now() - 90 * 864e5)), recent = path.join(P.codex, 'sessions', ...day(Date.now()));
   for (const dir of [old, recent]) { fs.mkdirSync(dir, { recursive: true }); fs.writeFileSync(path.join(dir, 'rollout.jsonl'), '{}\n'); }
   const save = freshSave();
-  save.cursors.deadbeefdeadbeef = { o: 1, i: 1 };
+  save.cursors.deadbeefdeadbeef = { o: 1, i: 1, l: 0 }; // unseen since long ago
   scanAll(save, P, new Map());
   const { keyOf } = await import('../src/sensors/scan.mjs');
-  assert.deepEqual(Object.keys(save.cursors), [keyOf(path.join(recent, 'rollout.jsonl'))]); // nothing for the old folder
+  assert.deepEqual(Object.keys(save.cursors), [keyOf(fs.realpathSync(path.join(recent, 'rollout.jsonl')))]); // nothing for the old folder
   assert.ok(!('deadbeefdeadbeef' in save.cursors));
 });
 
@@ -203,4 +206,34 @@ test("a prompt the Claude hook reports only times the turn: the log already coun
   const evs = scanAll(freshSave(), P, new Map());
   assert.equal(evs.find(e => e.agent === 'claude').echo, true);
   assert.equal(evs.find(e => e.agent === 'aider').echo, undefined);
+});
+
+test("a Claude folder only the agent's own shell names (CLAUDE_CONFIG_DIR elsewhere) is not re-counted when a plain shell scans", () => {
+  const { h, P } = homeWith();
+  const cc = path.join(h, 'work', 'cc'); sessionIn(cc);
+  const inAgent = paths({ HOME: h, USERPROFILE: h, BUGPATCH_HOME: path.join(h, 'state'), CODEX_HOME: path.join(h, 'codex'), CLAUDE_CONFIG_DIR: cc });
+  const save = freshSave();
+  assert.ok(scanAll(save, inAgent, new Map()).some(e => e.agent === 'claude'));
+  scanAll(save, P(), new Map()); // the garden, started from a plain shell, can't see /work/cc
+  assert.deepEqual(scanAll(save, inAgent, new Map()), [], 'the statusline does not read it all again');
+});
+
+test('rememberHomes: a CLAUDE_CONFIG_DIR / CODEX_HOME outside the usual places is kept in config, once', async () => {
+  const { rememberHomes } = await import('../src/agents.mjs');
+  const { loadConfig } = await import('../src/store.mjs');
+  const { h } = homeWith();
+  const cc = path.join(h, 'work', 'cc'); sessionIn(cc);
+  const inAgent = paths({ HOME: h, USERPROFILE: h, BUGPATCH_HOME: path.join(h, 'state'), CODEX_HOME: path.join(h, 'codex'), CLAUDE_CONFIG_DIR: cc });
+  fs.mkdirSync(inAgent.state, { recursive: true });
+  rememberHomes(inAgent); rememberHomes(inAgent);
+  assert.deepEqual(loadConfig(inAgent.config).claudeDirs, [cc]);
+  assert.equal(loadConfig(inAgent.config).codexDirs, undefined, 'a CODEX_HOME that is not a Codex folder is ignored');
+});
+
+test('a backup copy of a Claude folder (~/.claude-backup) adds nothing: each session log counts once', () => {
+  const { h, P } = homeWith();
+  sessionIn(path.join(h, '.claude'));
+  fs.cpSync(path.join(h, '.claude'), path.join(h, '.claude-backup'), { recursive: true });
+  const prompts = scanAll(freshSave(), P(), new Map()).filter(e => e.agent === 'claude' && e.kind === 'prompt').length;
+  assert.equal(prompts, kinds(claudeEvents('x', lines('claude/session.jsonl'), new Map())).filter(k => k === 'prompt').length);
 });

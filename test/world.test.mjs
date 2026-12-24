@@ -139,12 +139,16 @@ test('statusline: during a long turn the play offer becomes the link it is given
 test('a recount drops beds its history no longer names (e.g. a subfolder from before the repo had git), keeping older ones', () => {
   const s = freshSave(); s.recount = true;
   const old = T0 - 60 * 24 * H;
-  s.beds.web = { plants: [{ g: 1, v: 0 }], blooms: 0, seeds: 0, water: 0, sun: 0, compost: 0, lastT: T0 - 1000 };
+  s.beds.web = { plants: [{ g: 1, v: 0 }], blooms: 0, seeds: 0, water: 0, sun: 0, compost: 0, lastT: T0 - 1000, agent: 'claude' };
+  s.beds.aiderbed = { plants: [], blooms: 0, seeds: 0, water: 0, sun: 0, compost: 0, lastT: T0 - 1000, agent: 'aider' };
+  s.beds.ripe = { plants: [{ g: 4, v: 0 }], blooms: 0, seeds: 0, water: 0, sun: 0, compost: 0, lastT: T0 - 1000, agent: 'claude' };
   s.beds.ancient = { plants: [{ g: 4, v: 0 }], blooms: 0, seeds: 0, water: 0, sun: 0, compost: 0, lastT: old };
   applyEvents(s, [ev('prompt', 0)], T0 + 5000);
   assert.ok(s.beds.p);
   assert.equal(s.beds.web, undefined);
   assert.ok(s.beds.ancient, 'beds older than the history window were never re-read: kept');
+  assert.ok(s.beds.aiderbed, 'a hook-only agent\'s bed is kept (its events are not re-read)');
+  assert.ok(s.beds.ripe, 'a bed with ripe fruit is kept');
 });
 
 test('statusline: two agents on long turns are both named', () => {

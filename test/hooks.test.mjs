@@ -6,6 +6,7 @@ import path from 'node:path';
 import { spawnSync } from 'node:child_process';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { paths } from '../src/paths.mjs';
+import { loadConfig, writeConfig } from '../src/store.mjs';
 import { planInstall, applyInstall, removeHooks, hooksStatus, parseTomlStrings } from '../src/hooks/install.mjs';
 
 const ROOT = path.join(path.dirname(fileURLToPath(import.meta.url)), '..');
@@ -90,7 +91,7 @@ test('hooksStatus reports each agent', () => {
   const { P, toml } = setup();
   assert.match(hooksStatus(P), /claude \(.*\): not installed/);
   fs.writeFileSync(toml, CODEX); install(P);
-  assert.match(hooksStatus(P), /claude \(.*\): installed/); assert.match(hooksStatus(P), /codex: installed/);
+  assert.match(hooksStatus(P), /claude \(.*\): installed/); assert.match(hooksStatus(P), /codex \(.*\): installed/);
 });
 test('TOML string arrays parse both quote styles and escapes', () => {
   assert.deepEqual(parseTomlStrings(`["/a b", 'c\\d', "e\\"f"]`), ['/a b', 'c\\d', 'e"f']);
@@ -242,6 +243,8 @@ test('opencode: a plugin file the user changed is left alone on remove', () => {
 test('hooks go into every Claude Code folder, and remove takes them out of every one', () => {
   const { d, P } = setup();
   const work = path.join(d, '.claude-work'); fs.mkdirSync(work); fs.writeFileSync(path.join(work, 'settings.json'), '{\n  "model": "x"\n}\n');
+  assert.ok(!planInstall(P).changes.some(c => c.file.startsWith(work)), 'only found by looking (could be a backup): not touched until confirmed');
+  writeConfig(P.config, { ...loadConfig(P.config), claudeDirs: [work] }); // as setup does when you say yes
   const plan = install(P);
   const files = plan.changes.filter(c => c.agent.startsWith('claude')).map(c => c.file).sort();
   assert.deepEqual(files, [path.join(P.claude, 'settings.json'), path.join(work, 'settings.json')].sort());
@@ -249,4 +252,34 @@ test('hooks go into every Claude Code folder, and remove takes them out of every
   assert.match(hooksStatus(P), /claude \(.*\.claude-work\): installed/);
   removeHooks(P);
   assert.equal(fs.readFileSync(path.join(work, 'settings.json'), 'utf8'), '{\n  "model": "x"\n}\n');
+});
+
+test('codex: notify goes into every Codex folder; each chains to its own original notifier', () => {
+  const { d, P, env } = setup();
+  const work = path.join(d, '.codex-work'); fs.mkdirSync(work);
+  fs.writeFileSync(path.join(P.codex, 'config.toml'), CODEX);
+  const out = path.join(d, 'work-out.txt');
+  const mine = [process.execPath, '-e', "require('fs').writeFileSync(process.env.OUT, 'work')"];
+  fs.writeFileSync(path.join(work, 'config.toml'), `notify = [${mine.map(a => JSON.stringify(a)).join(', ')}]\n`);
+  writeConfig(P.config, { ...loadConfig(P.config), codexDirs: [work] });
+  install(P);
+  for (const f of [path.join(P.codex, 'config.toml'), path.join(work, 'config.toml')]) assert.match(fs.readFileSync(f, 'utf8'), /codex-notify\.mjs/);
+  const r = spawnSync(process.execPath, [NOTIFY, JSON.stringify({ type: 'agent-turn-complete', cwd: '/tmp/r' })], { env: { ...process.env, ...env, CODEX_HOME: work, OUT: out }, encoding: 'utf8' });
+  assert.equal(r.status, 0);
+  for (let i = 0; i < 100 && !fs.existsSync(out); i++) spawnSync('sleep', ['0.05']);
+  assert.equal(fs.readFileSync(out, 'utf8'), 'work', "the work folder's own notifier ran");
+  removeHooks(P);
+  assert.equal(fs.readFileSync(path.join(P.codex, 'config.toml'), 'utf8'), CODEX);
+  assert.match(fs.readFileSync(path.join(work, 'config.toml'), 'utf8'), /^notify = \[.*writeFileSync/);
+});
+
+test('an install from before per-folder records (record named "claude") is still removed byte for byte', () => {
+  const { P, settings } = setup();
+  fs.writeFileSync(settings, '{ "model": "opus" }\n');
+  const plan = install(P);
+  const id = plan.changes.find(c => c.file === settings).agent;
+  const own = path.join(P.state, `hooks-original-${id}.json`);
+  if (id !== 'claude') fs.renameSync(own, path.join(P.state, 'hooks-original-claude.json')); // as an older version left it
+  removeHooks(P);
+  assert.equal(fs.readFileSync(settings, 'utf8'), '{ "model": "opus" }\n');
 });

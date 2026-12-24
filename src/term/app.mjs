@@ -156,7 +156,7 @@ export function runApp({ mode: startMode, P, caps, cfg, flags }) {
         const mine = evs.filter(e => e.t >= gameStartWall - 2000); // events from this run (plus a little slack)
         for (const e of mine) agentAssist(game, e);
         const e = mine.find(e => e.kind === 'turn_end' || e.kind === 'needs_input');
-        if (e && !game.paused) {
+        if (e && !(game.pause && game.pause.agent)) { // replaces a pause you made with p
           pauseRun(game, agentPauseMsg(e), now, { agent: true });
           sound.play('agent');
           if (cfg.bell) out('\x07');

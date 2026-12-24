@@ -44,3 +44,23 @@ test('claudeDirs: a folder reached through a link is shown by its own name', () 
   assert.equal(path.basename(d.dir), '.claude-personal');
   assert.deepEqual(d.aliases.map(a => path.basename(a)), ['.claude']);
 });
+
+test('codexDirs: CODEX_HOME, ~/.codex and every ~/.codex-* holding Codex files (not ~/.codexbar), each once', async () => {
+  const { codexDirs } = await import('../src/agents.mjs');
+  const h = home();
+  for (const n of ['.codex', '.codex-work']) { fs.mkdirSync(path.join(h, n, 'sessions'), { recursive: true }); }
+  fs.mkdirSync(path.join(h, '.codexbar')); fs.mkdirSync(path.join(h, '.codex-empty'));
+  const names = dirs => dirs.map(d => path.basename(d.dir));
+  assert.deepEqual(names(codexDirs(P(h))), ['.codex', '.codex-work']);
+  assert.deepEqual(names(codexDirs(P(h, { CODEX_HOME: path.join(h, '.codex-work') }))).sort(), ['.codex', '.codex-work']);
+});
+
+test('homeId: the same name for a folder from every shell', async () => {
+  const { homeId } = await import('../src/agents.mjs');
+  const h = home(); claudeDir(path.join(h, '.claude')); claudeDir(path.join(h, '.claude-work'));
+  const real = d => fs.realpathSync(path.join(h, d));
+  for (const env of [{}, { CLAUDE_CONFIG_DIR: path.join(h, '.claude-work') }]) {
+    assert.equal(homeId(P(h, env), 'claude', real('.claude')), 'claude');
+    assert.match(homeId(P(h, env), 'claude', real('.claude-work')), /^claude-[0-9a-f]{8}$/);
+  }
+});
