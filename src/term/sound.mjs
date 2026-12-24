@@ -78,6 +78,7 @@ export function createSound({ dir, enabled = true, ssh = false, platform = proce
   return api;
 }
 
+const PLAYED_ENOUGH = 0.5; // a loop that ends before half its length means the player failed
 const fnv = s => { let h = 0x811c9dc5; for (let i = 0; i < s.length; i++) h = Math.imul(h ^ s.charCodeAt(i), 0x01000193); return (h >>> 0).toString(16).padStart(8, '0'); };
 
 // Windows: music gets its own long-lived PowerShell (a process plays one SoundPlayer sound at a time, so effects
@@ -86,7 +87,7 @@ const WIN_MUSIC = "$i=[Console]::In; $p=$null; while(($l=$i.ReadLine()) -ne $nul
 
 // Loops one music track through the OS player: elsewhere the player is started again each time it ends.
 // `play(name)` switches track (null for silence); never blocks, never throws.
-export function createMusic({ dir, enabled = false, ssh = false, platform = process.platform, spawn = nodeSpawn, which = onPath }) {
+export function createMusic({ dir, enabled = false, ssh = false, platform = process.platform, spawn = nodeSpawn, which = onPath, clock = Date.now }) {
   const player = ssh ? null : pickPlayer(platform, which);
   let track = null, ch = null, ps = null;
   // Named by a hash of the tune, so a version that changes it writes a new file (and drops the old one).
@@ -107,11 +108,16 @@ export function createMusic({ dir, enabled = false, ssh = false, platform = proc
     }
     ps.stdin.write(line + '\n');
   };
+  // Played to (nearly) the end: start it again. A player that quits early failed: leave it until the next track.
   const start = name => {
-    const [cmd, args] = player(file(name));
+    const [cmd, args] = player(file(name)), began = clock();
     const mine = ch = spawn(cmd, args, { stdio: 'ignore' });
-    const again = () => { if (ch === mine) { ch = null; if (track === name) safely(() => start(name)); } };
-    mine.on('exit', again); mine.on('error', () => { if (ch === mine) { ch = null; track = null; } }); // no player: give up
+    const again = () => {
+      if (ch !== mine) return;
+      ch = null;
+      if (track === name && clock() - began >= trackSeconds(name) * 1000 * PLAYED_ENOUGH) safely(() => start(name));
+    };
+    mine.on('exit', again); mine.on('error', () => { if (ch === mine) ch = null; }); // no player: silent until the next track
     mine.unref();
   };
   const halt = () => {
@@ -119,7 +125,7 @@ export function createMusic({ dir, enabled = false, ssh = false, platform = proc
     const old = ch; ch = null;
     if (old) old.kill();
   };
-  const safely = fn => { try { fn(); } catch { track = null; } };
+  const safely = fn => { try { fn(); } catch { } }; // a failure stays silent until the next track
   const api = {
     available: !!player,
     enabled: enabled && !!player,

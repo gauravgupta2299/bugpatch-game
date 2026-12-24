@@ -94,14 +94,25 @@ test('music: a changed tune (a new version) gets a new file, and the old one is 
 });
 
 test('music: loops by starting the player again when it ends, until stopped', () => {
-  const spawn = fakeSpawn(), m = createMusic({ dir: tmp(), enabled: true, platform: 'linux', spawn, which: has(['paplay']) });
+  let t = 0;
+  const spawn = fakeSpawn(), m = createMusic({ dir: tmp(), enabled: true, platform: 'linux', spawn, which: has(['paplay']), clock: () => t });
   m.play('day');
+  t += trackSeconds('day') * 1000;
   spawn.calls[0].l.exit();
   assert.equal(spawn.calls.length, 2);
   m.stop();
   assert.ok(spawn.calls[1].killed);
   spawn.calls[1].l.exit();
   assert.equal(spawn.calls.length, 2, 'no restart after stop');
+});
+
+test('music: a player that fails at once is not restarted over and over', () => {
+  const spawn = fakeSpawn(), m = createMusic({ dir: tmp(), enabled: true, platform: 'linux', spawn, which: has(['paplay']), clock: () => 0 });
+  m.play('day');
+  spawn.calls[0].l.exit(1);
+  assert.equal(spawn.calls.length, 1);
+  m.play('snow'); // a new track tries again
+  assert.equal(spawn.calls.length, 2);
 });
 
 test('music: a new track stops the old one', () => {
@@ -132,8 +143,10 @@ test('music: off by default, silent over ssh or without a player, and never thro
   createMusic({ dir: tmp(), enabled: true, ssh: true, platform: 'darwin', spawn, which: has(['afplay']) }).play('home');
   createMusic({ dir: tmp(), enabled: true, platform: 'linux', spawn, which: has([]) }).play('home');
   assert.equal(spawn.calls.length, 0);
-  const bad = createMusic({ dir: tmp(), enabled: true, platform: 'darwin', spawn: () => { throw new Error('no'); }, which: has(['afplay']) });
-  assert.doesNotThrow(() => { bad.play('home'); bad.stop(); });
+  let tries = 0;
+  const bad = createMusic({ dir: tmp(), enabled: true, platform: 'darwin', spawn: () => { tries++; throw new Error('no'); }, which: has(['afplay']) });
+  assert.doesNotThrow(() => { bad.play('home'); bad.play('home'); bad.stop(); });
+  assert.equal(tries, 1, 'the game calls play every frame: a failure is not retried each time');
 });
 
 test('the m key cycles: off → effects → effects + music → off', () => {
