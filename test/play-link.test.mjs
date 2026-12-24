@@ -18,7 +18,7 @@ test('with the server running, the link points at it and nothing is started', ()
   const l = playLink(P, { spawn: () => { spawned++; }, waitMs: 0 });
   assert.equal(spawned, 0);
   assert.ok(l.includes(`http://127.0.0.1:7777/?t=${'a'.repeat(24)}`));
-  assert.ok(l.includes('▶ play'));
+  assert.ok(l.includes('▶ Play'));
 });
 
 test('without a server (or with a dead one) it starts one, once, and links to it when it is up', () => {
@@ -35,7 +35,7 @@ test('a server that is slow to start gives no link yet (the next refresh will)',
 
 test('in a terminal without clickable links, it says how to play instead', () => {
   const P = setup(); running(P);
-  assert.equal(playLink(P, { spawn: () => { }, env: { TERM_PROGRAM: 'Apple_Terminal' } }), 'play: bugpatch');
+  assert.equal(playLink(P, { spawn: () => { }, env: { TERM_PROGRAM: 'Apple_Terminal' } }, '▶ Play'), '▶ Play: run bugpatch web');
 });
 
 test('two refreshes at once start one server: the second sees the start under way and waits for nothing', () => {

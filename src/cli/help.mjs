@@ -87,7 +87,7 @@ examples:
   1. your coding agents: what it found (every Claude Code folder: ~/.claude, ~/.claude-*,
      CLAUDE_CONFIG_DIR), and a path for one it missed
   2. live hooks for every agent found (same as bugpatch hooks install)
-  3. the Claude Code statusline, with a ▶ play link (only if you don't already have one)
+  3. the Claude Code statusline, with a ▶ Play link (only if you don't already have one)
   4. a tmux key: prefix + B opens bugpatch in a side pane (if you use tmux)
 
 Undo all of it: bugpatch hooks remove
@@ -161,7 +161,7 @@ keys:
   reduceMotion on|off  no screen shake, flashes or flicker (the browser also follows your OS setting)
   colorblind on|off    outline every hazard in black and white
   updateCheck on|off   once a day, ask npm whether a newer bugpatch is out (the only network use)
-  playLink on|off      while your agent works, the Claude Code statusline shows a "▶ play" link (Cmd/Ctrl+click):
+  playLink on|off      the Claude Code statusline shows a "▶ Play" link (Cmd/Ctrl+click), "Play in the meantime" while your agent works:
                        it opens the browser game, from a local server that stops itself after 20 idle minutes
   ui terminal|web    what plain "bugpatch" opens
 

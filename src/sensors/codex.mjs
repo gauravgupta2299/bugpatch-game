@@ -30,6 +30,7 @@ export function codexEvents(file, lines, mem) {
         else ev('ok');
       }
     } else if (d.type === 'response_item') {
+      ev('busy'); // any step of the turn: reasoning, a reply, a tool call
       if ((p.type === 'custom_tool_call' || p.type === 'function_call') && p.name === 'apply_patch') ev('edit');
       else if (p.type === 'function_call' && /^(exec_command|shell|local_shell)$/.test(p.name || '')) {
         let a = {}; try { a = JSON.parse(p.arguments || '{}'); } catch { }

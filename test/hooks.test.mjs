@@ -283,3 +283,11 @@ test('an install from before per-folder records (record named "claude") is still
   removeHooks(P);
   assert.equal(fs.readFileSync(settings, 'utf8'), '{ "model": "opus" }\n');
 });
+
+test('an older bugpatch statusline (no refreshInterval) is brought up to date by setup', () => {
+  const { P, settings } = setup();
+  fs.writeFileSync(settings, JSON.stringify({ statusLine: { type: 'command', command: '"node" "/x/bugpatch.mjs" status --line --link' } }));
+  const c = planInstall(P, { node: 'node', bin: '/x/bugpatch.mjs', step: 'statusline' }).changes.find(x => x.file === settings);
+  assert.ok(c, 'a change is planned');
+  assert.equal(JSON.parse(c.after).statusLine.refreshInterval, 5);
+});

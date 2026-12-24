@@ -133,7 +133,18 @@ test('statusline: during a long turn the play offer becomes the link it is given
   applyEvents(s, [ev('prompt', 0), ev('edit', 5)]);
   const now = T0 + 45e3;
   assert.match(statusLine(s, now), /claude working 0m 45s: play while you wait$/);
-  assert.match(statusLine(s, now, null, { play: 'LINK' }), /claude working 0m 45s · LINK$/);
+  assert.match(statusLine(s, now, null, { play: l => `[${l}]` }), /claude is working 0m 45s · \[▶ Play in the meantime\]$/);
+});
+
+test('statusline with a play link: always there, "▶ Play" when idle, "Play in the meantime" from the start of a turn', () => {
+  const s = freshSave(), play = l => `[${l}]`;
+  assert.match(statusLine(s, T0, null, { play }), /nectar · \[▶ Play\]$/, 'idle, even with an empty garden');
+  applyEvents(s, [ev('prompt', 0)]);
+  assert.match(statusLine(s, T0 + 5e3, null, { play }), /claude is working 0m 05s · \[▶ Play in the meantime\]$/, 'no 30 s wait');
+  applyEvents(s, [ev('turn_end', 20)]);
+  assert.match(statusLine(s, T0 + 21e3, null, { play }), /nectar · \[▶ Play\]$/);
+  assert.doesNotMatch(statusLine(s, T0 + 21e3), /Play/, 'plain status --line (shell prompts, tmux) stays as it was');
+  assert.match(statusLine(s, T0 + 21e3, null, { play: () => null }), /nectar$/, 'no link yet (server starting): nothing');
 });
 
 test('a recount drops beds its history no longer names (e.g. a subfolder from before the repo had git), keeping older ones', () => {
@@ -155,4 +166,15 @@ test('statusline: two agents on long turns are both named', () => {
   const s = freshSave();
   applyEvents(s, [ev('prompt', 0), ev('edit', 40), { ...ev('prompt', 10), agent: 'codex', project: 'q' }, { ...ev('edit', 41), agent: 'codex', project: 'q' }]);
   assert.match(statusLine(s, T0 + 45e3), /claude \+ codex working 0m 45s/);
+});
+
+test('busy ticks keep a long read-only turn live (link stays) but grow nothing and never undo a finished turn', () => {
+  const s = freshSave();
+  applyEvents(s, [ev('prompt', 0)]);
+  const before = JSON.stringify(s.beds.p.plants);
+  applyEvents(s, [ev('busy', 170), ev('busy', 290)]); // 5 minutes of reading, no edits
+  assert.ok(longTurn(s, T0 + 300e3), 'still a live turn at 5 minutes');
+  assert.equal(JSON.stringify(s.beds.p.plants), before);
+  applyEvents(s, [ev('turn_end', 300), ev('busy', 300)]);
+  assert.equal(longTurn(s, T0 + 301e3), null, 'a busy tick at the same moment does not reopen the turn');
 });

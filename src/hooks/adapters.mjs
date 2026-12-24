@@ -38,6 +38,7 @@ const CLAUDE_HOOKS = [
   ['SessionStart', 'greet --json'],
 ];
 // One adapter per Claude Code / Codex folder (src/agents.mjs), each with its own install record (homeId).
+const STATUS_REFRESH_S = 5;
 const tilde = (P, d) => (d.startsWith(P.home + path.sep) ? '~' + d.slice(P.home.length) : d);
 const perHome = (P, agent, base, label, file) => ({ dir, real }) => ({
   ...base,
@@ -65,8 +66,11 @@ const claude = {
     }
     let note = null;
     if (statusline) {
-      const want = { type: 'command', command: cmdLine(node, bin, 'status --line --link') };
-      if (!s.statusLine || (isOurs(s.statusLine) && s.statusLine.command !== want.command)) { s.statusLine = want; added++; }
+      // refreshInterval (seconds): Claude Code otherwise redraws only on new messages, so the turn timer and the
+      // play link would freeze during a long command.
+      const want = { type: 'command', command: cmdLine(node, bin, 'status --line --link'), refreshInterval: STATUS_REFRESH_S };
+      const stale = x => x.command !== want.command || x.refreshInterval !== want.refreshInterval;
+      if (!s.statusLine || (isOurs(s.statusLine) && stale(s.statusLine))) { s.statusLine = { ...s.statusLine, ...want }; added++; }
       else if (!isOurs(s.statusLine)) note = 'you already have a statusline in Claude Code; to show bugpatch in it, add the output of `bugpatch status --line` to your script';
     }
     if (!added) return { note };
