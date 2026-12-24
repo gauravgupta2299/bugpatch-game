@@ -37,7 +37,7 @@ export function trophies(save) {
   return { got: list.filter(t => t.got).length, total: ACHIEVEMENTS.length, list };
 }
 
-export const runStats = g => ({ char: g.ch.id, score: g.score, m: Math.floor(g.cam / PX), caught: g.caught, smashed: g.smashed, nearMiss: g.nearMiss, maxCombo: g.maxCombo, biome: g.biome, daily: g.daily || null });
+export const runStats = g => ({ char: g.ch.id, score: g.score, m: Math.floor(g.cam / PX), caught: g.caught, smashed: g.smashed, nearMiss: g.nearMiss, maxCombo: g.maxCombo, biome: g.biome, daily: g.daily || null, bed: g.bedName, aphids: g.aphids || 0 });
 
 // ───────────────────────────── daily run ─────────────────────────────
 export const dayKey = (now = Date.now()) => new Date(now).toISOString().slice(0, 10); // UTC, so everyone shares a course
@@ -101,6 +101,6 @@ export function setupRun(g, { daily = null, colour = 0 } = {}) {
 }
 
 // A new run for guardian `ci` over a bed's plants: the daily seed (or `rng`), then the chosen colour.
-export function startRun(ci, { plants = [], bedName = 'practice bed', best = 0, daily = null, colour = 0, rng = Math.random } = {}) {
-  return setupRun(newGame(ci, plants, bedName, best, daily ? mulberry32(dailySeed(daily)) : rng), { daily, colour });
+export function startRun(ci, { plants = [], bedName = 'practice bed', best = 0, daily = null, colour = 0, rng = Math.random, pests = 0, wilting = false, season } = {}) {
+  return setupRun(newGame(ci, plants, bedName, best, daily ? mulberry32(dailySeed(daily)) : rng, { pests, wilting, season }), { daily, colour });
 }

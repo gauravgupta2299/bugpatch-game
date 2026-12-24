@@ -58,3 +58,28 @@ test('the garden view carries the heatmap, streak, season, and each bed\'s wilti
   assert.deepEqual([q.wilting, q.pests, q.slots], [6, 2, 5]);
   assert.deepEqual([p.wilting, p.pests], [0, 0]);
 });
+
+test('a run flies over the bed with the most pests, or the one you pick', async () => {
+  const { runBeds } = await import('../src/glue.mjs');
+  const s = seeded();
+  applyEvents(s, [{ t: T0 - 864e5, agent: 'claude', project: 'buggy', kind: 'prompt' }]);
+  s.beds.buggy.pests = 2;
+  assert.deepEqual(runBeds(s), ['buggy', 'proj']);
+  assert.equal(gameFor(s, 0).bedName, 'buggy');
+  assert.equal(gameFor(s, 0, undefined, { bed: 'proj' }).bedName, 'proj');
+  assert.equal(gameFor(s, 0, undefined, { bed: 'nope' }).bedName, 'buggy', 'an unknown bed falls back to the default');
+  assert.equal(gameFor(s, 0).pests, 2);
+});
+
+test('aphids caught in a run clear that bed\'s pests and count in the record', async () => {
+  const { payout } = await import('../src/glue.mjs');
+  const s = seeded();
+  applyEvents(s, [{ t: T0 - 864e5, agent: 'claude', project: 'buggy', kind: 'prompt' }]);
+  s.beds.buggy.pests = 3;
+  payout(s, 'dart', 100, 0, { char: 'dart', score: 100, m: 0, caught: 0, smashed: 0, nearMiss: 0, maxCombo: 0, biome: 0, daily: null, bed: 'buggy', aphids: 2 });
+  assert.equal(s.beds.buggy.pests, 1);
+  assert.equal(s.record.pestsCaught, 2);
+  payout(s, 'dart', 100, 0, { char: 'dart', score: 100, m: 0, caught: 0, smashed: 0, nearMiss: 0, maxCombo: 0, biome: 0, daily: null, bed: 'buggy', aphids: 9 });
+  assert.equal(s.beds.buggy.pests, 0);
+  assert.equal(s.record.pestsCaught, 3, 'only pests that were there count');
+});

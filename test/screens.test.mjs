@@ -165,3 +165,18 @@ test('trophies: the second page is the record, with every bed ever grown', () =>
   const text = all(cv);
   assert.match(text, /pressed flowers/); assert.match(text, /best streak 12 days/); assert.match(text, /old-proj/);
 });
+
+test('select: says which bed the run flies over, its pests, and how to switch', () => {
+  const cv = mk(100, 30); drawSelect(cv, 0, T, {}, 'proj', { pests: 3, beds: 2 });
+  assert.match(all(cv), /3 pests in proj: catch them in flight/);
+  assert.match(all(cv), /b bed/);
+});
+
+test('the first area of a run snows in winter', async () => {
+  const { drawWorld } = await import('../src/game/world-draw.mjs');
+  const snow = SEASON_LOOK.winter.particle;
+  let cv = mk(100, 30); drawWorld(cv, 0, T, 50, { season: 'winter', gardenPlants: [{ g: 3, v: 0 }] });
+  assert.ok(countColour(cv, snow) > 5);
+  cv = mk(100, 30); drawWorld(cv, 0, T, 50, { season: 'summer', gardenPlants: [{ g: 3, v: 0 }] });
+  assert.equal(countColour(cv, snow), 0);
+});

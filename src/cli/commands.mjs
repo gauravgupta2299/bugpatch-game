@@ -104,7 +104,7 @@ export async function snapshot(P, flags) {
   const { drawGame, drawGameOver, drawSelect, drawGarden, drawShop, drawTrophies } = await import('../game/screens.mjs');
   const { shopOffers, recordView } = await import('../living.mjs');
   const { trophies } = await import('../game/progress.mjs');
-  const { gameFor, gardenView, targetBedName, lookedIn } = await import('../glue.mjs');
+  const { gameFor, gardenView, targetBed, runBeds, lookedIn } = await import('../glue.mjs');
   const { nectarFor } = await import('../game/progress.mjs');
   const { rasterize } = await import('../game/raster.mjs');
   const caps = detectCaps(process.env, flags);
@@ -112,12 +112,12 @@ export async function snapshot(P, flags) {
   const cv = new Canvas(W, H * 2), now = Date.now(), screen = flags.screen || 'garden';
   const save = refreshedSave(P, { write: false });
   const ci = Math.min(CHARS.length - 1, Math.max(0, Number(flags.char) || 0));
-  const bed = targetBedName(save);
-  if (screen === 'select') drawSelect(cv, ci, now, save.bests, bed);
+  const t = targetBed(save), bed = t ? t[0] : 'practice bed', south = isSouth(loadConfig(P.config));
+  if (screen === 'select') drawSelect(cv, ci, now, save.bests, bed, { pests: t ? t[1].pests || 0 : 0, beds: runBeds(save).length });
   else if (screen === 'shop') drawShop(cv, { bed, offers: shopOffers(save, bed, now), sel: 0, nectar: save.nectar, msg: '' });
   else if (screen === 'record') drawTrophies(cv, trophies(save), recordView(save, now), 1);
   else if (screen === 'play' || screen === 'over') {
-    const g = gameFor(save, ci, mulberry32(Number(flags.seed) || 1));
+    const g = gameFor(save, ci, mulberry32(Number(flags.seed) || 1), { south, now });
     for (let i = 0; i < 800; i++) { // fly a little so the frame has something in it
       const { dy } = autopilot(g);
       if (dy) steer(g, 0, dy);
@@ -127,7 +127,7 @@ export async function snapshot(P, flags) {
     else drawGame(cv, g, now);
   } else {
     const demoAt = screen === 'night' ? now - 10 * 60e3 : null;
-    drawGarden(cv, gardenView(save, now, { demoAt, ascii: !caps.unicode, lookedIn: lookedIn(P), south: isSouth(loadConfig(P.config)) }), now, 0, null);
+    drawGarden(cv, gardenView(save, now, { demoAt, ascii: !caps.unicode, lookedIn: lookedIn(P), south }), now, 0, null);
   }
   if (typeof flags.ppm === 'string') {
     const { w, h, px } = rasterize(cv, 6), img = Buffer.alloc(w * h * 3);

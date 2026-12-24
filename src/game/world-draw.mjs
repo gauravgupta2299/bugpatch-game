@@ -1,6 +1,7 @@
 // bugpatch: the scrolling world (sky, hills, biome props, ground). Browser-safe.
 import { lerp, scale, hash, clamp } from './canvas.mjs';
 import { MOON, CLOUD, PLANT, SCENERY, BIGSUN, plantPal } from './art.mjs';
+import { SEASON_LOOK } from './season.mjs';
 
 // ───────────────────────────── biomes ─────────────────────────────
 export const BIOME_LEN = 2600; // world px per biome (~325 m)
@@ -25,8 +26,10 @@ export function skyAt(cam, forceNight) {
 }
 
 // draws the whole scrolling world for camera position `cam` (world px)
-export function drawWorld(cv, cam, now, gY, { forceNight = false, gardenPlants = [] } = {}) {
-  const W = cv.w, sk = skyAt(cam, forceNight), L = sk.L;
+const GARDEN = 'YOUR GARDEN'; // the first area: your bed, in today's season
+// season: what the first area looks like (src/game/season.mjs); other areas keep their own weather.
+export function drawWorld(cv, cam, now, gY, { forceNight = false, gardenPlants = [], season = 'summer' } = {}) {
+  const W = cv.w, sk = skyAt(cam, forceNight), L = sk.L, look = SEASON_LOOK[season] || SEASON_LOOK.summer;
   for (let y = 0; y < gY; y++) cv.rect(0, y, W, 1, lerp(sk.top, sk.bot, y / gY));
   if (L < 0.85) {
     const a = clamp((0.85 - L) / 0.3, 0, 1);
@@ -68,23 +71,31 @@ export function drawWorld(cv, cam, now, gY, { forceNight = false, gardenPlants =
       for (let y = 1; y < 4; y++) cv.px(x, gY + y, scale(lerp(0x2f6fa7, 0x163a5a, y / 4), L), y === 1 && h % 7 === 0 ? '~' : ' ');
       if (h % 37 < 4) cv.px(x, gY, scale(0x3fa045, L), 'o'); // lily pads
     } else {
-      cv.px(x, gY, scale(bm.ground, L), '"');
-      if (h % 4 === 0) cv.px(x, gY - 1, scale(lerp(bm.ground, 0xffffff, 0.12), L), '"');
+      const ground = bm.name === GARDEN && look.grass ? look.grass : bm.ground;
+      cv.px(x, gY, scale(ground, L), '"');
+      if (h % 4 === 0) cv.px(x, gY - 1, scale(lerp(ground, 0xffffff, 0.12), L), '"');
       if (h % 31 === 0) cv.px(x, gY - 1, scale([0xff7b9c, 0xffd33d, 0xffffff, 0xa371f7][h % 4], L), '*');
       for (let y = 1; y < 4; y++) cv.px(x, gY + y, scale(lerp(bm.soil, 0x000000, y * 0.12), L), ' ');
       if (h % 9 === 0) cv.px(x, gY + 2, scale(lerp(bm.soil, 0xffffff, 0.15), L), '.');
       // garden: fence + your real plants
-      if (bm.name === 'YOUR GARDEN') {
+      if (bm.name === GARDEN) {
         if (wx % 7 < 2) { for (let y = gY - 6; y < gY; y++) cv.px(x, y, scale(0xe8e2d0, L), '|'); cv.px(x, gY - 7, scale(0xffffff, L), '\''); }
         else { cv.px(x, gY - 5, scale(0xc8c2b0, L), '-'); cv.px(x, gY - 3, scale(0xc8c2b0, L), '-'); }
       }
     }
   }
   if (gardenPlants.length) for (let i = Math.floor(cam / 16) - 1; i <= Math.floor((cam + W) / 16) + 1; i++) {
-    const sx = i * 16 - cam + 9; if (biomeAt(i * 16).name !== 'YOUR GARDEN' || i < 0) continue;
+    const sx = i * 16 - cam + 9; if (biomeAt(i * 16).name !== GARDEN || i < 0) continue;
     const p = gardenPlants[((i % gardenPlants.length) + gardenPlants.length) % gardenPlants.length], st = clamp(Math.floor(p.g), 1, 4);
-    const pal = plantPal(p.v); for (const k in pal) pal[k] = [scale(pal[k][0], L), pal[k][1]];
+    const pal = plantPal(p.v, p.wilt ? 1 : 0); for (const k in pal) pal[k] = [scale(pal[k][0], L), pal[k][1]];
     cv.sprite(PLANT[st], sx, gY - PLANT[st].length, pal);
+    if (p.pest) for (let k = 0; k < 2; k++) cv.px(sx + 1 + 2 * k, gY - 3 + k, scale(0x9be564, L), '`'); // aphids
+  }
+  // the season over your garden: petals, leaves or snow
+  if (look.particle && biomeAt(cam + W / 2).name === GARDEN) for (let f = 0; f < W / 5; f++) {
+    const r = hash(f * 13 + 9), span = W + 10;
+    let fx = ((r % span) - cam * 0.3 + Math.sin(now / 1500 + f) * 3) % span; if (fx < 0) fx += span;
+    cv.px(fx, ((r >>> 7) % gY + now / (90 + (r % 50))) % gY, look.particle, look.ch);
   }
   // snow
   if (biomeAt(cam + W / 2).snow && !forceNight) for (let f = 0; f < W / 6; f++) {

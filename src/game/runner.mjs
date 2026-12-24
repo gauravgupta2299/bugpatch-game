@@ -1,7 +1,7 @@
 // bugpatch: the endless flyer. Pure game logic, no drawing, no I/O. Browser-safe.
 // All randomness goes through g.rng so a seeded run replays exactly.
-import { clamp } from './canvas.mjs';
-import { CHARS, ART, POWERS, MAX_PLANTS } from './art.mjs';
+import { clamp, hash } from './canvas.mjs';
+import { CHARS, ART, POWERS } from './art.mjs';
 import { BIOMES, biomeIdx, biomeAt } from './world-draw.mjs';
 
 export { CHARS };
@@ -9,11 +9,15 @@ const rnd = (g, a, b) => a + g.rng() * (b - a);
 
 export const TOP = 6; // HUD pixels
 export const PX = 8;  // world px per metre
-export function newGame(ci, realPlants, bedName, best, rng = Math.random) {
+// The bed's pests come along as aphids to catch: the first after APHID_FIRST world px, then one every
+// APHID_EVERY. Placed without g.rng, so pests never change a seeded (daily) course.
+const APHID_FIRST = 200, APHID_EVERY = 500;
+// opts: the bed's pests (aphids to catch, and on its first plants), wilting (its plants droop), the season.
+export function newGame(ci, realPlants, bedName, best, rng = Math.random, { pests = 0, wilting = false, season = 'summer' } = {}) {
   const ch = CHARS[ci];
   return {
-    rng, ch, bedName, garden: realPlants.slice(0, MAX_PLANTS).map(r => ({ g: Math.max(2, r.g), v: r.v })),
-    plants: realPlants.slice(0, MAX_PLANTS).map(r => ({ real: r, dead: false })), // for the save glue
+    rng, ch, bedName, garden: realPlants.map((r, i) => ({ g: Math.max(2, r.g), v: r.v, wilt: wilting, pest: i < pests })),
+    pests, season, aphids: 0, aphidsSpawned: 0,
     ents: [], parts: [], pops: [], streaks: [],
     px: 10, py: 0, vx: 0, vy: 0, placed: false, ix: 0, iy: 0, ixT: 0, iyT: 0,
     lives: ch.lives, maxLives: Math.max(ch.lives, 6), inv: 0, cd: 0, dashT: 0, pulseFx: 0, stuck: 0,
@@ -26,7 +30,7 @@ export const charSize = g => [g.ch.frames[0][0].length, g.ch.frames[0].length];
 function say(g, s, t = 2.5) { g.msg = s; g.msgT = t; }
 function pop(g, x, y, txt, col = 0xffffff, life = 0.9) { g.pops.push({ x, y, txt, col, life }); }
 function burst(g, x, y, col, n = 8, sp = 14) { for (let i = 0; i < n; i++) { const a = g.rng() * 6.283, s = rnd(g, sp * 0.4, sp); g.parts.push({ x, y, vx: Math.cos(a) * s, vy: Math.sin(a) * s * 0.7, life: rnd(g, 0.25, 0.6), col }); } }
-const HAZARDS = new Set(['wasp', 'spider', 'bramble', 'frog', 'moth', 'scorpion', 'hail', 'pigeon']), GOOD = new Set(['pollen', 'nectar', 'star']);
+const HAZARDS = new Set(['wasp', 'spider', 'bramble', 'frog', 'moth', 'scorpion', 'hail', 'pigeon']), GOOD = new Set(['pollen', 'nectar', 'star', 'aphid']);
 export const isHazard = e => HAZARDS.has(e.type);
 export const isGood = e => GOOD.has(e.type);
 const HURT_MSG = {
@@ -35,7 +39,7 @@ const HURT_MSG = {
 };
 export const multiplier = g => Math.min(5, 1 + Math.floor(g.combo / 5)) * (g.fx.golden > 0 ? 2 : 1);
 function entSize(e) { if (e.type === 'power') return [7, 7]; if (e.type === 'web') return [11, 9]; const f = ART[e.type].frames[0]; return [f[0].length, f.length]; }
-export function addEntity(g, type, x, y, extra = {}) { const e = { type, x, y, t: rnd(g, 0, 1), vx: 0, vy: 0, ...extra }; [e.w, e.h] = entSize(e); g.ents.push(e); return e; }
+export function addEntity(g, type, x, y, extra = {}) { const e = { type, x, y, t: 't' in extra ? 0 : rnd(g, 0, 1), vx: 0, vy: 0, ...extra }; [e.w, e.h] = entSize(e); g.ents.push(e); return e; }
 
 // spawn patterns: what the world throws at you next
 function spawnPattern(g) {
@@ -107,7 +111,13 @@ function smash(g, e, label = 'SMASH') {
   addScore(g, 50, e.x, e.y - 2, 0x79c0ff); pop(g, e.x, e.y - 5, label, 0x79c0ff, 0.8);
 }
 function collect(g, e) {
-  e.dead = true; g.caught++;
+  e.dead = true;
+  if (e.type === 'aphid') { // no burst: particles draw on g.rng, and a pest must not change the course
+    g.aphids++; addScore(g, 30, e.x, e.y - 2, 0x9be564);
+    say(g, g.aphids < g.pests ? `aphid caught! ${g.pests - g.aphids} more on ${g.bedName}` : `${g.bedName} is free of pests!`);
+    return;
+  }
+  g.caught++;
   g.combo = g.comboT > 0 ? g.combo + 1 : 1; g.comboT = 1.6; g.maxCombo = Math.max(g.maxCombo, g.combo);
   if (g.combo % 5 === 0 && g.combo <= 20) pop(g, e.x, e.y - 6, `STREAK x${Math.min(5, 1 + g.combo / 5)}`, 0xff7b9c, 1.2);
   const base = e.type === 'pollen' ? 10 : e.type === 'nectar' ? 25 : 100;
@@ -196,6 +206,11 @@ export function stepGame(g, W, H2, dt) {
 
   // spawning
   g.nextPat -= scroll; if (g.nextPat <= 0) spawnPattern(g);
+  if (g.aphidsSpawned < g.pests && g.cam >= APHID_FIRST + g.aphidsSpawned * APHID_EVERY) {
+    const span = gY - 14 - (TOP + 6);
+    addEntity(g, 'aphid', W + 4, TOP + 6 + hash(g.aphidsSpawned + 1) % Math.max(1, span), { t: 0 });
+    g.aphidsSpawned++;
+  }
   g.nextPower -= scroll; if (g.nextPower <= 0) { spawnPower(g); g.nextPower = rnd(g, 900, 1500); }
 
   // entities

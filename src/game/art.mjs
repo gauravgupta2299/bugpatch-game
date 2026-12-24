@@ -117,6 +117,7 @@ export const ART = {
   },
   pollen: { pal: { y: [0xffd33d, '+'], Y: [0xffe98a, '+'], W: [0xffffff, '+'] }, frames: [['.y.', 'yWy', '.y.'], ['y.y', '.W.', 'y.y']] },
   nectar: { pal: { p: [0xff5fa2, 'o'], P: [0xffa3c9, 'o'], W: [0xffffff, 'o'] }, frames: [['.p.', 'pPp', 'pWp', '.p.'], ['.p.', 'pWp', 'pPp', '.p.']] },
+  aphid: { pal: { a: [0x9be564, '`'], A: [0x5fa83a, '`'], k: [0x161b22, '.'] }, frames: [['.a.', 'aka', 'A.A'], ['.a.', 'aka', '.A.']] }, // a pest from your garden
   star: { pal: { s: [0xffb700, '*'], S: [0xffe066, '*'], W: [0xffffff, '*'] }, frames: [['...s...', '..sSs..', 'sSSWSSs', '.sSSSs.', '..sSs..', '.s...s.'], ['...s...', '..sWs..', 'sSWWWSs', '.sSWSs.', '..sSs..', '.s...s.']] },
 };
 // power-ups (shown inside a sparkling bubble)

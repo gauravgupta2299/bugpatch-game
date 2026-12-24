@@ -8,6 +8,8 @@ import { fmtDur, fmtDurShort, fmtClock, fmtCountdown } from './text.mjs';
 import { skinPal, COLOURS } from './progress.mjs';
 import { SEASON_LOOK } from './season.mjs';
 
+const plural = (n, word) => `${n} ${word}${n === 1 ? '' : 's'}`;
+
 
 // ───────────────────────────── drawing ─────────────────────────────
 // opts: forceNight (garden is resting), reduceMotion (no shake, flash or flicker), colorblind (hazards get a black/white outline)
@@ -28,7 +30,7 @@ export function drawPause(cv, g) {
 export function drawGame(cv, g, now, { forceNight = false, reduceMotion = false, colorblind = false } = {}) {
   const W = cv.w, H = cv.h >> 1, gY = cv.h - 6, ch = g.ch, [cw, chh] = charSize(g);
   cv.ox = g.shake > 0 && !reduceMotion ? (hash(Math.floor(now / 40)) % 3) - 1 : 0; // deterministic shake
-  const sk = drawWorld(cv, g.cam, now, gY, { forceNight, gardenPlants: g.garden });
+  const sk = drawWorld(cv, g.cam, now, gY, { forceNight, gardenPlants: g.garden, season: g.season });
   for (const s of g.streaks) cv.rect(s.x, s.y, s.len, 1, lerp(sk.bot, 0xffffff, 0.6), '-');
   const fr = Math.floor(now / 140) % 2;
   for (const e of g.ents) {
@@ -112,7 +114,8 @@ export function drawGameOver(cv, g, now, info, opts = {}) {
   cv.textC(y0 + 8 + lines.length, ' enter play again · c change character · q back ', 0x0d1117, GOLD);
 }
 
-// opts: daily (bool), dailyBest, colours {charId: index}, nextCost (nectar for the next colour, or null), nectar
+// opts: daily (bool), dailyBest, colours {charId: index}, nextCost (nectar for the next colour, or null), nectar,
+// pests (on the bed the run flies over), beds (how many a run can fly over: b switches)
 export function drawSelect(cv, sel, now, bests, bedName, opts = {}) {
   const colours = opts.colours || {};
   const W = cv.w, H = cv.h >> 1, gY = cv.h - 6;
@@ -121,6 +124,7 @@ export function drawSelect(cv, sel, now, bests, bedName, opts = {}) {
   drawBig(cv, 'BUGPATCH', W / 2, 2, 0x7ee787, tk);
   const tY = (2 + 5 * tk + 2 + 1) >> 1;
   cv.textC(tY, ` an endless flight over the garden ${bedName} grew `, 0x0d1117, GOLD);
+  if (opts.pests) cv.textC(tY + 1, ` ${plural(opts.pests, 'pest')} in ${bedName}: catch them in flight `, 0x0d1117, 0x9be564);
   const n = CHARS.length, cardW = Math.min(36, Math.floor((W - 4) / n) - 2), one = cardW < 22;
   const cards = one ? [sel] : CHARS.map((_, i) => i), cw = one ? Math.min(W - 4, 36) : cardW;
   const sh = Math.max(...CHARS.map(q => q.frames[0].length)), sw = Math.max(...CHARS.map(q => q.frames[0][0].length));
@@ -147,7 +151,8 @@ export function drawSelect(cv, sel, now, bests, bedName, opts = {}) {
   if (opts.daily) cv.textC(H - 3, ` DAILY RUN · the same course for everyone today · today's best ${opts.dailyBest || 0} `, 0x0d1117, 0x79c0ff);
   cv.rect(0, cv.h - 2, W, 2, HUD_BG);
   const cur = COLOURS[colours[CHARS[sel].id] || 0].name, next = opts.nextCost == null ? 'all colours owned' : `u unlock ${opts.nextCost} nectar`;
-  cv.text(0, H - 1, ` ← → choose · enter fly · tab daily: ${opts.daily ? 'on' : 'off'} · c colour ${cur} · ${next} · q back `.slice(0, W - 1), MUTED, HUD_BG);
+  const bedKey = opts.beds > 1 ? ' · b bed' : '';
+  cv.text(0, H - 1, ` ← → choose · enter fly${bedKey} · tab daily: ${opts.daily ? 'on' : 'off'} · c colour ${cur} · ${next} · q back `.slice(0, W - 1), MUTED, HUD_BG);
 }
 
 // A full-screen list page: a title bar, rows, and a footer of keys.
@@ -229,7 +234,6 @@ function drawSeason(cv, look, y0, h, t) {
     cv.px(Math.round(x), Math.floor(y), look.particle, look.ch);
   }
 }
-const plural = (n, word) => `${n} ${word}${n === 1 ? '' : 's'}`;
 
 export function drawGarden(cv, view, now, page, banner) {
   const W = cv.w, H = cv.h >> 1;
