@@ -2,7 +2,12 @@
 
 ## Unreleased
 
+## 0.7.0 (2026-12-24)
+
 - **Background music** (off by default): six original 8-bit loops, one per mood. The garden has a calm tune, and each run area plays its own track. It stops while paused and at game over. Toggle it with `M` (shift+m), next to `m` for the effects, or use `bugpatch config music on`, or the "music" box in the browser. Works on macOS, Linux and Windows through the same players as the sound effects (seamless loops in the browser and on Windows).
+- The garden's key line drops the least needed hints first in narrow panes (play and quit always stay).
+- Docs: every doc brought up to date, new screenshots and demo; design notes now live in `docs/design/`; the old prototype is gone from the tree (tag `prototype-final`).
+- Releases: a `$` in the release notes no longer garbles the changelog (it broke the 0.6.0 entry, now repaired).
 
 ## 0.6.1 (2026-12-24)
 
@@ -14,9 +19,7 @@
 - **Dew drops** save a streak through missed days: earned every 7 streak days, or bought for 40 nectar. They are spent when you come back, and only if they cover the whole break.
 - Quiet beds **wilt** after 2 days (half a stage a day, ripe fruit rots) and get **pests** after 5. Working there again, passing tests, and catching **aphids** in a run over that bed bring them back. A bare bed quiet for 30 days moves to your record.
 - **Seasons** follow the calendar (`bugpatch config hemisphere south` flips them): petals, leaves or snow over the garden and your run's first area, and faster growth in spring, slower in winter.
-- **Nectar shop** (`# Changelog
-
- in the garden, the side panel in the browser): revive a bed, a 6th and 7th plant slot, three new flowers, dew drops.
+- **Nectar shop** (`$` in the garden, the side panel in the browser): revive a bed, a 6th and 7th plant slot, three new flowers, dew drops.
 - **Pressed flowers:** a permanent record of your best streak, active days, blooms, harvests, pests caught and every bed you have grown (`t`, then `tab`).
 - Runs fly over the bed with the most pests; `b` on the guardian screen picks another. Two new trophies: *Evergreen* and *Aphid hunter*. The statusline shows your streak.
 - Upgrading starts the clock fresh (nothing wilts from older history) and fills the heatmap from the history bugpatch already read.

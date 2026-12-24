@@ -53,7 +53,8 @@ export function applyRelease(root, version, date) {
     else s = s.split(old).join(version);
     fs.writeFileSync(file(f), s);
   }
-  fs.writeFileSync(file('CHANGELOG.md'), log.replace(m[0], `## Unreleased\n\n## ${version} (${date})\n\n${m[1].trim()}\n\n`));
+  // A function, so `$` in the notes (like "`$` shop") is never read as a replacement pattern.
+  fs.writeFileSync(file('CHANGELOG.md'), log.replace(m[0], () => `## Unreleased\n\n## ${version} (${date})\n\n${m[1].trim()}\n\n`));
 }
 
 // ── CLI
