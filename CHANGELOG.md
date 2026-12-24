@@ -4,7 +4,8 @@
 
 - **One way of naming agents.** A bed shows its status, then every agent that worked there, the most recent first: `idle · codex & claude & antigravity` (it put the latest agent first before, as if it were the main one). Banners and statuslines name several agents the same way: `claude & antigravity are on long turns`.
 - **The browser panel's agent names tick across** when they don't fit, as in the terminal; with reduce motion on they end in "…".
-- **The browser brings back the right terminal.** When an agent finishes, the page brings forward the terminal that agent runs in (each hook now notes it), not the one bugpatch was started from. Works for every agent with hooks, and for Codex's `notify`.
+- **The browser brings back the right terminal (macOS).** When an agent finishes, the page brings forward the app that agent runs in (each hook notes it: the macOS app id, so it holds inside tmux and tells Cursor from VS Code), not the one bugpatch was started from. One finish reported twice (by an agent's log and its hook) pauses once and focuses once. Windows and Linux keep the pause, sound, title flash and notification; they have no dependable way to raise another app's window.
+- The browser panel no longer stays on "lost the local server" after it reconnects, and agent names that tick re-measure when the window is resized.
 
 ## 0.8.0 (2026-12-24)
 

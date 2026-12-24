@@ -7,8 +7,12 @@ Every source turns into the same **Event**:
   agent: "claude",           // any short name
   project: "my-app",         // a folder / repo name (never a full path)
   kind: "edit",              // see below
-  until: 1766418000000 }     // only for rate_limited: when tokens come back
+  until: 1766418000000,      // only for rate_limited: when tokens come back
+  term: "ghostty",           // optional: the terminal the agent runs in ($TERM_PROGRAM)
+  app: "com.mitchellh.ghostty" } // optional, macOS: that terminal's app ($__CFBundleIdentifier)
 ```
+
+`bugpatch emit` and Codex's `notify` fill in `term` and `app` from the agent's environment. The browser uses them, on macOS, to bring that agent's terminal back to the front when it finishes; elsewhere they're ignored.
 
 | kind | Garden effect | In a run |
 |---|---|---|

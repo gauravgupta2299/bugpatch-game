@@ -161,7 +161,7 @@ If the link shows but can't be clicked, the agent may not have detected link sup
 Both share the same save, so play wherever you like.
 
 - **Terminal** (`bugpatch`): runs anywhere, including SSH and tmux. Uses half-block pixels and truecolor when available, and falls back to 256 or 16 colours or plain ASCII.
-- **Browser** (`bugpatch web`): bigger and smoother. It runs a local server bound to 127.0.0.1 with a one-time token. The side panel shows what your agents are doing live. When any agent finishes (Claude Code, Codex, Antigravity, Aider, OpenCode), your run pauses and the page can bring that agent's terminal back to the front (macOS, local): Antigravity in Ghostty brings Ghostty back, Claude Code in iTerm2 brings iTerm2. To make it the default: `bugpatch config ui web`.
+- **Browser** (`bugpatch web`): bigger and smoother. It runs a local server bound to 127.0.0.1 with a one-time token. The side panel shows what your agents are doing live. When any agent finishes (Claude Code, Codex, Antigravity, Aider, OpenCode), your run pauses with a sound, the tab title flashes, and a browser notification shows if you allow it, on every OS. On macOS the page can also bring that agent's own terminal back to the front (with [setup](#setup-recommended-for-every-agent); it works inside tmux too): Antigravity in Ghostty brings Ghostty back, Claude Code in iTerm2 brings iTerm2. Windows and Linux have no dependable way for a page to raise another app's window (Wayland forbids it), so there you switch back yourself. To make it the default: `bugpatch config ui web`.
 
 ## How to play
 

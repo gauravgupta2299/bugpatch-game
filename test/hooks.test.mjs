@@ -103,11 +103,11 @@ test('codex-notify records turn_end and chains to the original notifier', () => 
   const argv = [process.execPath, '-e', "require('fs').writeFileSync(process.env.OUT, process.argv.at(-1))"];
   fs.writeFileSync(path.join(P.state, 'hooks-original-codex.json'), JSON.stringify({ text: `notify = [${argv.map(a => JSON.stringify(a)).join(', ')}]\n`, installed: '' }));
   const payload = JSON.stringify({ type: 'agent-turn-complete', cwd: '/tmp/r' });
-  const r = spawnSync(process.execPath, [NOTIFY, payload], { env: { ...process.env, ...env, OUT: out, TERM_PROGRAM: 'iTerm.app' }, encoding: 'utf8' });
+  const r = spawnSync(process.execPath, [NOTIFY, payload], { env: { ...process.env, ...env, OUT: out, TERM_PROGRAM: 'iTerm.app', __CFBundleIdentifier: 'com.googlecode.iterm2' }, encoding: 'utf8' });
   assert.equal(r.status, 0); assert.equal(r.stdout, '');
   const ev = JSON.parse(fs.readFileSync(P.events, 'utf8').trim());
   assert.equal(ev.kind, 'turn_end'); assert.equal(ev.agent, 'codex'); assert.equal(ev.project, 'r');
-  assert.equal(ev.term, 'iTerm.app', 'the terminal Codex runs in');
+  assert.equal(ev.term, 'iTerm.app', 'the terminal Codex runs in'); assert.equal(ev.app, 'com.googlecode.iterm2');
   for (let i = 0; i < 100 && !fs.existsSync(out); i++) spawnSync('sleep', ['0.05']);
   assert.equal(fs.readFileSync(out, 'utf8'), payload);
 });

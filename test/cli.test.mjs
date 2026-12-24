@@ -250,3 +250,10 @@ test('emit notes the terminal the agent runs in (so the browser can bring that o
   assert.equal(a.term, 'ghostty');
   assert.equal(b.term, undefined);
 });
+
+test('emit notes the agent\'s app too (macOS bundle id: names the exact app, and survives tmux)', () => {
+  const { env } = sandbox(), ev = path.join(env.BUGPATCH_HOME, 'events.jsonl');
+  spawnSync(process.execPath, [BIN, 'emit', 'turn_end', '--agent', 'claude'], { env: { ...env, TERM_PROGRAM: 'tmux', __CFBundleIdentifier: 'com.mitchellh.ghostty' }, encoding: 'utf8' });
+  const e = JSON.parse(fs.readFileSync(ev, 'utf8').trim());
+  assert.equal(e.app, 'com.mitchellh.ghostty');
+});
