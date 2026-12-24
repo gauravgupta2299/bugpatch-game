@@ -36,14 +36,21 @@ export const dayDiff = (a, b) => { const [ay, am, ad] = parts(a), [by, bm, bd] =
 const later = (a, b) => (a > b ? a : b); // ISO days compare as strings
 
 // ───────────────────────────── activity ─────────────────────────────
-// A counted agent event (src/world.mjs decides which) marks its day and its bed. A new day drops every day
-// more than DAYS_KEPT before the newest one (an event older than that is dropped with them).
+// A counted agent event (src/world.mjs decides which) marks its day and its bed.
 export function markActive(save, bed, t) {
-  const day = localDay(t), isNew = !save.days[day];
-  save.days[day] = (save.days[day] || 0) + 1;
+  const day = markDay(save, t);
   bed.lastDay = later(bed.lastDay || '', day);
   bed.firstDay = bed.firstDay && bed.firstDay < day ? bed.firstDay : day;
-  if (!isNew) return;
+}
+// Counts an event on its day. A new day drops every day more than DAYS_KEPT before the newest one (the record
+// keeps how many).
+export function markDay(save, t) {
+  const day = localDay(t), isNew = !save.days[day];
+  save.days[day] = (save.days[day] || 0) + 1;
+  if (isNew) prune(save);
+  return day;
+}
+function prune(save) {
   const oldest = dayAdd(Object.keys(save.days).reduce(later), -(DAYS_KEPT - 1));
   for (const k of Object.keys(save.days)) if (k < oldest) { delete save.days[k]; save.record.olderDays++; }
   save.frozen = save.frozen.filter(d => d >= oldest);

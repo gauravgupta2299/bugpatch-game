@@ -2,7 +2,7 @@
 import { MAX_PLANTS, BLOOM, RIPE } from './game/art.mjs';
 import { fmtDur, fmtClock } from './game/text.mjs';
 import { seasonOf, SEASON_GROWTH } from './game/season.mjs';
-import { markActive, streakMult, localDay, setOwn, isInfested, isWilting, stepDays, slotsOf, ownedVarieties } from './living.mjs';
+import { markActive, markDay, streakMult, localDay, setOwn, isInfested, isWilting, stepDays, slotsOf, ownedVarieties } from './living.mjs';
 
 export { MAX_PLANTS, fmtDur, fmtClock };
 export const CAPS = { prompt: 10, edit: 30, test_pass: 12, test_fail: 12, commit: 6 };
@@ -17,11 +17,19 @@ function bed(save, name) {
   if (Object.hasOwn(save.beds, name)) return save.beds[name];
   return setOwn(save.beds, name, { plants: [], seeds: 0, water: 0, sun: 0, compost: 0, blooms: 0, agent: '', lastT: 0, lastKind: '', lastDay: '', pests: 0, slots: MAX_PLANTS });
 }
-function capOk(save, e) {
+// Within the hourly caps (counts it). `caps` is the save's, or a scratch one for a second pass.
+function capOk({ caps }, e) {
   if (!CAPS[e.kind]) return true;
   const k = `${e.project}|${e.kind}|${Math.floor(e.t / H)}`;
-  save.caps[k] = (save.caps[k] || 0) + 1;
-  return save.caps[k] <= CAPS[e.kind];
+  caps[k] = (caps[k] || 0) + 1;
+  return caps[k] <= CAPS[e.kind];
+}
+
+// Save v3's one-off pass (src/sensors/scan.mjs): history earlier versions already read fills the heatmap only,
+// counted like applyEvents counts (hook echoes skipped, hourly caps kept apart from the save's).
+export function countHistory(save, events) {
+  const scratch = { caps: {} }, since = Date.now() - HISTORY_DAYS * 864e5;
+  for (const e of events) if (e.t >= since && CAPS[e.kind] && !e.echo && capOk(scratch, e)) markDay(save, e.t);
 }
 const variety = (save, b, name, i) => { const own = ownedVarieties(save); return own[(name.length * 7 + i * 3 + b.blooms) % own.length]; };
 function plant(save, b, name) { b.plants.push({ g: 0, v: variety(save, b, name, b.plants.length) }); }

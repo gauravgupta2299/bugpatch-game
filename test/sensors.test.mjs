@@ -257,3 +257,34 @@ test('codex: tool calls and replies are busy ticks', () => {
   ].map(x => JSON.stringify(x));
   assert.equal(codexEvents('x', log, new Map()).filter(e => e.kind === 'busy').length, 2);
 });
+
+// ── save v3: the heatmap is filled once from the history earlier versions already read ──
+const { localDay } = await import('../src/living.mjs');
+test('backfill: days already read before the upgrade fill the heatmap once; beds and positions stay as they are', () => {
+  const P = P4(), now = Date.now(), D = 864e5;
+  for (const [ago, n] of [[3, 2], [1, 1]]) for (let i = 0; i < n; i++) appendEvent(P.events, { t: now - ago * D + i, agent: 'aider', project: 'm', kind: 'edit' });
+  const save = freshSave();
+  scanAll(save, P, new Map()); // what the old version read (and counted into its beds)
+  appendEvent(P.events, { t: now, agent: 'aider', project: 'm', kind: 'edit' }); // new since: the scan itself brings it
+  const cursors = JSON.stringify(save.cursors);
+  save.backfill = true;
+  const evs = scanAll(save, P, new Map());
+  assert.equal(evs.length, 1, 'only the new line comes back as an event');
+  assert.deepEqual(save.days, { [localDay(now - 3 * D)]: 2, [localDay(now - D)]: 1 });
+  assert.deepEqual(save.beds, {});
+  assert.equal(save.backfill, undefined);
+  assert.notEqual(JSON.stringify(save.cursors), cursors, 'the normal scan still moved on');
+  scanAll(save, P, new Map());
+  assert.deepEqual(save.days, { [localDay(now - 3 * D)]: 2, [localDay(now - D)]: 1 }, 'once');
+});
+
+test('backfill keeps the hourly caps and skips prompts the agent log already counts', () => {
+  const P = P4(), t0 = Date.now() - 2 * 864e5;
+  for (let i = 0; i < 40; i++) appendEvent(P.events, { t: t0 + i, agent: 'aider', project: 'm', kind: 'edit' });
+  appendEvent(P.events, { t: t0, agent: 'claude', project: 'm', kind: 'prompt' });
+  const save = freshSave();
+  scanAll(save, P, new Map());
+  save.backfill = true;
+  scanAll(save, P, new Map());
+  assert.equal(save.days[localDay(t0)], 30);
+});

@@ -24,12 +24,16 @@ export function atomicWrite(file, text) {
 
 // v2: a log reached by two names was counted again on every switch. Older saves recount their history once
 // (the counters only: plants, fruit and nectar stay as they are).
-export const SAVE_VERSION = 2;
+// v3: the living garden (src/living.mjs). The heatmap is filled once from the history already read (backfill);
+// a recount fills it anyway.
+export const SAVE_VERSION = 3;
 function upgrade(s) {
   if (s.v < 2) {
     for (const b of Object.values(s.beds)) Object.assign(b, { blooms: 0, seeds: 0, water: 0, sun: 0, compost: 0 });
     Object.assign(s, { cursors: {}, caps: {}, recount: true });
   }
+  if (s.v < 3 && !s.recount) s.backfill = true;
+  s.record = { ...freshSave().record, ...s.record };
   s.v = SAVE_VERSION;
   return s;
 }
