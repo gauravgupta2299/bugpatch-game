@@ -5,7 +5,7 @@
 class Bugpatch < Formula
   desc "Endless garden flyer for your terminal that your coding agent grows"
   homepage "https://github.com/gauravgupta2299/bugpatch-game"
-  url "https://registry.npmjs.org/bugpatch/-/bugpatch-0.5.0.tgz"
+  url "https://registry.npmjs.org/bugpatch/-/bugpatch-0.6.0.tgz"
   sha256 "REPLACE_WITH_SHA256_OF_THE_NPM_TARBALL"
   license "Apache-2.0"
 
