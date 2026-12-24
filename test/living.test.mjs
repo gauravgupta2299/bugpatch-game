@@ -263,7 +263,7 @@ test('a laptop closed for 10 days catches up exactly once', () => {
 });
 
 test('two windows ticking at the same moment give the same garden', () => {
-  const a = garden('2026-12-01'), b = garden('2026-12-01');
+  const a = garden('2026-12-01'), b = structuredClone(a); // one save, two copies (two fresh saves differ in `created`)
   tick(a, at('2026-12-08')); tick(b, at('2026-12-08')); tick(b, at('2026-12-08'));
   assert.deepEqual(a, b);
 });
