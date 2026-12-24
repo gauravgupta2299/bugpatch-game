@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+## 0.6.1 (2026-12-24)
+
 - The garden's heatmap no longer looks like a black box: it is now a light, labelled calendar on the sky, and the days your agents worked show green.
 
 ## 0.6.0 (2026-12-24)
