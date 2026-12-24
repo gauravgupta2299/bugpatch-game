@@ -58,17 +58,19 @@
   <h2>When the agent finishes</h2>
   <label><input type="checkbox" id="autofocus" checked> <span id="focuslabel">bring the terminal back</span></label>
   <label><input type="checkbox" id="sound" checked> sound</label>
+  <label><input type="checkbox" id="music"> music</label>
   <button id="notif">enable desktop notifications</button>
   <button id="back">back to terminal now</button>
   <h2>Keys</h2>
-  <p class="hint">arrows / WASD fly · space ability · p pause · q / esc end run<br>choose: ← → guardian · enter fly · b bed · tab daily run · c colour · u unlock a colour<br>gamepad: stick / d-pad fly · A ability · Start pause · X daily · Y colour</p>
+  <p class="hint">arrows / WASD fly · space ability · p pause · m sound / music · q / esc end run<br>choose: ← → guardian · enter fly · b bed · tab daily run · c colour · u unlock a colour<br>gamepad: stick / d-pad fly · A ability · Start pause · X daily · Y colour</p>
 </aside>
 <div id="err"></div>
 <script type="module">
 import { Canvas } from '/game/canvas.mjs';
 import { stepGame, steer, ability, agentAssist, autopilot, CHARS, pauseRun, pauseKey } from '/game/runner.mjs';
 import { drawGame, drawGameOver, drawSelect, drawPause, HEAT } from '/game/screens.mjs';
-import { playWeb, stepSound } from '/game/sfx.mjs';
+import { playWeb, stepSound, renderNotes } from '/game/sfx.mjs';
+import { trackFor, trackNotes, trackSeconds, nextAudio } from '/game/music.mjs';
 import { MASCOT } from '/game/art.mjs';
 import { runStats, dayKey, dailyBest, startRun, nectarFor } from '/game/progress.mjs';
 import { fmtClock, agentPauseMsg } from '/game/text.mjs';
@@ -110,6 +112,33 @@ const play = name => { if (!$('sound').checked) return; try { actx = actx || new
 $('sound').checked = state.sound !== false;
 $('autofocus').checked = state.autoFocus !== false;
 $('sound').onchange = () => api('/config', { key: 'sound', on: $('sound').checked });
+$('music').checked = !!state.music;
+$('music').onchange = () => { api('/config', { key: 'music', on: $('music').checked }); if (actx && actx.state === 'suspended') actx.resume(); };
+// m: off → effects → effects + music → off, like the terminal
+function cycleAudio() {
+  const next = nextAudio({ sound: $('sound').checked, music: $('music').checked });
+  for (const key of ['sound', 'music']) { $(key).checked = next[key]; api('/config', { key, on: next[key] }); }
+}
+
+// ── music: each track rendered once into an AudioBuffer that loops without a gap ──
+const loops = new Map();
+let loop = null, loopName = null;
+function music(name) {
+  if (!$('music').checked) name = null;
+  if (name === loopName) return;
+  loopName = name;
+  if (loop) { try { loop.stop(); } catch { } loop = null; }
+  if (!name) return;
+  try {
+    actx = actx || new AudioContext();
+    let buf = loops.get(name);
+    if (!buf) {
+      const pcm = renderNotes(trackNotes(name), trackSeconds(name), actx.sampleRate);
+      buf = actx.createBuffer(1, pcm.length, actx.sampleRate); buf.copyToChannel(pcm, 0); loops.set(name, buf);
+    }
+    loop = actx.createBufferSource(); loop.buffer = buf; loop.loop = true; loop.connect(actx.destination); loop.start();
+  } catch { }
+}
 $('autofocus').onchange = () => api('/config', { key: 'autoFocus', on: $('autofocus').checked });
 let prev = null;
 function soundDiff(g) {
@@ -125,6 +154,7 @@ addEventListener('keydown', e => {
   clearTitle();
   const k = KEYS[e.key] || KEYS[e.key.toLowerCase?.()];
   if (k || e.key === ' ' || e.key === 'Enter') e.preventDefault();
+  if (e.key === 'm') { cycleAudio(); return; }
   if (isQuit(e.key) && !(mode === 'game' && game.over)) {
     const a = quitAction(mode);
     if (a === 'end') game.over = true;
@@ -337,6 +367,7 @@ function frame(t) {
   const dt = Math.min(0.05, (t - last) / 1000); last = t;
   const now = Date.now(), cv = new Canvas(W, H2);
   const night = !!(status.night && status.night.until > now);
+  music(trackFor({ mode, game, night }));
   if (DEMO && mode === 'select' && t > 1500) start();
   pollPad();
   if (mode === 'select') {

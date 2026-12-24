@@ -1,41 +1,24 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { spawn as nodeSpawn } from 'node:child_process';
-import { SOUNDS, soundDuration } from '../game/sfx.mjs';
+import { SOUNDS, soundDuration, renderNotes } from '../game/sfx.mjs';
+import { trackNotes, trackSeconds } from '../game/music.mjs';
 import { onPath } from '../proc.mjs';
 
 export const RATE = 22050;
 const MAX_LIVE = 3, DEDUPE_MS = 60;
 
-const wave = (type, ph) => {
-  const f = ph - Math.floor(ph);
-  if (type === 'square') return f < 0.5 ? 1 : -1;
-  if (type === 'sawtooth') return 2 * f - 1;
-  if (type === 'triangle') return 1 - 4 * Math.abs(f - 0.5);
-  return Math.sin(2 * Math.PI * f);
-};
-
-// Render a recipe to a 16-bit mono PCM WAV.
-export function synthWav(name) {
-  const n = Math.round(RATE * soundDuration(name));
-  const mix = new Float64Array(n);
-  for (const [f, d, type, v, slide, at] of SOUNDS[name]) {
-    const s0 = Math.round(at * RATE), len = Math.round(d * RATE);
-    let ph = 0;
-    for (let i = 0; i < len && s0 + i < n; i++) {
-      const p = i / len, freq = slide ? f * Math.pow(slide, p) : f;
-      ph += freq / RATE;
-      mix[s0 + i] += wave(type, ph) * v * 6 * Math.pow(0.0001 / v, p);
-    }
-  }
-  const b = Buffer.alloc(44 + n * 2);
+// 16-bit mono PCM WAV from samples in [-1, 1].
+function wavBytes(pcm) {
+  const n = pcm.length, b = Buffer.alloc(44 + n * 2);
   b.write('RIFF', 0, 'ascii'); b.writeUInt32LE(36 + n * 2, 4); b.write('WAVE', 8, 'ascii');
   b.write('fmt ', 12, 'ascii'); b.writeUInt32LE(16, 16); b.writeUInt16LE(1, 20); b.writeUInt16LE(1, 22);
   b.writeUInt32LE(RATE, 24); b.writeUInt32LE(RATE * 2, 28); b.writeUInt16LE(2, 32); b.writeUInt16LE(16, 34);
   b.write('data', 36, 'ascii'); b.writeUInt32LE(n * 2, 40);
-  for (let i = 0; i < n; i++) b.writeInt16LE(Math.round(Math.max(-1, Math.min(1, mix[i])) * 32767), 44 + i * 2);
+  for (let i = 0; i < n; i++) b.writeInt16LE(Math.round(pcm[i] * 32767), 44 + i * 2);
   return b;
 }
+export const synthWav = name => wavBytes(renderNotes(SOUNDS[name], soundDuration(name), RATE));
 
 // Windows: one long-lived PowerShell reads WAV paths from stdin and plays them (starting one per sound is slow).
 const WIN_PLAYER = "$i=[Console]::In; while(($l=$i.ReadLine()) -ne $null){ try { (New-Object Media.SoundPlayer $l).Play() } catch {} }";
@@ -91,6 +74,67 @@ export function createSound({ dir, enabled = true, ssh = false, platform = proce
         ch.unref();
       } catch { }
     },
+  };
+  return api;
+}
+
+const fnv = s => { let h = 0x811c9dc5; for (let i = 0; i < s.length; i++) h = Math.imul(h ^ s.charCodeAt(i), 0x01000193); return (h >>> 0).toString(16).padStart(8, '0'); };
+
+// Windows: music gets its own long-lived PowerShell (a process plays one SoundPlayer sound at a time, so effects
+// in the other one still play over it). A path starts that file looping; an empty line stops.
+const WIN_MUSIC = "$i=[Console]::In; $p=$null; while(($l=$i.ReadLine()) -ne $null){ try { if($p){$p.Stop()}; $p=$null; if($l){ $p=New-Object Media.SoundPlayer $l; $p.PlayLooping() } } catch {} }";
+
+// Loops one music track through the OS player: elsewhere the player is started again each time it ends.
+// `play(name)` switches track (null for silence); never blocks, never throws.
+export function createMusic({ dir, enabled = false, ssh = false, platform = process.platform, spawn = nodeSpawn, which = onPath }) {
+  const player = ssh ? null : pickPlayer(platform, which);
+  let track = null, ch = null, ps = null;
+  // Named by a hash of the tune, so a version that changes it writes a new file (and drops the old one).
+  const file = name => {
+    const notes = trackNotes(name), f = path.join(dir, `music-${name}-${fnv(JSON.stringify(notes))}.wav`);
+    if (!fs.existsSync(f)) {
+      fs.mkdirSync(dir, { recursive: true });
+      for (const old of fs.readdirSync(dir)) if (old.startsWith(`music-${name}-`)) fs.rmSync(path.join(dir, old), { force: true });
+      fs.writeFileSync(f, wavBytes(renderNotes(notes, trackSeconds(name), RATE)));
+    }
+    return f;
+  };
+  const toWin = line => {
+    if (!ps) {
+      ps = spawn('powershell.exe', ['-NoProfile', '-NonInteractive', '-Command', WIN_MUSIC], { stdio: ['pipe', 'ignore', 'ignore'], windowsHide: true });
+      const gone = () => { ps = null; };
+      ps.on('exit', gone); ps.on('error', gone); ps.stdin.on('error', gone); ps.unref();
+    }
+    ps.stdin.write(line + '\n');
+  };
+  const start = name => {
+    const [cmd, args] = player(file(name));
+    const mine = ch = spawn(cmd, args, { stdio: 'ignore' });
+    const again = () => { if (ch === mine) { ch = null; if (track === name) safely(() => start(name)); } };
+    mine.on('exit', again); mine.on('error', () => { if (ch === mine) { ch = null; track = null; } }); // no player: give up
+    mine.unref();
+  };
+  const halt = () => {
+    if (player && player.persistent) { if (ps) ps.stdin.write('\n'); return; }
+    const old = ch; ch = null;
+    if (old) old.kill();
+  };
+  const safely = fn => { try { fn(); } catch { track = null; } };
+  const api = {
+    available: !!player,
+    enabled: enabled && !!player,
+    setEnabled(on) { api.enabled = !!on && !!player; if (!api.enabled) api.stop(); },
+    play(name) {
+      if (!api.enabled) name = null;
+      if (name === track) return;
+      track = name;
+      safely(() => {
+        if (!name) return halt();
+        if (player.persistent) return toWin(file(name));
+        halt(); start(name);
+      });
+    },
+    stop() { api.play(null); },
   };
   return api;
 }

@@ -5,15 +5,16 @@ import { SEASON_LOOK } from './season.mjs';
 
 // ───────────────────────────── biomes ─────────────────────────────
 export const BIOME_LEN = 2600; // world px per biome (~325 m)
+// `music`: the track that plays in the area (src/game/music.mjs).
 export const BIOMES = [
-  { name: 'YOUR GARDEN', sky: [0x4aa3df, 0xbfe6ff], hill: 0x6fae7e, hill2: 0x3f8a4a, ground: 0x2d7d32, soil: 0x5a3a22, light: 1, prop: 'sunflower' },
-  { name: 'MEADOW', sky: [0x2f81f7, 0xa8dcff], hill: 0x8cbf74, hill2: 0x5a9a48, ground: 0x4a9a3a, soil: 0x6b4a2a, light: 1, prop: 'dandelion' },
-  { name: 'ORCHARD', sky: [0x5b7fd1, 0xffc47a], hill: 0x9a9a62, hill2: 0x6a7a3a, ground: 0x5a7a2a, soil: 0x6b4226, light: 0.92, prop: 'tree' },
-  { name: 'LILY POND', sky: [0x3b2a6b, 0xff8c5a], hill: 0x6a5a7a, hill2: 0x2f5d50, ground: 0x2f6b5a, soil: 0x2a3a4a, light: 0.8, prop: 'cattail', water: true },
-  { name: 'NIGHT GARDEN', sky: [0x0b1026, 0x1f2a4d], hill: 0x24304a, hill2: 0x16283a, ground: 0x1d4a2a, soil: 0x2a1d14, light: 0.5, prop: 'mushroom', night: true },
-  { name: 'DESERT BLOOM', sky: [0x1a1240, 0x7a3b6b], hill: 0x7a5a6a, hill2: 0x5a3a4a, ground: 0xc9a25a, soil: 0x8a6a3a, light: 0.62, prop: 'cactus', night: true, desert: true },
-  { name: 'SNOWY GARDEN', sky: [0x8fb8de, 0xeaf4ff], hill: 0xdfe8f0, hill2: 0xb8c8d8, ground: 0xf0f6fc, soil: 0x8a9aaa, light: 0.95, prop: 'pine', snow: true },
-  { name: 'ROOFTOPS', sky: [0xd9774a, 0xffd59a], hill: 0x5a5a7a, hill2: 0x3a3a5a, ground: 0x6a4a4a, soil: 0x4a3030, light: 0.88, prop: 'chimney', roof: true },
+  { name: 'YOUR GARDEN', music: 'day', sky: [0x4aa3df, 0xbfe6ff], hill: 0x6fae7e, hill2: 0x3f8a4a, ground: 0x2d7d32, soil: 0x5a3a22, light: 1, prop: 'sunflower' },
+  { name: 'MEADOW', music: 'day', sky: [0x2f81f7, 0xa8dcff], hill: 0x8cbf74, hill2: 0x5a9a48, ground: 0x4a9a3a, soil: 0x6b4a2a, light: 1, prop: 'dandelion' },
+  { name: 'ORCHARD', music: 'day', sky: [0x5b7fd1, 0xffc47a], hill: 0x9a9a62, hill2: 0x6a7a3a, ground: 0x5a7a2a, soil: 0x6b4226, light: 0.92, prop: 'tree' },
+  { name: 'LILY POND', music: 'dusk', sky: [0x3b2a6b, 0xff8c5a], hill: 0x6a5a7a, hill2: 0x2f5d50, ground: 0x2f6b5a, soil: 0x2a3a4a, light: 0.8, prop: 'cattail', water: true },
+  { name: 'NIGHT GARDEN', music: 'night', sky: [0x0b1026, 0x1f2a4d], hill: 0x24304a, hill2: 0x16283a, ground: 0x1d4a2a, soil: 0x2a1d14, light: 0.5, prop: 'mushroom', night: true },
+  { name: 'DESERT BLOOM', music: 'night', sky: [0x1a1240, 0x7a3b6b], hill: 0x7a5a6a, hill2: 0x5a3a4a, ground: 0xc9a25a, soil: 0x8a6a3a, light: 0.62, prop: 'cactus', night: true, desert: true },
+  { name: 'SNOWY GARDEN', music: 'snow', sky: [0x8fb8de, 0xeaf4ff], hill: 0xdfe8f0, hill2: 0xb8c8d8, ground: 0xf0f6fc, soil: 0x8a9aaa, light: 0.95, prop: 'pine', snow: true },
+  { name: 'ROOFTOPS', music: 'city', sky: [0xd9774a, 0xffd59a], hill: 0x5a5a7a, hill2: 0x3a3a5a, ground: 0x6a4a4a, soil: 0x4a3030, light: 0.88, prop: 'chimney', roof: true },
 ];
 export const NIGHT_BIOME = BIOMES.findIndex(b => b.name === 'NIGHT GARDEN');
 export const biomeIdx = wx => Math.floor(Math.max(0, wx) / BIOME_LEN);

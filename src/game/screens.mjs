@@ -323,7 +323,7 @@ export function drawGarden(cv, view, now, page, banner) {
   });
   // footer
   cv.rect(0, (H - 1) * 2, W, 2, HUD_BG);
-  const foot = ` [b] play  [h] harvest  [$] shop  [t] trophies  [tab] beds ${pg + 1}/${pages}  [n] preview night  [m] sound  [q] quit `;
+  const foot = ` [b] play  [h] harvest  [$] shop  [t] trophies  [tab] beds ${pg + 1}/${pages}  [n] preview night  [m] sound/music  [q] quit `;
   cv.text(0, H - 1, foot.slice(0, W - 1), MUTED, HUD_BG);
   const offer = !banner && view.longTurn ? `${view.longTurn.agent} is on a long turn (${fmtDurShort(view.longTurn.ms)}): press b to play` : null;
   const line = banner || offer || view.harvest || view.update;
