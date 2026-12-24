@@ -218,13 +218,19 @@ function drawPlant(cv, p, x, groundY, wilted = false, pest = false) {
 }
 
 // The activity heatmap's shades, none → busiest (levels from src/living.mjs heatmap()).
-export const HEAT = [0x1b2430, 0x0e4429, 0x006d32, 0x26a641, 0x39d353];
+export const HEAT = [0x1b2430, 0x0e4429, 0x006d32, 0x26a641, 0x39d353]; // on a dark page (the browser panel)
+// On the garden's sky: GitHub's light shades, and empty days in a checker of two pale tints so the calendar's
+// squares show even before there is any green in it.
+export const SKY_HEAT = [0xebedf0, 0x9be9a8, 0x40c463, 0x30a14e, 0x216e39], SKY_HEAT_ALT = 0xd6dbe1;
 export const HEATMAP_MIN_W = 40; // narrower panes keep the room for the beds
 // One square pixel a day, a column a week (oldest first), on a dark panel.
 function drawHeatmap(cv, hm, x, y) {
   const weeks = Math.ceil(hm.days.length / 7);
-  cv.rect(x - 1, y - 1, weeks + 2, 9, HUD_BG);
-  hm.days.forEach((d, i) => cv.px(x + Math.floor(i / 7), y + (i % 7), HEAT[d.level], '#'));
+  hm.days.forEach((d, i) => {
+    const wx = Math.floor(i / 7), dy = i % 7;
+    cv.px(x + wx, y + dy, d.level || (wx + dy) % 2 === 0 ? SKY_HEAT[d.level] : SKY_HEAT_ALT, '#');
+  });
+  cv.text(x + weeks + 1, y >> 1, `${weeks} weeks`, HUD_BG);
 }
 // What the season sends down the sky: a slow drift, the same at the same moment in every window.
 function drawSeason(cv, look, y0, h, t) {
