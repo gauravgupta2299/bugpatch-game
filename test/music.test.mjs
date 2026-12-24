@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import { TRACKS, trackNotes, trackSeconds, trackFor, noteFreq, nextAudio } from '../src/game/music.mjs';
+import { TRACKS, trackNotes, trackSeconds, trackFor, noteFreq, toggleAudio } from '../src/game/music.mjs';
 import { renderNotes, SOUNDS, soundDuration } from '../src/game/sfx.mjs';
 import { BIOMES } from '../src/game/world-draw.mjs';
 import { createMusic, RATE } from '../src/term/sound.mjs';
@@ -149,9 +149,9 @@ test('music: off by default, silent over ssh or without a player, and never thro
   assert.equal(tries, 1, 'the game calls play every frame: a failure is not retried each time');
 });
 
-test('the m key cycles: off → effects → effects + music → off', () => {
-  assert.deepEqual(nextAudio({ sound: false, music: false }), { sound: true, music: false });
-  assert.deepEqual(nextAudio({ sound: true, music: false }), { sound: true, music: true });
-  assert.deepEqual(nextAudio({ sound: true, music: true }), { sound: false, music: false });
-  assert.deepEqual(nextAudio({ sound: false, music: true }), { sound: true, music: false });
+test('m toggles the effects, M the music, each on its own', () => {
+  assert.deepEqual(toggleAudio({ sound: true, music: false }, 'm'), { sound: false, music: false });
+  assert.deepEqual(toggleAudio({ sound: false, music: false }, 'M'), { sound: false, music: true });
+  assert.deepEqual(toggleAudio({ sound: true, music: true }, 'M'), { sound: true, music: false });
+  assert.equal(toggleAudio({ sound: true, music: true }, 'x'), null);
 });

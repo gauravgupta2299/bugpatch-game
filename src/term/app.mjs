@@ -6,7 +6,7 @@ import { buy, shopOffers, recordView } from '../living.mjs';
 import { createRenderer } from './render.mjs';
 import { createKeyReader } from './input.mjs';
 import { createSound, createMusic } from './sound.mjs';
-import { trackFor, nextAudio } from '../game/music.mjs';
+import { trackFor, toggleAudio } from '../game/music.mjs';
 import { notify } from './notify.mjs';
 import { Canvas, HUD_BG, GOLD, MUTED, WHITE, GREEN } from '../game/canvas.mjs';
 import { CHARS, stepGame, steer, ability, agentAssist, pauseRun, pauseKey } from '../game/runner.mjs';
@@ -98,19 +98,19 @@ export function runApp({ mode: startMode, P, caps, cfg, flags }) {
     console.log(`bugpatch: run saved (${game.score} points, +${game.result.nectar} nectar). ${msg}`);
     process.exit(0);
   };
-  const toggleSound = () => {
+  const toggleAudioKey = key => {
     if (!sound.available) { setBanner(caps.ssh ? 'no sound over ssh' : 'no audio player found (see bugpatch doctor)'); return; }
-    const next = nextAudio({ sound: sound.enabled, music: music.enabled });
+    const before = { sound: sound.enabled, music: music.enabled }, next = toggleAudio(before, key);
     sound.setEnabled(next.sound); music.setEnabled(next.music);
     Object.assign(cfg, next);
     try { writeConfig(P.config, cfg); } catch { }
-    const msg = next.music ? 'sound + music on' : `sound ${next.sound ? 'on' : 'off'}`;
+    const what = next.sound !== before.sound ? 'sound' : 'music', msg = `${what} ${next[what] ? 'on' : 'off'}`;
     if (game && mode === 'game') { game.msg = msg; game.msgT = 1.5; } else setBanner(msg, 2000);
   };
 
   function onKey(k) {
     if (k === '\x03') quit(0);
-    if (k === 'm') { toggleSound(); return; }
+    if (toggleAudio({}, k)) { toggleAudioKey(k); return; }
     const left = k === '\x1b[D' || k === 'a' || k === 'h', right = k === '\x1b[C' || k === 'd' || k === 'l';
     const up = k === '\x1b[A' || k === 'w' || k === 'k', down = k === '\x1b[B' || k === 's' || k === 'j';
     const enter = k === '\r' || k === '\n' || k === ' ';

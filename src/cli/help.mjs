@@ -28,7 +28,7 @@ Run it in a pane next to your agent. Docs: https://github.com/gauravgupta2299/bu
 export const HELP = {
   play: `bugpatch play: skip the garden and go straight to choosing a guardian.
 
-Keys: arrows / WASD / hjkl fly · space ability · p pause · m sound / music · q end the run.
+Keys: arrows / WASD / hjkl fly · space ability · p pause · m sound · M music · q end the run.
 On the guardian screen: tab daily run · c colour · u unlock the next colour with nectar.
 The run pauses by itself when your agent finishes or needs you.
 
@@ -157,7 +157,7 @@ example:
 
 keys:
   sound on|off       game sound (also: m in game, --mute for one session)
-  music on|off       8-bit background music, off by default (m cycles off → effects → effects + music)
+  music on|off       8-bit background music, off by default (also: M in game)
   bell on|off        ring the terminal bell when your agent finishes
   autoFocus on|off   browser mode: bring the terminal back to the front when the agent finishes (macOS)
   reduceMotion on|off  no screen shake, flashes or flicker (the browser also follows your OS setting)

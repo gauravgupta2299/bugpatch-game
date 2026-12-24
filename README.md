@@ -248,15 +248,15 @@ An endless side-scrolling flight. The world keeps coming and speeds up; you fly 
 - **Gamepad:** in the browser, stick or d-pad to fly, A for your ability, Start to pause.
 - **Accessibility:** `bugpatch config reduceMotion on` removes screen shake and flashes (the browser also follows your OS setting); `bugpatch config colorblind on` outlines every hazard in black and white.
 
-**Keys:** arrows / WASD / hjkl to fly · space for your ability · `p` pause · `m` sound (off → effects → effects + music) · `q` end the run.
+**Keys:** arrows / WASD / hjkl to fly · space for your ability · `p` pause · `m` sound · `M` (shift+m) music · `q` end the run.
 **Guardian screen:** `←` `→` choose · `enter` fly · `b` bed · `tab` daily run · `c` colour · `u` unlock a colour.
-**Garden:** `b` play · `h` harvest ripe fruit · `$` nectar shop · `t` trophies and record · `tab` more beds · `n` preview night · `m` sound / music · `q` quit.
+**Garden:** `b` play · `h` harvest ripe fruit · `$` nectar shop · `t` trophies and record · `tab` more beds · `n` preview night · `m` sound · `M` music · `q` quit.
 
 ## Sound
 
 Terminals can't play audio, so bugpatch writes tiny synthesized WAV effects to its state folder and plays them with your OS player: `afplay` (macOS), `paplay` / `pw-play` / `aplay` (Linux), or PowerShell (Windows). Sound is on by default when local and off over SSH. Turn it off with `m`, `--mute`, or `bugpatch config sound off`. The browser version uses the same sounds through WebAudio.
 
-**Music** (off by default): six original 8-bit loops, one per mood. The garden has its own calm tune (a slow night one while your agent is out of tokens), and in a run each area plays its track: bright in the meadow and orchard, wistful at the lily pond, sparse at night and in the desert, bells in the snow, busy on the rooftops. It stops while you're paused and at game over. Turn it on with `m` (it cycles off → effects → effects + music), `bugpatch config music on`, or the "music" box in the browser. It plays quieter than the effects, through the same players, so it works with any agent and in any terminal on macOS, Linux and Windows (not over SSH, which has no local audio). Each track is written once to the state folder as a WAV (about 0.6–1.1 MB each). The tunes are original, composed for bugpatch as note text in `src/game/music.mjs`, and Apache-2.0 like the rest of the code.
+**Music** (off by default): six original 8-bit loops, one per mood. The garden has its own calm tune (a slow night one while your agent is out of tokens), and in a run each area plays its track: bright in the meadow and orchard, wistful at the lily pond, sparse at night and in the desert, bells in the snow, busy on the rooftops. It stops while you're paused and at game over. Turn it on with `M` (shift+m; `m` is the effects), `bugpatch config music on`, or the "music" box in the browser. It plays quieter than the effects, through the same players, so it works with any agent and in any terminal on macOS, Linux and Windows (not over SSH, which has no local audio). Each track is written once to the state folder as a WAV (about 0.6–1.1 MB each). The tunes are original, composed for bugpatch as note text in `src/game/music.mjs`, and Apache-2.0 like the rest of the code.
 
 ## Hooks (optional)
 

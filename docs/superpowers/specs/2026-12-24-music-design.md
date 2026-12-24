@@ -23,7 +23,7 @@ of place. (3) Both: more keys for little gain.
   are started again when they end; on Windows a second long-lived PowerShell calls `SoundPlayer.PlayLooping()`
   (its own process, so effects still play over it). The player is stopped on pause, game over and quit.
 - Music plays quieter than effects.
-- Setting: `bugpatch config music on|off` (default off). Key `m` cycles off → effects → effects + music. The
+- Setting: `bugpatch config music on|off` (default off). Key `M` (shift+m) toggles music, `m` the effects. The
   browser has a "music" checkbox and the same key.
 
 **Left to the builder.** The melodies and the exact levels.

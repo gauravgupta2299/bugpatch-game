@@ -2,7 +2,7 @@
 
 ## Unreleased
 
-- **Background music** (off by default): six original 8-bit loops, one per mood. The garden has a calm tune, and each run area plays its own track. It stops while paused and at game over. `m` now cycles off → effects → effects + music; or use `bugpatch config music on`, or the "music" box in the browser. Works on macOS, Linux and Windows through the same players as the sound effects (seamless loops in the browser and on Windows).
+- **Background music** (off by default): six original 8-bit loops, one per mood. The garden has a calm tune, and each run area plays its own track. It stops while paused and at game over. Toggle it with `M` (shift+m), next to `m` for the effects, or use `bugpatch config music on`, or the "music" box in the browser. Works on macOS, Linux and Windows through the same players as the sound effects (seamless loops in the browser and on Windows).
 
 ## 0.6.1 (2026-12-24)
 

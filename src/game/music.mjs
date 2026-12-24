@@ -89,8 +89,12 @@ export function trackNotes(name) {
   return out;
 }
 
-// The m key: off → effects → effects + music → off.
-export const nextAudio = ({ sound, music }) => !sound ? { sound: true, music: false } : !music ? { sound: true, music: true } : { sound: false, music: false };
+// The audio keys: m flips the effects, M (shift+m) the music; any other key is not one (null).
+export const AUDIO_KEYS = { m: 'sound', M: 'music' };
+export function toggleAudio(state, key) {
+  const what = AUDIO_KEYS[key];
+  return what ? { ...state, [what]: !state[what] } : null;
+}
 
 // What should be playing: the area of a run, nothing while it is paused or over, and on every other screen the
 // garden's own track (night while your agent is out of tokens).
