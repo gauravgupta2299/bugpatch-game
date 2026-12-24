@@ -13,7 +13,7 @@ Versions follow [semver](https://semver.org): **patch** (0.1.1) for fixes, **min
    - tags the version and creates the GitHub release with both plus `SHA256SUMS`, and prints the checksum the package files below need;
    - rebuilds the apt repository on the `gh-pages` branch (signed when the `APT_GPG_PRIVATE_KEY` secret is set).
 5. Update the package managers that live outside this repo, using the checksum from step 4:
-   - **Homebrew:** copy `packaging/homebrew/bugpatch.rb` to `Formula/bugpatch.rb` in `gauravgupta2299/homebrew-bugpatch`, set `sha256` to the npm tarball's. Check: `brew install --build-from-source gauravgupta2299/bugpatch/bugpatch && brew test bugpatch`.
+   - **Homebrew:** automatic. Once a week (Mondays) the `homebrew` workflow sees the new npm version and opens a PR on `gauravgupta2299/homebrew-bugpatch` with the new `url` and `sha256`; merge it. Don't want to wait? Actions → homebrew → Run workflow. (Needs the `TAP_TOKEN` secret: a fine-grained token for the tap repository only, with Contents and Pull requests read/write. Without it, update `url` and `sha256` in the tap's `Formula/bugpatch.rb` by hand.) Check: `brew install --build-from-source gauravgupta2299/bugpatch/bugpatch && brew test bugpatch`.
    - **AUR:** set `sha256sums` in `packaging/aur/PKGBUILD`, run `makepkg --printsrcinfo > .SRCINFO`, and push both to `ssh://aur@aur.archlinux.org/bugpatch.git`.
    - **Nix:** nothing to do; `flake.nix` builds from the repo.
 
