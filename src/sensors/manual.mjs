@@ -1,7 +1,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 
-export const KINDS = ['prompt', 'edit', 'test_pass', 'test_fail', 'commit', 'turn_end', 'needs_input', 'rate_limited'];
+export const KINDS = ['prompt', 'edit', 'test_pass', 'test_fail', 'commit', 'turn_end', 'needs_input', 'rate_limited', 'busy'];
 
 export function appendEvent(file, e) {
   fs.mkdirSync(path.dirname(file), { recursive: true });

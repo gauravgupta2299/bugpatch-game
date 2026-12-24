@@ -43,6 +43,10 @@ These need a real machine, an account, or a live agent to check. The code is wri
 - [x] Antigravity (Gemini CLI's successor), Aider and OpenCode, through their own hook settings.
 - [ ] Cursor CLI: a `stop` hook in `~/.cursor/hooks.json`. Its CLI hook support changes often, so this waits for a stable version to test against.
 - [ ] Amp: no hook mechanism yet; the wrapper alias in ADAPTERS.md works meanwhile.
+- [x] Antigravity: the ▶ Play statusline (below its own line), and turn starts from `PreInvocation`.
+- [ ] Codex: a ▶ Play item in its status line. Codex only runs custom items through an experimental MCP "status line provider" (`[features] tui_extensions_statusline`), documented so far only outside OpenAI's docs. Revisit once it is official and stable.
+- [ ] OpenCode: a ▶ Play status display through a TUI plugin (`tui.json`), and turn starts so it shows as working.
+- [ ] Aider: turn starts (it only reports finished turns), so it shows as working.
 - [x] `bugpatch setup`: hooks, the Claude Code statusline and a tmux key, as one diff.
 - [x] Claude Code `SessionStart` greeting: "your garden grew 3 blooms while you were away".
 - [x] Offer a run when an agent is on a long turn (garden banner and statusline, after 30 s).

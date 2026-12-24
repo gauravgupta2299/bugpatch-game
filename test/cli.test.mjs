@@ -230,3 +230,12 @@ test('status --line never prints a link or starts a server unless asked (--link,
   assert.doesNotMatch(r.stdout, /\x1b\]8;;/);
   assert.equal(fs.existsSync(path.join(env.BUGPATCH_HOME, 'web.json.starting')), false);
 });
+
+test('emit invoke (Antigravity PreInvocation, before every model call): a new prompt starts a turn, repeats only keep it live', () => {
+  const { env } = sandbox();
+  const call = (conv, text) => spawnSync(process.execPath, [BIN, 'emit', 'invoke', '--agent', 'antigravity', '--json'], { env, cwd: os.tmpdir(), input: JSON.stringify({ hookEventName: 'PreInvocation', conversationId: conv, lastUserInput: text, cwd: '/r/proj' }), encoding: 'utf8' });
+  for (const [c, t] of [['a', 'fix the test'], ['a', 'fix the test'], ['a', 'now ship it'], ['b', 'now ship it']]) assert.equal(call(c, t).stdout.trim(), '{}');
+  const kinds = fs.readFileSync(path.join(env.BUGPATCH_HOME, 'events.jsonl'), 'utf8').trim().split('\n').map(l => JSON.parse(l).kind);
+  assert.deepEqual(kinds, ['prompt', 'busy', 'prompt', 'prompt'], 'per conversation');
+  assert.doesNotMatch(fs.readdirSync(env.BUGPATCH_HOME).map(f => fs.readFileSync(path.join(env.BUGPATCH_HOME, f), 'utf8')).join(''), /fix the test/, 'the prompt text is never stored');
+});
