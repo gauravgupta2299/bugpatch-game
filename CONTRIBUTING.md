@@ -26,7 +26,7 @@ These keep bugpatch safe to run next to anyone's agent:
 1. **Zero runtime dependencies.** Node built-ins only.
 2. **Privacy.** Adapters may only produce `{t, agent, project, kind, until, pct}`. Never store or send prompts, code, file paths or commands. Tests check this; add one for any new adapter.
 3. **Agent files are read-only.** The only exception is `bugpatch hooks install`, which shows a diff, makes a backup, and is reversible byte for byte.
-4. **No network.** The browser mode listens on 127.0.0.1 only.
+4. **No network**, except the daily version check (`updateCheck`, off with one setting). The browser mode listens on 127.0.0.1 only.
 5. **`emit` and hooks never fail.** Exit 0, print nothing on stdout.
 6. **`src/game/` is browser-safe.** No `node:` imports and no `process`; a test enforces it. Game randomness goes through `g.rng`.
 7. **Always restore the terminal**: alternate screen, cursor, raw mode, on every exit path.

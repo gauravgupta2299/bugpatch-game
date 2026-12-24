@@ -36,7 +36,7 @@ bugpatch pane         # abrirlo en un panel al lado de tu agente (tmux / Zellij)
 bugpatch help         # todos los comandos
 ```
 
-**Teclas:** flechas / WASD / hjkl para volar · espacio: habilidad · `p` pausa · `m` sonido · `q` salir.
+**Teclas:** flechas / WASD / hjkl para volar · espacio: habilidad · `p` pausa · `m` sonido · `M` música · `q` salir.
 
 Desinstalar los hooks: `bugpatch hooks remove` (restaura tus archivos exactamente como estaban).
 

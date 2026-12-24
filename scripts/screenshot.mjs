@@ -34,7 +34,7 @@ function png(cv, k = S, clear = null) {
 }
 
 const now = Date.now();
-const { save, cleanup } = sampleGarden(now, [['my-app', 'claude', 5, 12, 3], ['api-server', 'codex', 5, 9, 2], ['docs-site', 'aider', 5, 6, 1]]);
+const { save, cleanup } = sampleGarden(now, [['my-app', 'claude', 5, 12, 3], ['api-server', 'codex', 5, 9, 2], ['docs-site', 'aider', 5, 6, 1]], { historyDays: 111 });
 save.beds['my-app'].lastT = now - 30e3; save.beds['my-app'].lastKind = 'edit';
 const [W, H] = [120, 34];
 const shots = {
