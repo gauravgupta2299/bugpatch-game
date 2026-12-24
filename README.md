@@ -161,7 +161,7 @@ If the link shows but can't be clicked, the agent may not have detected link sup
 Both share the same save, so play wherever you like.
 
 - **Terminal** (`bugpatch`): runs anywhere, including SSH and tmux. Uses half-block pixels and truecolor when available, and falls back to 256 or 16 colours or plain ASCII.
-- **Browser** (`bugpatch web`): bigger and smoother. It runs a local server bound to 127.0.0.1 with a one-time token. The side panel shows what your agents are doing live. When an agent finishes, the page can bring your terminal back to the front (macOS, local). To make it the default: `bugpatch config ui web`.
+- **Browser** (`bugpatch web`): bigger and smoother. It runs a local server bound to 127.0.0.1 with a one-time token. The side panel shows what your agents are doing live. When any agent finishes (Claude Code, Codex, Antigravity, Aider, OpenCode), your run pauses and the page can bring that agent's terminal back to the front (macOS, local): Antigravity in Ghostty brings Ghostty back, Claude Code in iTerm2 brings iTerm2. To make it the default: `bugpatch config ui web`.
 
 ## How to play
 
@@ -177,7 +177,7 @@ Only your agent's work counts as activity: playing, harvesting and buying never 
 
 ## The garden
 
-Each project your agents work in is a **bed** with 5 plants (7 with bought slots), and your agent's real work grows them. Beds are per project, not per agent: when Claude Code, Codex and Antigravity all work in one repo they grow the same bed, which shows the latest agent and its status, then the others (`claude · working… +codex +antigravity`).
+Each project your agents work in is a **bed** with 5 plants (7 with bought slots), and your agent's real work grows them. Beds are per project, not per agent: when Claude Code, Codex and Antigravity all work in one repo they grow the same bed, which shows its status, then every agent that worked there, the most recent first (`working… · codex & claude & antigravity`). Names that don't fit tick slowly across, in the terminal and the browser (with reduce motion on they end in `…`).
 
 | Your agent… | In the garden |
 |---|---|

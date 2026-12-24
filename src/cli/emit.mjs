@@ -41,6 +41,8 @@ export function emit(P, pos, flags) {
     const kind = pos[0] === 'invoke' ? invokeKind(P, d) : pos[0];
     const t = Date.now();
     const e = { t, agent: String(flags.agent || 'manual'), project: String(flags.project || projectName(hookCwd(d) || process.cwd())), kind };
+    const term = process.env.TERM_PROGRAM; // the terminal the agent runs in: the browser brings that one back
+    if (term) e.term = String(term);
     if (kind === 'rate_limited') e.until = t + (Number(flags.minutes) || 120) * 60e3;
     appendEvent(P.events, e);
   } catch { /* never break the agent */ }

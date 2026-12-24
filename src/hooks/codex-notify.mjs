@@ -14,7 +14,7 @@ try {
   const P = paths();
   try {
     const d = JSON.parse(payload);
-    if (d && d.type === 'agent-turn-complete') appendEvent(P.events, { t: Date.now(), agent: 'codex', project: d.cwd ? projectName(d.cwd) : 'codex', kind: 'turn_end' });
+    if (d && d.type === 'agent-turn-complete') appendEvent(P.events, { t: Date.now(), agent: 'codex', project: d.cwd ? projectName(d.cwd) : 'codex', kind: 'turn_end', ...(process.env.TERM_PROGRAM ? { term: process.env.TERM_PROGRAM } : {}) });
   } catch { }
   try {
     const argv = originalNotifier(P), self = fileURLToPath(import.meta.url);

@@ -246,3 +246,45 @@ test('web: the agents panel gets every agent of each bed', async () => {
   try { assert.deepEqual((await jreq(w.port, `/state?t=${w.token}`)).beds.find(b => b.name === 'proj').agents, ['claude', 'codex']); }
   finally { await w.close(); }
 });
+
+test('web: "bring the terminal back" brings the one the finishing agent runs in; anything else, the one bugpatch started from', async () => {
+  const { P } = setup(), calls = [];
+  const w = await startWeb({ P, save: loadSave(P.save), cfg: loadConfig(P.config), port: 0, open: false, termProgram: 'iTerm.app', ssh: false, platform: 'darwin', activate: app => calls.push(app) });
+  try {
+    for (const term of ['ghostty', 'Apple_Terminal', 'not-a-terminal"; do shell script "x', undefined, '__proto__']) await req(w.port, `/focus?t=${w.token}`, { method: 'POST', body: { term } });
+    assert.deepEqual(calls, ['Ghostty', 'Terminal', 'iTerm', 'iTerm', 'iTerm']);
+  } finally { await w.close(); }
+  const none = [], v = await startWeb({ P, save: loadSave(P.save), cfg: loadConfig(P.config), port: 0, open: false, termProgram: null, ssh: false, platform: 'darwin', activate: app => none.push(app) });
+  try { // started from an unknown terminal (the statusline link): the agent's own still comes back
+    await req(v.port, `/focus?t=${v.token}`, { method: 'POST', body: { term: "WezTerm" } });
+    assert.deepEqual(none, ['WezTerm']);
+    assert.equal((await jreq(v.port, `/state?t=${v.token}`)).canFocus, true);
+  } finally { await v.close(); }
+});
+
+test('web: agent events tell the page which terminal the agent runs in (known terminals only)', async () => {
+  const { P } = setup(), w = await start(P);
+  try {
+    const got = await new Promise((ok, bad) => {
+      const r = http.get({ host: '127.0.0.1', port: w.port, path: `/events?t=${w.token}` }, res => {
+        res.setEncoding('utf8'); let sent = false; const evs = [];
+        res.on('data', chunk => {
+          if (!sent) { sent = true; for (const term of ['ghostty', 'evil']) appendEvent(P.events, { t: Date.now(), agent: 'codex', project: 'p', kind: 'turn_end', term }); }
+          for (const m of chunk.split('\n\n')) if (m.startsWith('data: ')) { const d = JSON.parse(m.slice(6)); if (d.type === 'event') evs.push(d.e); }
+          if (evs.length === 2) { r.destroy(); ok(evs); }
+        });
+      });
+      r.on('error', () => { }); setTimeout(() => bad(new Error('timeout')), 5000);
+    });
+    assert.deepEqual(got.map(e => e.term), ['ghostty', undefined]);
+  } finally { await w.close(); }
+});
+
+test('the browser page: beds use the shared label (status · agents) and names that overflow tick, or end in … with reduce motion', () => {
+  const page = fs.readFileSync(new URL('../src/web/index.html', import.meta.url), 'utf8');
+  assert.match(page, /agentList\(/, 'the same "a & b" list as the terminal');
+  assert.match(page, /@keyframes tick/);
+  assert.match(page, /prefers-reduced-motion: reduce/);
+  assert.match(page, /text-overflow: *ellipsis/);
+  assert.match(page, /api\('\/focus', \{ term: e\.term \}\)/, 'brings back the finishing agent\'s terminal');
+});

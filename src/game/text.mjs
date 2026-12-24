@@ -16,4 +16,6 @@ export const CONTROL = /[\x00-\x1f\x7f-\x9f]/g;
 export const printable = (s, max = 64) => String(s).replace(CONTROL, '').slice(0, max);
 
 // The line shown when an agent ends its turn during a run.
+// Several agents, named the same way everywhere (beds, banners, statuslines).
+export const agentList = names => names.join(' & ');
 export const agentPauseMsg = e => `${e.agent} ${e.kind === 'needs_input' ? 'needs your input' : 'finished'} · ${e.project}`;
