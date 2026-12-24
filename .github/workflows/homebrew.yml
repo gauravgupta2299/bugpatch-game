@@ -3,7 +3,7 @@ name: homebrew
 # A release reaches npm only once a maintainer approves the staged publish, so instead of running inside
 # release.yml this checks npm once a week (or on demand: Actions → homebrew → Run workflow): when npm is ahead of the tap's formula, it opens one pull request on
 # the tap with the new url and sha256 (the tarball checked against npm's integrity hash first).
-# Secret: TAP_TOKEN, a fine-grained token for the tap repository only (Contents and Pull requests: read and
+# Secret: BUGPATCH_TAP_TOKEN, a fine-grained token for the tap repository only (Contents and Pull requests: read and
 # write). Without it this does nothing.
 on:
   schedule:
@@ -20,12 +20,12 @@ jobs:
     timeout-minutes: 5
     env:
       TAP: gauravgupta2299/homebrew-bugpatch
-      GH_TOKEN: ${{ secrets.TAP_TOKEN }}
+      GH_TOKEN: ${{ secrets.BUGPATCH_TAP_TOKEN }}
     steps:
       - name: check the token
         id: token
         run: |
-          if [ -z "$GH_TOKEN" ]; then echo "::notice::TAP_TOKEN is not set: the tap is updated by hand"; exit 0; fi
+          if [ -z "$GH_TOKEN" ]; then echo "::notice::BUGPATCH_TAP_TOKEN is not set: the tap is updated by hand"; exit 0; fi
           echo "ok=true" >> "$GITHUB_OUTPUT"
       - uses: actions/checkout@v7
         if: steps.token.outputs.ok
