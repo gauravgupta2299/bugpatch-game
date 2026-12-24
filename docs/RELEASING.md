@@ -2,6 +2,8 @@
 
 Versions follow [semver](https://semver.org): **patch** (0.1.1) for fixes, **minor** (0.2.0) for new features, **major** (1.0.0) for changes that break something people rely on (save format, hook commands, CLI flags).
 
+**Is a release due?** The README's "commits since" badge counts what's merged but unreleased (0 right after a release); `npm run release` with no arguments lists the same and suggests a version.
+
 1. `npm run release` suggests the next version from the commit messages since the last tag (`fix:` → patch, `feat:` → minor, `feat!:` or `BREAKING CHANGE:` → major).
 2. On an up-to-date `main`, `npm run release -- minor` (or `patch`, `major`, or an exact `1.2.3`) bumps the version in `package.json`, the man page and every file under `packaging/`, moves the "Unreleased" notes in `CHANGELOG.md` under the new version, commits that on a `release/vX.Y.Z` branch, pushes it and opens its pull request (needs `gh`, logged in). It refuses if "Unreleased" is empty or `main` isn't the same as GitHub's.
 3. When CI passes, merge the pull request, and the `release` workflow releases `vX.Y.Z`. (Merges that keep the version release nothing. To release a version by hand, push its tag: `git tag v0.2.0 && git push origin v0.2.0`.)
