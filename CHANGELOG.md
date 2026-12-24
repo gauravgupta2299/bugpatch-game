@@ -5,7 +5,9 @@
 - **Antigravity's file edits now grow the garden.** Its hook listened for Gemini CLI's tool names (`write_file`, `edit_file`); Antigravity calls them `write_to_file`, `replace_file_content` and `multi_replace_file_content`. Run `bugpatch hooks install` (or `bugpatch setup`) once to update the hook.
 - **Every agent shows in the garden.** A bed lists the latest agent and its status, then the others that worked there (`claude · working… +codex`), in the terminal and the browser panel. Existing beds fill in their agents from the history bugpatch already read.
 - The long-turn offer names every busy agent ("claude + antigravity are on long turns"), and the statusline no longer says "claude are working" when one agent is busy in two projects.
-- `bugpatch doctor` and `hooks status` say when installed hooks are out of date (written by an older bugpatch).
+- **Each agent's statusline shows its own turn.** Antigravity's statusline said "claude working…" when Claude Code was busy in another terminal; the statusline inside an agent now names only that agent (`status --line --agent <name>`, set up by `bugpatch hooks install`).
+- **Codex work lands in the right bed.** When bugpatch read a Codex session from where it left off, it lost the session's folder and made a bed called `codex` (`? · idle`). It now reads the folder from the session's first line, and the upgrade removes those empty beds.
+- `bugpatch doctor` and `hooks status` say when installed hooks are out of date (written by an older bugpatch). `hooks install` brings an installed statusline up to date too.
 
 ## 0.7.0 (2026-12-24)
 

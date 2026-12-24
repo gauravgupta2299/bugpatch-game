@@ -2,7 +2,7 @@ import fs from 'node:fs';
 import { projectName } from './project.mjs';
 import { TEST_RE, COMMIT_RE } from './claude.mjs';
 
-const HEAD_MAX = 64 * 1024; // the session_meta line (the first) is well under this
+const HEAD_MAX = 64 * 1024; // enough to reach "cwd", which comes early in session_meta (the whole line is often longer)
 
 // A session's folder, from its first line: Codex writes it only at the start, and a new bugpatch process (the
 // statusline runs one every few seconds) reads on from its saved position, past that line.
@@ -11,16 +11,19 @@ function cwdFromHead(file) {
   try {
     fd = fs.openSync(file, 'r');
     const buf = Buffer.alloc(HEAD_MAX), n = fs.readSync(fd, buf, 0, HEAD_MAX, 0);
-    const p = JSON.parse(buf.toString('utf8', 0, n).split('\n')[0]).payload;
-    return p && typeof p.cwd === 'string' ? p.cwd : null;
+    const head = buf.toString('utf8', 0, n).split('\n')[0];
+    try { const p = JSON.parse(head).payload; return p && typeof p.cwd === 'string' ? p.cwd : null; } catch { }
+    const m = /"cwd":("(?:[^"\\]|\\.)*")/.exec(head); // a first line longer than the head: find it in the part read
+    return m ? JSON.parse(m[1]) : null;
   } catch { return null; } finally { if (fd !== undefined) fs.closeSync(fd); }
 }
 
 // Codex rollout lines → events. `mem` keeps cwd + pending calls per file.
 export function codexEvents(file, lines, mem) {
   const evs = [];
-  if (!mem.has(file)) mem.set(file, { pending: new Map(), cwd: cwdFromHead(file) });
+  if (!mem.has(file)) mem.set(file, { pending: new Map(), cwd: null, head: false });
   const st = mem.get(file);
+  if (lines.length && !st.cwd && !st.head) { st.head = true; st.cwd = cwdFromHead(file); } // only when there is something to place
   for (const line of lines) {
     if (!line) continue;
     let d; try { d = JSON.parse(line); } catch { continue; }

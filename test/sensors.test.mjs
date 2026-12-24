@@ -334,3 +334,15 @@ test('codex: lines read after the session start still find the project (a new pr
   assert.deepEqual(evs.map(e => e.project), ['my-app']);
   assert.deepEqual(codexEvents(path.join(d, 'missing.jsonl'), [JSON.stringify(later)], new Map()).map(e => e.project), ['codex'], 'no file: the old fallback');
 });
+
+test('codex: a session_meta line too long to parse from the head still gives its folder; no new lines, no head read', () => {
+  const d = tmp(), f = path.join(d, 'rollout.jsonl');
+  fs.mkdirSync(path.join(d, 'big-app'));
+  const meta = { type: 'session_meta', timestamp: '2026-12-24T05:00:00.000Z', payload: { id: 'x', cwd: path.join(d, 'big-app'), base_instructions: 'x'.repeat(200e3) } };
+  const later = { type: 'event_msg', timestamp: '2026-12-24T05:01:00.000Z', payload: { type: 'user_message' } };
+  fs.writeFileSync(f, [meta, later].map(x => JSON.stringify(x)).join('\n') + '\n');
+  assert.deepEqual(codexEvents(f, [JSON.stringify(later)], new Map()).map(e => e.project), ['big-app']);
+  const mem = new Map(); codexEvents(f, [], mem);
+  fs.rmSync(f); // gone before any new line: had the head been read already, cwd would be set
+  assert.equal(mem.get(f).cwd, null);
+});

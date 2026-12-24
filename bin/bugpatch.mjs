@@ -32,7 +32,7 @@ async function main() {
       (await import('../src/term/app.mjs')).runApp({ mode: cmd === 'play' ? 'select' : 'garden', P, caps: detectCaps(process.env, flags), cfg, flags });
       return null; // keeps running
     }
-    case 'status': console.log(await C.status(P, { link: !!flags.link })); return 0;
+    case 'status': console.log(await C.status(P, { link: !!flags.link, agent: typeof flags.agent === 'string' ? flags.agent : null })); return 0;
     case 'greet': {
       let msg = null; try { msg = C.greet(P); } catch { }
       if (flags.json) process.stdout.write(JSON.stringify(msg ? { systemMessage: msg } : {}) + '\n'); else if (msg) console.log(msg);

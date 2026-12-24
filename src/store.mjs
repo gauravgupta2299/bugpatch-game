@@ -1,3 +1,4 @@
+import { MAX_PLANTS } from './game/art.mjs';
 import fs from 'node:fs';
 import path from 'node:path';
 
@@ -35,8 +36,9 @@ function upgrade(s) {
   }
   if (s.v < 3 && !s.recount) s.backfill = true;
   if (s.v < 4 && !s.recount) s.backfillAgents = true;
-  if (s.v < 4) { // beds made only by steps of a Codex session whose folder wasn't known yet (fixed in 0.7.1)
-    for (const [n, b] of Object.entries(s.beds)) if (!b.agent && !b.lastKind && !b.plants.length) delete s.beds[n];
+  if (s.v < 4) { // beds made only by steps of a Codex session whose folder wasn't known yet (save v3 and older)
+    const bogus = b => !b.agent && !b.lastKind && !b.plants.length && !(b.slots > MAX_PLANTS) && !b.seeds && !b.water && !b.sun && !b.compost;
+    for (const [n, b] of Object.entries(s.beds)) if (bogus(b)) delete s.beds[n];
   }
   s.record = { ...freshSave().record, ...s.record };
   s.v = SAVE_VERSION;

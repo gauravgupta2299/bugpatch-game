@@ -2,7 +2,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { freshSave } from '../src/store.mjs';
 import { SEASON_GROWTH } from '../src/game/season.mjs';
-import { applyEvents, tick, activeNight, harvest, bedsByRecency, bedStatus, statusLine, longTurn, MAX_PLANTS } from '../src/world.mjs';
+import { applyEvents, tick, activeNight, harvest, bedsByRecency, bedStatus, statusLine, longTurn, agentsOf, MAX_PLANTS } from '../src/world.mjs';
 
 const H = 3600e3, T0 = Date.parse('2026-12-16T10:00:00Z');
 const ev = (kind, i = 0, extra = {}) => ({ t: T0 + i * 1000, agent: 'claude', project: 'p', kind, ...extra });
@@ -181,7 +181,6 @@ test('busy ticks keep a long read-only turn live (link stays) but grow nothing a
 });
 
 test('a bed keeps every agent that worked in it, the most recent first', async () => {
-  const { agentsOf } = await import('../src/world.mjs');
   const s = freshSave();
   applyEvents(s, [ev('edit', 0, { agent: 'codex' }), ev('edit', 1), ev('prompt', 2, { agent: 'antigravity' }), ev('edit', 3)]);
   assert.deepEqual(agentsOf(s.beds.p), ['claude', 'antigravity', 'codex']);
@@ -204,4 +203,25 @@ test('a bed first seen through a step inside a turn still knows its agent', () =
   applyEvents(s, [ev('busy', 0, { agent: 'codex' })]);
   assert.equal(s.beds.p.agent, 'codex');
   assert.equal(s.beds.p.lastKind, '', 'a step still never opens or closes a turn');
+});
+
+test('statusline inside one agent shows only that agent\'s turn; elsewhere it shows every agent', () => {
+  const s = freshSave(), now = T0 + 60e3, play = t => t;
+  applyEvents(s, [ev('prompt', 0), ev('prompt', 1, { agent: 'antigravity', project: 'q' })]);
+  assert.match(statusLine(s, now, null, { play }), /claude \+ antigravity are working/);
+  const agy = statusLine(s, now, null, { play, agent: 'antigravity' });
+  assert.match(agy, /antigravity is working/);
+  assert.doesNotMatch(agy, /claude/);
+  const quiet = freshSave(); applyEvents(quiet, [ev('prompt', 0)]);
+  const line = statusLine(quiet, now, null, { play, agent: 'antigravity' });
+  assert.doesNotMatch(line, /claude/);
+  assert.match(line, /▶ Play$/, 'nothing of its own running: the plain link');
+});
+
+test('a bed from before agents were kept keeps its old agent when another one works there', () => {
+  const s = freshSave();
+  applyEvents(s, [ev('prompt', 0, { agent: 'antigravity' })]);
+  delete s.beds.p.agents; // as 0.7.0 saved it
+  applyEvents(s, [ev('prompt', 1)]);
+  assert.deepEqual(agentsOf(s.beds.p), ['claude', 'antigravity']);
 });

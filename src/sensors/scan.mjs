@@ -136,7 +136,7 @@ export function scanAll(save, P, mem, { inboxMax = 256 * 1024, rotate = false } 
   const since = Date.now() - HISTORY_DAYS * 864e5;
   migrate(save.cursors);
   if (save.backfill || save.backfillAgents) { // save v3 / v4: once, from what was read before, before the positions move on
-    const history = readLogs(P, since, f => readBefore(f, save.cursors[keyOf(f)]), new Map());
+    const history = cleanNames(readLogs(P, since, f => readBefore(f, save.cursors[keyOf(f)]), new Map()));
     if (save.backfill) countHistory(save, history, Date.now());
     if (save.backfillAgents) noteAgents(save, history);
     delete save.backfill; delete save.backfillAgents;
@@ -151,8 +151,11 @@ export function scanAll(save, P, mem, { inboxMax = 256 * 1024, rotate = false } 
     if (seen.has(k)) { if (c.l != null) delete c.l; continue; }
     if (c.l == null) c.l = today; else if (today - c.l > HISTORY_DAYS) delete save.cursors[k];
   }
+  return cleanNames(evs).sort((a, b) => a.t - b.t);
+}
+// Agent and project names as the garden shows them: printable, with a fallback.
+function cleanNames(evs) {
   for (const e of evs) { e.agent = label(e.agent, 'manual'); e.project = label(e.project, 'unknown'); }
-  evs.sort((a, b) => a.t - b.t);
   return evs;
 }
 

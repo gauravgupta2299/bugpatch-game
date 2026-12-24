@@ -19,10 +19,10 @@ function bed(save, name) {
 }
 // Records that `agent` worked in bed `b` at `t` (every agent is kept, not only the latest).
 export function noteAgent(b, agent, t) {
-  if (!b.agents) b.agents = {};
+  if (!b.agents) { b.agents = {}; if (b.agent) setOwn(b.agents, b.agent, b.lastT); } // a bed from before v4
   if (!Object.hasOwn(b.agents, agent) || b.agents[agent] < t) setOwn(b.agents, agent, t);
 }
-// The agents that worked in a bed, the most recent first (a bed from before 0.7.1 knows only its latest).
+// The agents that worked in a bed, the most recent first (a bed from before save v4 knows only its latest).
 export const agentsOf = b => b.agents && Object.keys(b.agents).length
   ? Object.keys(b.agents).sort((x, y) => b.agents[y] - b.agents[x]) : b.agent ? [b.agent] : [];
 // The bed of each event's project: the agents that worked there, nothing else (a one-time pass over history).
@@ -184,7 +184,8 @@ export const longTurn = (save, now, minMs) => longTurns(save, now, minMs)[0] || 
 // play: label => link text (or null while the server starts); see src/play-link.mjs. With it the game is always
 // offered: "▶ Play", or "▶ Play in the meantime" from the moment an agent starts a turn. Without it (shell
 // prompts, tmux bars) a turn past 30 s gets the plain "play while you wait".
-export function statusLine(save, now, demoAt, { play = null } = {}) {
+// `agent`: the statusline inside that agent (only its own turn is shown); without, every agent's.
+export function statusLine(save, now, demoAt, { play = null, agent = null } = {}) {
   const night = activeNight(save, now, demoAt);
   const { fruit } = plantCounts(save);
   const streak = streakOf(save, localDay(now)); // the living garden's pull: shown once there is one
@@ -192,7 +193,7 @@ export function statusLine(save, now, demoAt, { play = null } = {}) {
   if (night) s += ` · 🌙 dawn ${fmtClock(night.until)} (${fmtDur(night.until - now)})`;
   const cu = save.usage.codex;
   if (cu && cu.resetsAt > now) s += ` · codex ${Math.round(cu.pct)}%`;
-  const lts = night ? [] : longTurns(save, now, play ? 0 : undefined), lt = lts[0];
+  const lts = night ? [] : longTurns(save, now, play ? 0 : undefined).filter(t => !agent || t.agent === agent), lt = lts[0];
   const names = [...new Set(lts.map(t => t.agent))], who = names.join(' + ');
   if (!play) return lt ? `${s} · ${who} working ${fmtDur(lt.ms)}: play while you wait` : s;
   const link = play(lt ? '▶ Play in the meantime' : '▶ Play');
