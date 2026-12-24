@@ -48,7 +48,7 @@ test('screen shake after a hit draws without throwing', () => {
 });
 test('garden offers a run while an agent is on a long turn', () => {
   const cv = new Canvas(120, 68);
-  drawGarden(cv, { beds: [], totals: { seeds: 0, water: 0, sun: 0, compost: 0 }, nectar: 0, night: null, usage: null, bests: {}, lookedIn: '', ascii: false, longTurn: { agent: 'codex', project: 'x', ms: 95e3 } }, Date.now(), 0, null);
+  drawGarden(cv, { beds: [], totals: { seeds: 0, water: 0, sun: 0, compost: 0 }, nectar: 0, night: null, usage: null, bests: {}, lookedIn: '', ascii: false, longTurn: { agents: ['codex'], ms: 95e3 } }, Date.now(), 0, null);
   const rows = new Map(); for (const [k, [ch]] of cv.ov) { const y = Math.floor(k / cv.w); rows.set(y, (rows.get(y) || []).concat([[k % cv.w, ch]])); }
   const text = [...rows.values()].map(r => r.sort((a, b) => a[0] - b[0]).map(c => c[1]).join('')).join('\n');
   assert.match(text, /codex is on a long turn \(1m\): press b to play/);
@@ -206,4 +206,38 @@ test('garden footer: every key fits a wide pane; a narrower one drops the least 
   assert.ok(foot(cv).trimEnd().endsWith('[q] quit'), foot(cv));
   assert.ok(foot(cv).includes('[b] play') && foot(cv).includes('[M] music'));
   assert.ok(!foot(cv).includes('preview night'));
+});
+
+test('garden: a bed names its latest agent with its status, then the others that worked there (a count when they don\'t fit)', () => {
+  let cv = mk(100, 30); drawGarden(cv, view({ beds: [{ ...bed, fruit: 0, agents: ['claude', 'codex'] }] }), T, 0, null);
+  assert.match(all(cv), /claude · working… \+codex/);
+});
+
+test('garden: names that don\'t fit on a bed tick slowly across it; with reduce motion they end in …', () => {
+  const b = { ...bed, fruit: 0, agents: ['claude', 'codex', 'antigravity'] };
+  const still = mk(100, 30); drawGarden(still, view({ beds: [b], reduceMotion: true }), T, 0, null);
+  assert.match(all(still), /claude · working… \+codex \+\S*…/);
+  const seen = new Set();
+  for (let t = 0; t < 20e3; t += 500) { const cv = mk(100, 30); drawGarden(cv, view({ beds: [b] }), T + t, 0, null); seen.add(all(cv).match(/claude · working…[^\n]*/)[0].trimEnd()); }
+  assert.ok(seen.size > 3, 'it moves');
+  for (const part of ['+codex', '+antig', 'gravity']) assert.ok([...seen].some(l => l.includes(part)), `every name passes by (${part})`);
+  assert.ok([...seen].every(l => l.startsWith('claude · working…')), 'the latest agent and status stay put');
+});
+
+test('garden: a banner wider than the pane ticks across it; with reduce motion it ends in …', () => {
+  const lt = { agents: ['claude', 'antigravity', 'codex', 'aider', 'opencode'], ms: 125e3 };
+  const still = mk(60, 30); drawGarden(still, view({ beds: [bed], longTurn: lt, reduceMotion: true }), T, 0, null);
+  assert.match(all(still), / claude \+ antigravity \+ codex[^\n]*…/);
+  const a = mk(60, 30), b = mk(60, 30);
+  drawGarden(a, view({ beds: [bed], longTurn: lt }), T, 0, null); drawGarden(b, view({ beds: [bed], longTurn: lt }), T + 3e3, 0, null);
+  const row = all(a).split('\n').findIndex(l => l.includes('long turn') || / \+ /.test(l));
+  assert.ok(row >= 0);
+  assert.notEqual(all(a).split('\n')[row], all(b).split('\n')[row]);
+});
+
+test('garden: the long-turn offer names every agent on a long turn', () => {
+  const cv = mk(100, 30); drawGarden(cv, view({ beds: [bed], longTurn: { agents: ['claude', 'antigravity'], ms: 125e3 } }), T, 0, null);
+  assert.match(all(cv), /claude \+ antigravity are on long turns \(2m\): press b to play/);
+  const one = mk(100, 30); drawGarden(one, view({ beds: [bed], longTurn: { agents: ['codex'], ms: 61e3 } }), T, 0, null);
+  assert.match(all(one), /codex is on a long turn \(1m\): press b to play/);
 });

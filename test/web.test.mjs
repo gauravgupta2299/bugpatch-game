@@ -238,3 +238,11 @@ test('web: the shop can name every bed, not only the 8 the panel lists', async (
     assert.equal(st.bedNames.length, 14);
   } finally { await w.close(); }
 });
+
+test('web: the agents panel gets every agent of each bed', async () => {
+  const { P } = setup();
+  withBeds(P, s => { s.beds.proj.agents = { claude: 2, codex: 1 }; });
+  const w = await start(P);
+  try { assert.deepEqual((await jreq(w.port, `/state?t=${w.token}`)).beds.find(b => b.name === 'proj').agents, ['claude', 'codex']); }
+  finally { await w.close(); }
+});

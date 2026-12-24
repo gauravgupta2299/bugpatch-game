@@ -50,11 +50,13 @@ const perHome = (P, agent, base, label, file) => ({ dir, real }) => ({
 });
 const claude = {
   present: () => true, // settings.json is created if missing
-  plan(P, node, bin, { statusline = false, hooks = true } = {}) {
+  // current: plan only what is installed already (to tell whether it is out of date), nothing new
+  plan(P, node, bin, { statusline = false, hooks = true, current = false } = {}) {
     const f = this.file(P), before = read(f);
     const { obj: s, bad } = parseObject(f, before);
     if (bad) return { error: `${bad}; fix it first (nothing was changed)` };
     s.hooks = s.hooks && typeof s.hooks === 'object' ? s.hooks : {};
+    if (current) hooks = Object.values(s.hooks).some(l => Array.isArray(l) && l.some(isOurs));
     let added = 0;
     for (const [ev, args] of hooks ? CLAUDE_HOOKS : []) {
       const want = cmdLine(node, bin, args);
@@ -65,10 +67,10 @@ const claude = {
       added++;
     }
     let note = null;
-    if (statusline) {
+    if (statusline || (s.statusLine && isOurs(s.statusLine))) { // asked for, or ours already: keep it current
       // refreshInterval (seconds): Claude Code otherwise redraws only on new messages, so the turn timer and the
       // play link would freeze during a long command.
-      const want = { type: 'command', command: cmdLine(node, bin, 'status --line --link'), refreshInterval: STATUS_REFRESH_S };
+      const want = { type: 'command', command: cmdLine(node, bin, statusCmd('claude')), refreshInterval: STATUS_REFRESH_S };
       const stale = x => x.command !== want.command || x.refreshInterval !== want.refreshInterval;
       if (!s.statusLine || (isOurs(s.statusLine) && stale(s.statusLine))) { s.statusLine = { ...s.statusLine, ...want }; added++; }
       else if (!isOurs(s.statusLine)) note = 'you already have a statusline in Claude Code; to show bugpatch in it, add the output of `bugpatch status --line` to your script';
@@ -140,7 +142,12 @@ export function originalNotifier(P) {
   return line ? parseTomlStrings(line.slice(line.indexOf('=') + 1)) : [];
 }
 
+// The statusline command inside an agent: names the agent, so the line shows only that agent's turn.
+const statusCmd = agent => `status --line --link --agent ${agent}`;
+
 // ── Antigravity CLI / IDE (Gemini CLI's successor): ~/.gemini/config/hooks.json, a map of named hooks.
+// Its file-editing tools (as its own logs name them), and Gemini CLI's older names.
+const AG_EDIT_TOOLS = ['write_to_file', 'replace_file_content', 'multi_replace_file_content', 'write_file', 'edit_file'].join('|');
 const antigravity = {
   id: 'antigravity', label: 'Antigravity hooks',
   file: P => path.join(P.antigravity, 'hooks.json'),
@@ -150,7 +157,7 @@ const antigravity = {
     const { obj: h, bad } = parseObject(f, before);
     if (bad) return { note: `${bad}; skipped Antigravity` };
     const ours = {
-      PostToolUse: [{ matcher: 'write_file|edit_file', hooks: [{ type: 'command', command: emitCmd(node, bin, 'edit', 'antigravity', true), timeout: 5 }] }],
+      PostToolUse: [{ matcher: AG_EDIT_TOOLS, hooks: [{ type: 'command', command: emitCmd(node, bin, 'edit', 'antigravity', true), timeout: 5 }] }],
       Stop: [{ type: 'command', command: emitCmd(node, bin, 'turn_end', 'antigravity', true), timeout: 5 }],
       PreInvocation: [{ type: 'command', command: emitCmd(node, bin, 'invoke', 'antigravity', true), timeout: 5 }], // turn start + busy (see emit.mjs)
     };
@@ -257,12 +264,12 @@ const agyStatus = {
   file: P => P.agySettings,
   present: P => exists(path.dirname(P.agySettings)),
   plan(P, node, bin, { statusline = false } = {}) {
-    if (!statusline) return {};
     const f = this.file(P), before = read(f);
     const { obj: s, bad } = parseObject(f, before);
-    if (bad) return { note: `${bad}; skipped the Antigravity statusline` };
+    if (bad) return statusline ? { note: `${bad}; skipped the Antigravity statusline` } : {};
+    if (!statusline && !(s.statusLine && isOurs(s.statusLine))) return {}; // not asked for, and not ours to keep current
     if (s.statusLine && !isOurs(s.statusLine)) return { note: 'you already have a statusline in Antigravity; to show bugpatch in it, add the output of `bugpatch status --line` to your script' };
-    const want = { type: 'command', command: cmdLine(node, bin, 'status --line --link'), stack_with_default: true };
+    const want = { type: 'command', command: cmdLine(node, bin, statusCmd('antigravity')), stack_with_default: true };
     if (JSON.stringify(s.statusLine) === JSON.stringify(want)) return {};
     s.statusLine = want;
     return { change: { file: f, before: before ?? '', after: stringify(s, styleOf(before)) }, text: before };
@@ -316,7 +323,9 @@ const STEP = {
 export function planAdapters(P, node, bin, { extras = [], step = null, ...all } = {}) {
   const changes = [], notes = [];
   for (const a of adaptersFor(P)) {
-    const opts = step ? STEP[step](a, all) : (a.optIn && !extras.includes(a.id) ? null : all);
+    // An opt-in one is planned when asked for, or when it is installed already (to keep it current).
+    const installed = () => { const t = read(a.file(P)); return t != null && a.has(t); };
+    const opts = step ? STEP[step](a, all) : (a.optIn && !extras.includes(a.id) && !installed() ? null : all);
     if (!opts) continue;
     if (!a.present(P)) { if (a.missing) notes.push(a.missing); continue; }
     const r = a.plan(P, node, bin, opts);
@@ -358,9 +367,11 @@ export function planRemoveAdapters(P) {
   return changes;
 }
 
-export function adaptersStatus(P) {
+// `stale`: files an install would change (hooks an older bugpatch wrote, or a moved install).
+export function adaptersStatus(P, stale = new Set()) {
   return adaptersFor(P).filter(a => !a.optIn || exists(a.file(P))).map(a => {
-    const t = read(a.file(P));
-    return `${a.statusName || a.id}: ${t != null && a.has(t) ? 'installed' : a.present(P) ? 'not installed' : 'not found'}`;
+    const f = a.file(P), t = read(f);
+    const on = t != null && a.has(t) ? (stale.has(f) ? 'out of date (run bugpatch hooks install)' : 'installed') : null;
+    return `${a.statusName || a.id}: ${on || (a.present(P) ? 'not installed' : 'not found')}`;
   }).join(' · ');
 }

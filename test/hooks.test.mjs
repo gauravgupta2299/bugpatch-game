@@ -184,7 +184,8 @@ test('antigravity: a named bugpatch entry is added to hooks.json and removed aga
   install(P);
   const h = JSON.parse(fs.readFileSync(f, 'utf8'));
   assert.deepEqual(h['my-lint'], AG_THEIRS['my-lint']);
-  assert.equal(h.bugpatch.PostToolUse[0].matcher, 'write_file|edit_file');
+  for (const tool of ['write_to_file', 'replace_file_content', 'multi_replace_file_content']) // Antigravity's own edit tools
+    assert.ok(h.bugpatch.PostToolUse[0].matcher.split('|').includes(tool), tool);
   assert.match(h.bugpatch.PostToolUse[0].hooks[0].command, /emit edit --agent antigravity --json$/);
   assert.match(h.bugpatch.Stop[0].command, /emit turn_end --agent antigravity --json$/);
   assert.equal(planInstall(P).changes.length, 0);
@@ -324,7 +325,7 @@ test('Antigravity statusline: added by the statusline step under the built-in li
   const s = JSON.parse(fs.readFileSync(P.agySettings, 'utf8'));
   assert.equal(s.model, 'x');
   assert.equal(s.statusLine.type, 'command');
-  assert.match(s.statusLine.command, /"\/x\/bugpatch\.mjs" status --line --link$/);
+  assert.match(s.statusLine.command, /"\/x\/bugpatch\.mjs" status --line --link --agent antigravity$/);
   assert.equal(s.statusLine.stack_with_default, true, 'below Antigravity\'s own line, not instead of it');
   assert.equal(planInstall(P, { node: 'node', bin: '/x/bugpatch.mjs', step: 'statusline' }).changes.filter(c => c.file === P.agySettings).length, 0);
   removeHooks(P);
@@ -349,4 +350,55 @@ test('Antigravity hooks: PreInvocation reports turns (emit invoke), so its turns
   install(P);
   const h = JSON.parse(fs.readFileSync(path.join(P.antigravity, 'hooks.json'), 'utf8')).bugpatch;
   assert.match(h.PreInvocation[0].command, /emit invoke --agent antigravity --json$/);
+});
+
+test('status: hooks from an older bugpatch say they are out of date, and install brings them up to date', () => {
+  const { P } = setup();
+  fs.mkdirSync(P.antigravity, { recursive: true });
+  const f = path.join(P.antigravity, 'hooks.json');
+  install(P);
+  const h = JSON.parse(fs.readFileSync(f, 'utf8'));
+  h.bugpatch.PostToolUse[0].matcher = 'write_file|edit_file'; // what 0.7.0 wrote
+  fs.writeFileSync(f, JSON.stringify(h, null, 2));
+  assert.match(hooksStatus(P), /antigravity: out of date \(run bugpatch hooks install\)/);
+  install(P);
+  assert.match(hooksStatus(P), /antigravity: installed(?! ·.*antigravity)/);
+  assert.doesNotMatch(hooksStatus(P), /out of date/);
+});
+
+test('statuslines name their agent; an older one is flagged by status and refreshed by a plain hooks install', () => {
+  const { P, settings } = setup();
+  fs.mkdirSync(path.dirname(P.agySettings), { recursive: true });
+  fs.writeFileSync(P.agySettings, '{}\n');
+  applyInstall(P, planInstall(P, { node: 'node', bin: '/x/bugpatch.mjs' }));
+  applyInstall(P, planInstall(P, { node: 'node', bin: '/x/bugpatch.mjs', step: 'statusline' }));
+  assert.match(JSON.parse(fs.readFileSync(settings, 'utf8')).statusLine.command, /status --line --link --agent claude$/);
+  assert.match(JSON.parse(fs.readFileSync(P.agySettings, 'utf8')).statusLine.command, /status --line --link --agent antigravity$/);
+  const opts = { node: 'node', bin: '/x/bugpatch.mjs' };
+  assert.doesNotMatch(hooksStatus(P, opts), /out of date/);
+  for (const f of [settings, P.agySettings]) { // as 0.7.0 wrote them
+    const s = JSON.parse(fs.readFileSync(f, 'utf8')); s.statusLine.command = s.statusLine.command.replace(/ --agent \w+$/, '');
+    fs.writeFileSync(f, JSON.stringify(s));
+  }
+  assert.match(hooksStatus(P, opts), /agy-statusline: out of date/);
+  assert.match(hooksStatus(P, opts), /claude[^·]*: out of date/);
+  applyInstall(P, planInstall(P, opts)); // plain `hooks install`
+  assert.doesNotMatch(hooksStatus(P, opts), /out of date/);
+  assert.match(JSON.parse(fs.readFileSync(P.agySettings, 'utf8')).statusLine.command, /--agent antigravity$/);
+});
+
+test('hooks without a statusline (declined in setup) are up to date, not out of date', () => {
+  const { P, settings } = setup();
+  const opts = { node: 'node', bin: '/x/bugpatch.mjs' };
+  applyInstall(P, planInstall(P, opts));
+  assert.equal(JSON.parse(fs.readFileSync(settings, 'utf8')).statusLine, undefined);
+  assert.doesNotMatch(hooksStatus(P, opts), /out of date/);
+});
+
+test('status: a statusline-only install (hooks declined in setup) is installed, not out of date', () => {
+  const { P, settings } = setup();
+  const opts = { node: 'node', bin: '/x/bugpatch.mjs' };
+  applyInstall(P, planInstall(P, { ...opts, step: 'statusline' }));
+  assert.match(hooksStatus(P, opts), /claude[^·]*: installed/);
+  assert.equal(JSON.parse(fs.readFileSync(settings, 'utf8')).hooks?.Stop, undefined);
 });

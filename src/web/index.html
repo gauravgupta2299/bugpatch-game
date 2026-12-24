@@ -285,7 +285,7 @@ es.onerror = () => { $('beds').innerHTML = '<p class="hint">lost the local serve
 
 function panel() {
   const cls = s => s.startsWith('working') ? 'working' : s === 'needs you' ? 'needs' : s.startsWith('resting') ? 'resting' : 'idle';
-  const st = b => (b.wilting ? `<span class="st wilting">wilting · ${b.wilting} days quiet</span>` : `<span class="st ${cls(b.status)}">${esc(b.agent || '?')} · ${esc(b.status)}</span>`)
+  const st = b => (b.wilting ? `<span class="st wilting">wilting · ${b.wilting} days quiet</span>` : `<span class="st ${cls(b.status)}">${esc(b.agent || '?')} · ${esc(b.status)}${(b.agents || []).filter(a => a !== b.agent).map(a => ` +${esc(a)}`).join('')}</span>`)
     + (b.pests ? ` <span class="pests">${b.pests} pest${b.pests > 1 ? 's' : ''}</span>` : '');
   $('beds').innerHTML = (status.beds || []).map(b => `<div class="bed"><b title="${esc(b.name)}">${esc(b.name)}</b><span>${st(b)}</span></div>`).join('') || '<p class="hint">no agent activity found yet</p>';
   if (status.heatmap) {

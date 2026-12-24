@@ -27,6 +27,12 @@ Start with `bugpatch doctor`. It prints what bugpatch detected (terminal, colour
 - A missed day breaks the streak unless your dew drops cover the whole break; they are spent when you come back.
 - The days come from your local calendar. A trip across time zones can shift one day.
 
+## I don't see an agent in the garden
+
+- Beds are per project. An agent working in a repo another agent also uses grows that same bed, listed after the latest agent: `claude · idle +codex`.
+- Run `bugpatch doctor`. A hook marked `out of date` was written by an older bugpatch: run `bugpatch hooks install` (or `bugpatch setup`) to update it. (Up to 0.7.0, Antigravity's file edits weren't counted, because its edit tools have different names from Gemini CLI's, and its statusline showed other agents' turns.)
+- Codex has no status line bugpatch can add to, so the ▶ Play link only shows in Claude Code and Antigravity. Codex still grows the garden from its logs.
+
 ## The game doesn't pause when my agent finishes
 
 - Without hooks, bugpatch notices from the logs within about 2 seconds of the agent writing them.

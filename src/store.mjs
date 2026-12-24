@@ -1,3 +1,4 @@
+import { MAX_PLANTS } from './game/art.mjs';
 import fs from 'node:fs';
 import path from 'node:path';
 
@@ -26,13 +27,19 @@ export function atomicWrite(file, text) {
 // (the counters only: plants, fruit and nectar stay as they are).
 // v3: the living garden (src/living.mjs). The heatmap is filled once from the history already read (backfill);
 // a recount fills it anyway.
-export const SAVE_VERSION = 3;
+// v4: beds keep every agent that worked in them, filled in once from the history already read (backfillAgents).
+export const SAVE_VERSION = 4;
 function upgrade(s) {
   if (s.v < 2) {
     for (const b of Object.values(s.beds)) Object.assign(b, { blooms: 0, seeds: 0, water: 0, sun: 0, compost: 0 });
     Object.assign(s, { cursors: {}, caps: {}, recount: true });
   }
   if (s.v < 3 && !s.recount) s.backfill = true;
+  if (s.v < 4 && !s.recount) s.backfillAgents = true;
+  if (s.v < 4) { // beds made only by steps of a Codex session whose folder wasn't known yet (save v3 and older)
+    const bogus = b => !b.agent && !b.lastKind && !b.plants.length && !(b.slots > MAX_PLANTS) && !b.seeds && !b.water && !b.sun && !b.compost;
+    for (const [n, b] of Object.entries(s.beds)) if (bogus(b)) delete s.beds[n];
+  }
   s.record = { ...freshSave().record, ...s.record };
   s.v = SAVE_VERSION;
   return s;

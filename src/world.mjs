@@ -17,6 +17,27 @@ function bed(save, name) {
   if (Object.hasOwn(save.beds, name)) return save.beds[name];
   return setOwn(save.beds, name, { plants: [], seeds: 0, water: 0, sun: 0, compost: 0, blooms: 0, agent: '', lastT: 0, lastKind: '', lastDay: '', pests: 0, slots: MAX_PLANTS });
 }
+// Records that `agent` worked in bed `b` at `t` (every agent is kept, not only the latest).
+export function noteAgent(b, agent, t) {
+  if (!b.agents) { b.agents = {}; if (b.agent) setOwn(b.agents, b.agent, b.lastT); } // a bed from before v4
+  if (!Object.hasOwn(b.agents, agent) || b.agents[agent] < t) setOwn(b.agents, agent, t);
+}
+// The agents that worked in a bed, the most recent first (a bed from before save v4 knows only its latest).
+// Each agent's own turn in a bed (two agents can work in one project at once): its last turn event and prompt.
+function noteTurn(b, e) {
+  if (!b.turns) b.turns = {};
+  if (!Object.hasOwn(b.turns, e.agent)) setOwn(b.turns, e.agent, { t: 0, kind: '', promptT: 0 });
+  const tn = b.turns[e.agent];
+  if (e.t >= tn.t) { tn.t = e.t; tn.kind = e.kind; }
+  if (e.kind === 'prompt' && e.t >= tn.promptT) tn.promptT = e.t;
+}
+export const agentsOf = b => b.agents && Object.keys(b.agents).length
+  ? Object.keys(b.agents).sort((x, y) => b.agents[y] - b.agents[x]) : b.agent ? [b.agent] : [];
+// The bed of each event's project: the agents that worked there, nothing else (a one-time pass over history).
+export function noteAgents(save, events) {
+  for (const e of events) if (e.agent && Object.hasOwn(save.beds, e.project)) noteAgent(save.beds[e.project], e.agent, e.t);
+}
+
 // Within the hourly caps (counts it). `caps` is the save's, or a scratch one for a second pass.
 function capOk({ caps }, e) {
   if (!CAPS[e.kind]) return true;
@@ -53,11 +74,13 @@ export function applyEvents(save, events, now = Date.now()) {
     if (CAPS[e.kind] && save.dayDone) stepDays(save, e.t);
     const b = bed(save, e.project);
     touched.add(e.project);
+    noteAgent(b, e.agent, e.t);
     // busy: a step inside a turn (reading, thinking, any tool). Only keeps the turn live; grows nothing, and
     // can't reopen a finished turn (lastKind is left alone).
-    if (e.kind === 'busy') { if (e.t > b.lastT) b.lastT = e.t; continue; }
+    if (e.kind === 'busy') { if (e.t > b.lastT) b.lastT = e.t; if (!b.agent) b.agent = e.agent; continue; }
     if (e.t >= b.lastT) { b.lastT = e.t; b.lastKind = e.kind; b.agent = e.agent; }
     if (e.kind === 'prompt' && e.t >= (b.promptT || 0)) b.promptT = e.t;
+    noteTurn(b, e);
     if (e.echo || !capOk(save, e)) continue;
     if (CAPS[e.kind]) markActive(save, b, e.t); // only counted agent work marks a day (living.mjs)
     if (save.recount) { count(b, e.kind); continue; }
@@ -159,9 +182,14 @@ export function plantCounts(save) {
 export function longTurns(save, now, minMs = 30e3) {
   const out = [];
   for (const [project, b] of Object.entries(save.beds)) {
-    if (!b.promptT || b.lastKind === 'turn_end' || b.lastKind === 'needs_input') continue;
-    if (now - b.lastT > ACTIVE_MS || now - b.promptT < minMs) continue;
-    out.push({ agent: b.agent, project, since: b.promptT, ms: now - b.promptT });
+    // each agent's own turn; a bed from before save v4 knows only the latest agent's
+    const turns = b.turns ? Object.entries(b.turns) : [[b.agent, { promptT: b.promptT, kind: b.lastKind, t: b.lastT }]];
+    for (const [agent, tn] of turns) {
+      if (!tn.promptT || tn.kind === 'turn_end' || tn.kind === 'needs_input') continue;
+      const last = Math.max(tn.t, b.agents && Object.hasOwn(b.agents, agent) ? b.agents[agent] : 0); // steps keep it live
+      if (now - last > ACTIVE_MS || now - tn.promptT < minMs) continue;
+      out.push({ agent, project, since: tn.promptT, ms: now - tn.promptT });
+    }
   }
   return out.sort((a, z) => a.since - z.since);
 }
@@ -170,7 +198,8 @@ export const longTurn = (save, now, minMs) => longTurns(save, now, minMs)[0] || 
 // play: label => link text (or null while the server starts); see src/play-link.mjs. With it the game is always
 // offered: "▶ Play", or "▶ Play in the meantime" from the moment an agent starts a turn. Without it (shell
 // prompts, tmux bars) a turn past 30 s gets the plain "play while you wait".
-export function statusLine(save, now, demoAt, { play = null } = {}) {
+// `agent`: the statusline inside that agent (only its own turn is shown); without, every agent's.
+export function statusLine(save, now, demoAt, { play = null, agent = null } = {}) {
   const night = activeNight(save, now, demoAt);
   const { fruit } = plantCounts(save);
   const streak = streakOf(save, localDay(now)); // the living garden's pull: shown once there is one
@@ -178,10 +207,10 @@ export function statusLine(save, now, demoAt, { play = null } = {}) {
   if (night) s += ` · 🌙 dawn ${fmtClock(night.until)} (${fmtDur(night.until - now)})`;
   const cu = save.usage.codex;
   if (cu && cu.resetsAt > now) s += ` · codex ${Math.round(cu.pct)}%`;
-  const lts = night ? [] : longTurns(save, now, play ? 0 : undefined), lt = lts[0];
-  const who = lt && [...new Set(lts.map(t => t.agent))].join(' + ');
+  const lts = night ? [] : longTurns(save, now, play ? 0 : undefined).filter(t => !agent || t.agent === agent), lt = lts[0];
+  const names = [...new Set(lts.map(t => t.agent))], who = names.join(' + ');
   if (!play) return lt ? `${s} · ${who} working ${fmtDur(lt.ms)}: play while you wait` : s;
   const link = play(lt ? '▶ Play in the meantime' : '▶ Play');
-  if (lt) s += ` · ${who} ${lts.length > 1 ? 'are' : 'is'} working ${fmtDur(lt.ms)}`;
+  if (lt) s += ` · ${who} ${names.length > 1 ? 'are' : 'is'} working ${fmtDur(lt.ms)}`;
   return link ? `${s} · ${link}` : s;
 }

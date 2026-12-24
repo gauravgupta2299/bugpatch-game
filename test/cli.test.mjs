@@ -153,7 +153,7 @@ test('setup --yes applies everything; hooks remove takes it all back', () => {
   fs.writeFileSync(path.join(d, '.tmux.conf'), 'set -g mouse on\n');
   assert.equal(run('setup', '--yes').status, 0);
   const s = JSON.parse(fs.readFileSync(path.join(env.CLAUDE_CONFIG_DIR, 'settings.json'), 'utf8'));
-  assert.match(s.statusLine.command, /bugpatch\.mjs" status --line --link$/);
+  assert.match(s.statusLine.command, /bugpatch\.mjs" status --line --link --agent claude$/);
   assert.equal(s.statusLine.refreshInterval, 5, 'redrawn every 5 s, so the turn timer and the play link show during long commands');
   assert.match(s.hooks.SessionStart[0].hooks[0].command, /bugpatch\.mjs" greet --json$/);
   assert.match(fs.readFileSync(path.join(d, '.tmux.conf'), 'utf8'), /^bind-key B split-window -h -l 45% '.*bugpatch\.mjs.*' # bugpatch$/m);

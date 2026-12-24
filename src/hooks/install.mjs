@@ -30,9 +30,10 @@ function backupName(file) {
   return name;
 }
 
-export function planInstall(P, { node = stableNode(), bin = BIN, notify = NOTIFY, statusline = false, extras = [], step = null } = {}) {
+// current: plan only updates to what is installed already (for status), never new hooks
+export function planInstall(P, { node = stableNode(), bin = BIN, notify = NOTIFY, statusline = false, extras = [], step = null, current = false } = {}) {
   if (/[\\/]_npx[\\/]/.test(bin)) return { error: 'bugpatch is running from a temporary npx cache, so hooks would break when it is cleaned. Install it first: npm i -g bugpatch', changes: [] };
-  return planAdapters(P, node, bin, { notify, statusline, extras, step });
+  return planAdapters(P, node, bin, { notify, statusline, extras, step, current });
 }
 
 function writeWithBackup(file, before, after) {
@@ -56,7 +57,12 @@ export function removeHooks(P) {
   return plan;
 }
 
-export const hooksStatus = adaptersStatus;
+// Installed hooks an install would change are out of date (written by an older bugpatch, or a moved one).
+export function hooksStatus(P, opts) {
+  let stale = new Set();
+  try { stale = new Set(planInstall(P, { ...opts, current: true }).changes.map(c => c.file)); } catch { } // unreadable: plain status
+  return adaptersStatus(P, stale);
+}
 
 // Minimal line diff (LCS) for the preview.
 export function diff(a, b) {

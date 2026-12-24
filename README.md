@@ -169,7 +169,7 @@ Only your agent's work counts as activity: playing, harvesting and buying never 
 
 ## The garden
 
-Each project your agents work in is a **bed** with 5 plants (7 with bought slots), and your agent's real work grows them:
+Each project your agents work in is a **bed** with 5 plants (7 with bought slots), and your agent's real work grows them. Beds are per project, not per agent: when Claude Code, Codex and Antigravity all work in one repo they grow the same bed, which shows the latest agent and its status, then the others (`claude · working… +codex +antigravity`).
 
 | Your agent… | In the garden |
 |---|---|

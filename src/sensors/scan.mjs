@@ -7,7 +7,7 @@ import { readManual } from './manual.mjs';
 import { claudeDirs, codexDirs } from '../agents.mjs';
 import { printable } from '../game/text.mjs';
 
-import { HISTORY_DAYS, LOG_AGENTS, countHistory } from '../world.mjs';
+import { HISTORY_DAYS, LOG_AGENTS, countHistory, noteAgents } from '../world.mjs';
 export { HISTORY_DAYS };
 
 // keepDir(path) lets a caller skip whole folders (e.g. Codex's dated folders older than the history window).
@@ -135,9 +135,11 @@ const markEchoes = inbox => inbox.map(e => (LOG_AGENTS.has(e.agent) && e.kind ==
 export function scanAll(save, P, mem, { inboxMax = 256 * 1024, rotate = false } = {}) {
   const since = Date.now() - HISTORY_DAYS * 864e5;
   migrate(save.cursors);
-  if (save.backfill) { // save v3: once, before the positions move on
-    countHistory(save, readLogs(P, since, f => readBefore(f, save.cursors[keyOf(f)]), new Map()), Date.now());
-    delete save.backfill;
+  if (save.backfill || save.backfillAgents) { // save v3 / v4: once, from what was read before, before the positions move on
+    const history = cleanNames(readLogs(P, since, f => readBefore(f, save.cursors[keyOf(f)]), new Map()));
+    if (save.backfill) countHistory(save, history, Date.now());
+    if (save.backfillAgents) noteAgents(save, history);
+    delete save.backfill; delete save.backfillAgents;
   }
   const seen = new Set([keyOf(P.events)]);
   const evs = readLogs(P, since, (f, s) => { seen.add(keyOf(f)); return readNewLines(f, save.cursors, s); }, mem);
@@ -149,8 +151,11 @@ export function scanAll(save, P, mem, { inboxMax = 256 * 1024, rotate = false } 
     if (seen.has(k)) { if (c.l != null) delete c.l; continue; }
     if (c.l == null) c.l = today; else if (today - c.l > HISTORY_DAYS) delete save.cursors[k];
   }
+  return cleanNames(evs).sort((a, b) => a.t - b.t);
+}
+// Agent and project names as the garden shows them: printable, with a fallback.
+function cleanNames(evs) {
   for (const e of evs) { e.agent = label(e.agent, 'manual'); e.project = label(e.project, 'unknown'); }
-  evs.sort((a, b) => a.t - b.t);
   return evs;
 }
 

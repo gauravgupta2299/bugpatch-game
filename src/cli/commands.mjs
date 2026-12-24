@@ -26,14 +26,14 @@ export function refreshedSave(P, { write = true, edit = null } = {}) {
 }
 
 // During a long agent turn the statusline offers the game as a link (see src/play-link.mjs).
-export async function status(P, { link = false } = {}) {
+export async function status(P, { link = false, agent = null } = {}) {
   const save = refreshedSave(P), now = Date.now();
   let play = null;
   if (link && loadConfig(P.config).playLink) {
     const { playLink } = await import('../play-link.mjs');
     play = label => playLink(P, {}, label);
   }
-  return statusLine(save, now, null, { play });
+  return statusLine(save, now, null, { play, agent });
 }
 
 // `bugpatch greet`: a one-line "while you were away" for an agent's session start. Quiet when nothing grew.

@@ -93,3 +93,29 @@ test('a v2 save upgrades to v3: plants, fruit, nectar, colours and trophies stay
   assert.equal(s.record.bestStreak, 0);
   assert.equal(s.dew, 0);
 });
+
+test('a v3 save upgrades to v4: the agents of each bed are filled in once from history', () => {
+  const d = fs.mkdtempSync(path.join(os.tmpdir(), 'bp-v4-')), f = path.join(d, 'save.json');
+  fs.writeFileSync(f, JSON.stringify({ ...freshSave(), v: 3, nectar: 9 }));
+  const s = loadSave(f);
+  assert.equal(s.v, SAVE_VERSION);
+  assert.equal(s.backfillAgents, true);
+  assert.equal(s.backfill, undefined);
+  assert.equal(s.nectar, 9);
+  assert.equal(freshSave().backfillAgents, undefined);
+});
+
+test('v4 drops a bed made only by steps of an unknown project (no agent, no work), and keeps real ones', () => {
+  const d = fs.mkdtempSync(path.join(os.tmpdir(), 'bp-v4b-')), f = path.join(d, 'save.json');
+  const empty = { plants: [], seeds: 0, water: 0, sun: 0, compost: 0, blooms: 0, agent: '', lastT: 5, lastKind: '', lastDay: '', pests: 0, slots: 5 };
+  fs.writeFileSync(f, JSON.stringify({ ...freshSave(), v: 3, beds: { codex: empty, real: { ...empty, agent: 'claude', lastKind: 'edit', plants: [{ g: 1, v: 0 }] } } }));
+  const s = loadSave(f);
+  assert.deepEqual(Object.keys(s.beds), ['real']);
+});
+
+test('v4 keeps an empty bed with a bought slot', () => {
+  const d = fs.mkdtempSync(path.join(os.tmpdir(), 'bp-v4c-')), f = path.join(d, 'save.json');
+  const empty = { plants: [], seeds: 0, water: 0, sun: 0, compost: 0, blooms: 0, agent: '', lastT: 5, lastKind: '', lastDay: '', pests: 0, slots: 6 };
+  fs.writeFileSync(f, JSON.stringify({ ...freshSave(), v: 3, beds: { paid: empty } }));
+  assert.deepEqual(Object.keys(loadSave(f).beds), ['paid']);
+});

@@ -222,7 +222,7 @@ export function runApp({ mode: startMode, P, caps, cfg, flags }) {
         cv.rect(0, 0, W, H * 2, HUD_BG);
         cv.text(0, 0, statusLine(save, now, demoAt).slice(0, W - 1), GREEN, HUD_BG);
         cv.text(0, 1, 'enlarge pane for the garden · q quit'.slice(0, W - 1), MUTED, HUD_BG);
-      } else drawGarden(cv, gardenView(save, now, { demoAt, ascii: !caps.unicode, lookedIn: lookedIn(P), update, south: isSouth(cfg) }), now, page, banner);
+      } else drawGarden(cv, gardenView(save, now, { demoAt, ascii: !caps.unicode, lookedIn: lookedIn(P), update, south: isSouth(cfg), reduceMotion: !!cfg.reduceMotion }), now, page, banner);
     }
     out(renderer.frame(cv, full)); full = false;
   }

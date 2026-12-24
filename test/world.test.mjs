@@ -2,7 +2,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { freshSave } from '../src/store.mjs';
 import { SEASON_GROWTH } from '../src/game/season.mjs';
-import { applyEvents, tick, activeNight, harvest, bedsByRecency, bedStatus, statusLine, longTurn, MAX_PLANTS } from '../src/world.mjs';
+import { applyEvents, tick, activeNight, harvest, bedsByRecency, bedStatus, statusLine, longTurn, longTurns, agentsOf, MAX_PLANTS } from '../src/world.mjs';
 
 const H = 3600e3, T0 = Date.parse('2026-12-16T10:00:00Z');
 const ev = (kind, i = 0, extra = {}) => ({ t: T0 + i * 1000, agent: 'claude', project: 'p', kind, ...extra });
@@ -178,4 +178,62 @@ test('busy ticks keep a long read-only turn live (link stays) but grow nothing a
   assert.equal(JSON.stringify(s.beds.p.plants), before);
   applyEvents(s, [ev('turn_end', 300), ev('busy', 300)]);
   assert.equal(longTurn(s, T0 + 301e3), null, 'a busy tick at the same moment does not reopen the turn');
+});
+
+test('a bed keeps every agent that worked in it, the most recent first', async () => {
+  const s = freshSave();
+  applyEvents(s, [ev('edit', 0, { agent: 'codex' }), ev('edit', 1), ev('prompt', 2, { agent: 'antigravity' }), ev('edit', 3)]);
+  assert.deepEqual(agentsOf(s.beds.p), ['claude', 'antigravity', 'codex']);
+  assert.equal(s.beds.p.agent, 'claude');
+  const old = freshSave(); applyEvents(old, [ev('edit')]); delete old.beds.p.agents; // a bed from before
+  assert.deepEqual(agentsOf(old.beds.p), ['claude']);
+  applyEvents(s, [ev('edit', 4, { agent: '__proto__' })]);
+  assert.equal(agentsOf(s.beds.p)[0], '__proto__');
+});
+
+test('statusline: one agent busy in two projects is still "is working"', () => {
+  const s = freshSave(), now = T0 + 60e3;
+  applyEvents(s, [ev('prompt', 0), ev('prompt', 1, { project: 'q' })]);
+  const line = statusLine(s, now, null, { play: t => t });
+  assert.match(line, /claude is working/);
+});
+
+test('a bed first seen through a step inside a turn still knows its agent', () => {
+  const s = freshSave();
+  applyEvents(s, [ev('busy', 0, { agent: 'codex' })]);
+  assert.equal(s.beds.p.agent, 'codex');
+  assert.equal(s.beds.p.lastKind, '', 'a step still never opens or closes a turn');
+});
+
+test('statusline inside one agent shows only that agent\'s turn; elsewhere it shows every agent', () => {
+  const s = freshSave(), now = T0 + 60e3, play = t => t;
+  applyEvents(s, [ev('prompt', 0), ev('prompt', 1, { agent: 'antigravity', project: 'q' })]);
+  assert.match(statusLine(s, now, null, { play }), /claude \+ antigravity are working/);
+  const agy = statusLine(s, now, null, { play, agent: 'antigravity' });
+  assert.match(agy, /antigravity is working/);
+  assert.doesNotMatch(agy, /claude/);
+  const quiet = freshSave(); applyEvents(quiet, [ev('prompt', 0)]);
+  const line = statusLine(quiet, now, null, { play, agent: 'antigravity' });
+  assert.doesNotMatch(line, /claude/);
+  assert.match(line, /▶ Play$/, 'nothing of its own running: the plain link');
+});
+
+test('a bed from before agents were kept keeps its old agent when another one works there', () => {
+  const s = freshSave();
+  applyEvents(s, [ev('prompt', 0, { agent: 'antigravity' })]);
+  delete s.beds.p.agents; // as 0.7.0 saved it
+  applyEvents(s, [ev('prompt', 1)]);
+  assert.deepEqual(agentsOf(s.beds.p), ['claude', 'antigravity']);
+});
+
+test('two agents on long turns in one project are both named; one finishing leaves the other', () => {
+  const s = freshSave(), now = T0 + 60e3;
+  applyEvents(s, [ev('prompt', 0), ev('prompt', 5, { agent: 'antigravity' }), ev('busy', 50), ev('busy', 55, { agent: 'antigravity' })]);
+  assert.deepEqual(longTurns(s, now).map(t => t.agent), ['claude', 'antigravity']);
+  applyEvents(s, [ev('turn_end', 56)]);
+  assert.deepEqual(longTurns(s, now).map(t => t.agent), ['antigravity']);
+  const old = freshSave(); applyEvents(old, [ev('prompt', 0)]); delete old.beds.p.turns; // a bed from 0.7.0
+  assert.deepEqual(longTurns(old, now).map(t => t.agent), ['claude']);
+  const odd = freshSave(); applyEvents(odd, [ev('prompt', 0, { agent: '__proto__' })]);
+  assert.deepEqual(longTurns(odd, now).map(t => t.agent), ['__proto__']);
 });
