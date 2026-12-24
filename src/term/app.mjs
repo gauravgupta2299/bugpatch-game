@@ -7,7 +7,7 @@ import { createKeyReader } from './input.mjs';
 import { createSound } from './sound.mjs';
 import { notify } from './notify.mjs';
 import { Canvas, HUD_BG, GOLD, MUTED, WHITE, GREEN } from '../game/canvas.mjs';
-import { CHARS, stepGame, steer, ability, agentAssist } from '../game/runner.mjs';
+import { CHARS, stepGame, steer, ability, agentAssist, pauseRun, resumeRun, pauseHint } from '../game/runner.mjs';
 import { drawGame, drawGameOver, drawSelect, drawGarden, drawTiny, drawTrophies } from '../game/screens.mjs';
 import { checkAchievements, buyColour, nextColour, coloursOf, nextCost, dayKey, dailyBest, trophies } from '../game/progress.mjs';
 import { stepSound } from '../game/sfx.mjs';
@@ -118,11 +118,11 @@ export function runApp({ mode: startMode, P, caps, cfg, flags }) {
     } else if (mode === 'game') {
       const g = game;
       if (k === 'q' || k === '\x1b') { g.over = true; endRun(); return; }
-      if (g.paused) { g.paused = null; return; }
+      if (g.paused) { resumeRun(g, Date.now(), { enter: k === '\r' || k === '\n' }); return; }
       if (left) steer(g, -1, 0); else if (right) steer(g, 1, 0);
       else if (up) steer(g, 0, -1); else if (down) steer(g, 0, 1);
       else if (k === ' ') ability(g);
-      else if (k === 'p') g.paused = 'paused';
+      else if (k === 'p') pauseRun(g, 'paused', Date.now());
     }
   }
   const keys = createKeyReader(onKey);
@@ -151,7 +151,7 @@ export function runApp({ mode: startMode, P, caps, cfg, flags }) {
         for (const e of mine) agentAssist(game, e);
         const e = mine.find(e => e.kind === 'turn_end' || e.kind === 'needs_input');
         if (e && !game.paused) {
-          game.paused = agentPauseMsg(e);
+          pauseRun(game, agentPauseMsg(e), now, { agent: true });
           sound.play('agent');
           if (cfg.bell) out('\x07');
         }
@@ -184,7 +184,7 @@ export function runApp({ mode: startMode, P, caps, cfg, flags }) {
       if (g.paused) {
         cv.dim(0.4);
         cv.textC(Math.floor(H / 2) - 1, `  ${g.paused}  `, 0x0d1117, GOLD);
-        cv.textC(Math.floor(H / 2) + 1, '  any key to resume · q to end run  ', WHITE, 0x161b22);
+        cv.textC(Math.floor(H / 2) + 1, `  ${pauseHint(g)} · q to end run  `, WHITE, 0x161b22);
       }
     } else if (mode === 'over') drawGameOver(cv, game, now, game.result, { reduceMotion: !!cfg.reduceMotion, colorblind: !!cfg.colorblind });
     else {

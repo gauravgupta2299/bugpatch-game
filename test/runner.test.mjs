@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { newGame, stepGame, steer, ability, agentAssist, addEntity, CHARS } from '../src/game/runner.mjs';
+import { newGame, stepGame, steer, ability, agentAssist, addEntity, CHARS, pauseRun, resumeRun, pauseHint } from '../src/game/runner.mjs';
 import { mulberry32 } from '../src/game/rng.mjs';
 import { BIOME_LEN } from '../src/game/world-draw.mjs';
 
@@ -73,4 +73,24 @@ test('same seed + same inputs = same run', () => {
 });
 test('three guardians with distinct abilities', () => {
   assert.deepEqual(CHARS.map(c => c.ability), ['DASH', 'ZIP', 'SONAR']);
+});
+
+test('a pause from the agent survives the keys you fly with, and waits for Enter', () => {
+  const g = fresh();
+  pauseRun(g, 'claude finished · app', 1000, { agent: true });
+  assert.equal(resumeRun(g, 1050, { enter: false }), false, 'an arrow key mid-flight must not dismiss it');
+  assert.equal(resumeRun(g, 1050, { enter: true }), false, 'not even Enter, in the first moment');
+  assert.equal(resumeRun(g, 5000, { enter: false }), false);
+  assert.equal(g.paused, 'claude finished · app');
+  assert.match(pauseHint(g), /enter/i);
+  assert.equal(resumeRun(g, 5000, { enter: true }), true);
+  assert.equal(g.paused, null);
+});
+
+test('a pause you made with p resumes on any key', () => {
+  const g = fresh();
+  pauseRun(g, 'paused', 1000);
+  assert.match(pauseHint(g), /any key/);
+  assert.equal(resumeRun(g, 1001, { enter: false }), true);
+  assert.equal(g.paused, null);
 });

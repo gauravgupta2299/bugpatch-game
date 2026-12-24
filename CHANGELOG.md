@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- When your agent finishes mid-run, the pause now stays up: it ignores the keys you fly with and waits for Enter (terminal and browser). Before, the next arrow key dismissed it within a frame, so it looked like it never paused.
 - **Harvest is visible:** the garden says when fruit is ripe ("5 ripe fruit: press h to harvest"), and a picked plant makes way for a new sprout from the bed's spare seeds, so busy beds keep changing instead of sitting full.
 - The statusline and the session-start greeting count every bloom your commits made (before, a garden that had fully ripened showed "0 blooms").
 - `bugpatch upgrade` installs the newest version with the command that matches your install (npm, Homebrew or apt).

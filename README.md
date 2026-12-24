@@ -62,7 +62,7 @@ The repository is served over HTTPS from GitHub Pages but isn't signed yet (`tru
 
 1. Open a second terminal pane next to your agent (or run `bugpatch pane` inside tmux / Zellij).
 2. Run `bugpatch`. You'll see one garden bed per project your agents have worked on.
-3. Press `b` to play. When your agent finishes a turn, the run pauses with *"claude finished · my-app"*.
+3. Press `b` to play. When your agent finishes a turn, the run pauses with *"claude finished · my-app"* until you press Enter.
 4. Optional: `bugpatch setup` makes that pause instant (otherwise it notices within a couple of seconds from the logs), adds the Claude Code statusline and a tmux key. It shows every change first; `bugpatch hooks remove` undoes it.
 
 Works out of the box with **Claude Code** and **Codex** (it reads their session logs). `bugpatch setup` also connects **Antigravity** (Gemini CLI's successor), **Aider** and **OpenCode** through their own hook settings. Any other tool or script can join in with `bugpatch emit` (see [docs/ADAPTERS.md](docs/ADAPTERS.md)).
