@@ -77,3 +77,33 @@ test('setup wizard, step 4: with iTerm2, adds the bugpatch profile and says how 
   assert.ok(fs.existsSync(P.itermProfile));
   assert.match(out.join('\n'), /Key Bindings.*Split Vertically with Profile.*bugpatch/s);
 });
+
+// ── first run: `bugpatch` offers setup once, when nothing is connected yet ──
+test('first run: offers setup once; yes runs the wizard, and it is never asked again', async () => {
+  const { offerSetup } = await import('../src/hooks/first-run.mjs');
+  const { P } = sandbox(), q = quiet();
+  const s = scripted(['y', 'n', 'n', 'n']); // offer, then each wizard step declined
+  assert.equal(await offerSetup(P, { ask: s.ask, log: q.log, tty: true }), true);
+  assert.match(s.asked[0], /set it up now\? \[Y\/n\]/i);
+  assert.ok(q.out.some(l => /bugpatch setup · 1\/4/.test(l)), 'the wizard ran');
+  const again = scripted([]);
+  assert.equal(await offerSetup(P, { ask: again.ask, log: q.log, tty: true }), false);
+  assert.equal(again.asked.length, 0);
+});
+
+test('first run: no says how to do it later; nothing is offered when hooks are in, or without a terminal', async () => {
+  const { offerSetup } = await import('../src/hooks/first-run.mjs');
+  const { applyInstall, planInstall } = await import('../src/hooks/install.mjs');
+  let { P } = sandbox(); let q = quiet();
+  assert.equal(await offerSetup(P, { ask: scripted(['n']).ask, log: q.log, tty: true }), false);
+  assert.ok(q.out.some(l => /bugpatch setup/.test(l) && /later/i.test(l)));
+  ({ P } = sandbox()); applyInstall(P, planInstall(P, { node: 'node', bin: '/x/bugpatch.mjs' }));
+  const s = scripted([]);
+  assert.equal(await offerSetup(P, { ask: s.ask, log: quiet().log, tty: true }), false);
+  assert.equal(s.asked.length, 0, 'already connected');
+  ({ P } = sandbox()); const t = scripted([]);
+  assert.equal(await offerSetup(P, { ask: t.ask, log: quiet().log, tty: false }), false);
+  assert.equal(t.asked.length, 0, 'not in a pipe');
+  assert.equal(await offerSetup(P, { ask: t.ask, log: quiet().log, tty: true, env: { CI: '1' } }), false, 'not in CI');
+  assert.equal(t.asked.length, 0);
+});

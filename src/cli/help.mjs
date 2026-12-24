@@ -83,6 +83,7 @@ examples:
   bugpatch emit rate_limited --agent gemini --minutes 45
 `,
   setup: `bugpatch setup: a short guided setup. Each change is shown as a diff and asked about first.
+Recommended for every agent; bugpatch offers it once, the first time it runs in a terminal.
 
   1. your coding agents: what it found (every Claude Code folder: ~/.claude, ~/.claude-*,
      CLAUDE_CONFIG_DIR), and a path for one it missed

@@ -23,7 +23,7 @@ Node.js 18 以降が必要です。
 ```sh
 npx bugpatch          # インストールせずに試す
 npm i -g bugpatch     # インストール
-bugpatch setup        # エージェントのフック、Claude Code のステータスライン、tmux キー
+bugpatch setup        # すべてのエージェントに推奨（初回起動時に bugpatch が提案）：フック、ステータスライン、キー
 ```
 
 ## 使い方

@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- **`bugpatch` offers setup the first time it runs** in a terminal, when no agent is connected yet: one yes/no question, never asked again. Without setup, Antigravity, Aider and OpenCode aren't seen at all, and Claude Code and Codex get no instant pause or ▶ Play link. The README now says setup is recommended for every agent, with what each gets with and without it.
 - **Antigravity's file edits now grow the garden.** Its hook listened for Gemini CLI's tool names (`write_file`, `edit_file`); Antigravity calls them `write_to_file`, `replace_file_content` and `multi_replace_file_content`. Run `bugpatch hooks install` (or `bugpatch setup`) once to update the hook.
 - **Every agent shows in the garden.** A bed lists the latest agent and its status, then the others that worked there (`claude · working… +codex`), in the terminal and the browser panel. Existing beds fill in their agents from the history bugpatch already read.
 - The long-turn offer names every busy agent ("claude + antigravity are on long turns"), even two in the same project (each agent's turn is kept apart), and the statusline no longer says "claude are working" when one agent is busy in two projects.
