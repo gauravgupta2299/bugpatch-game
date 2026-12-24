@@ -22,10 +22,10 @@ export const TRACKS = {
     notes: `A4 - C5 - E5 - D5 C5  C5 - - A4 F4 - A4 -  G4 - C5 - E5 - G5 -  F5 - E5 - D5 - B4 -
             A5 - - G5 E5 - C5 -  F5 - E5 - C5 - A4 -  G4 - E5 - D5 C5 - -  B4 - - D5 - - . .`,
   },
-  night: { // night garden, desert bloom, and the garden while your agent is out of tokens: slow and sparse
-    bpm: 76, lead: 'triangle', chords: 'A E F E A E F E', bass: 'r - - - f - - -', drums: '. . . . h . . .',
-    notes: `A5 - - - E5 - - -  G5 - - - B4 - - -  C6 - - - A5 - - .  G#5 - - - B5 - - .
-            E6 - - - C6 - B5 A5  B5 - - - G5 - - -  A5 - - - F5 - E5 -  E5 - - - - - . .`,
+  night: { // night garden, desert bloom, and the garden while your agent is out of tokens: a quiet lullaby
+    bpm: 80, lead: 'triangle', chords: 'A F C G A F D E', bass: 'r - - - f - - -', drums: '. . . . h . . .',
+    notes: `E5 - A5 - C6 - B5 A5  A5 - - - F5 - . .  G5 - C6 - E6 - D6 C6  D6 - - - B5 - . .
+            C6 - B5 - A5 - E5 -  F5 - A5 - C6 - A5 -  A5 - F5 - D5 - F5 -  E5 - - - G#5 - B5 -`,
   },
   snow: { // snowy garden: bells
     bpm: 100, lead: 'sine', chords: 'F C D Bb F C D Bb', bass: 'r - - - r - f -', drums: '. . h . . . h h',
@@ -41,7 +41,7 @@ export const TRACKS = {
 
 // Levels, as recipe volumes, then all scaled by MUSIC_LEVEL so the music sits under the effects (on average
 // quieter than the softest one), and the drum sounds.
-const MUSIC_LEVEL = 0.28;
+const MUSIC_LEVEL = 0.2;
 const LEAD_V = 0.022 * MUSIC_LEVEL, BASS_V = 0.026 * MUSIC_LEVEL, ARTICULATE = 0.9; // a held note sounds for 90% of its steps
 const DRUMS = { k: [150, 0.12, 'sine', 0.05 * MUSIC_LEVEL, 0.3], s: [2600, 0.1, 'noise', 0.018 * MUSIC_LEVEL, 0], h: [9000, 0.035, 'noise', 0.01 * MUSIC_LEVEL, 0] };
 const BASS_LOW = 41; // MIDI F2: bass roots sit between F2 and E3
