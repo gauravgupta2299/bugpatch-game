@@ -3,10 +3,22 @@
 // ('YYYY-MM-DD'), computed from timestamps, so sleep, restarts and several open windows can't skew it.
 // Design: docs/superpowers/specs/2026-12-24-living-garden-design.md
 
+import { MAX_PLANTS, RIPE } from './game/art.mjs';
+
 export const DAYS_KEPT = 371; // 53 weeks of daily counts
 export const HEATMAP_WEEKS = 16;
 export const STREAK_CAP = 30; // the streak bonus grows to ×2 at this many days
 export const DEW_EVERY = 7, DEW_MAX = 2; // a streak freeze is earned every 7 streak days; hold at most 2
+export const GRACE_DAYS = 2; // quiet days a bed takes without any change
+export const WILT_PER_DAY = 0.5; // stages lost per quiet day after the grace (twice that with a pest)
+export const PEST_AFTER = 5; // quiet days before the first pest; then one more a day
+export const FALLOW_DAYS = 30; // a bare bed quiet this long moves to the record
+
+// Sets an own property, so a project named "__proto__" or "constructor" is a key like any other.
+export function setOwn(obj, key, value) {
+  Object.defineProperty(obj, key, { value, enumerable: true, writable: true, configurable: true });
+  return value;
+}
 
 // ───────────────────────────── calendar days ─────────────────────────────
 const pad = n => String(n).padStart(2, '0');
@@ -65,4 +77,49 @@ export function closeDay(save, day) {
   const n = streakThrough(save, day);
   if (n % DEW_EVERY === 0) save.dew = Math.min(DEW_MAX, save.dew + 1);
   save.record.bestStreak = Math.max(save.record.bestStreak, n);
+}
+
+// ───────────────────────────── the daily step ─────────────────────────────
+export const slotsOf = bed => bed.slots || MAX_PLANTS;
+export const isInfested = (bed, i) => i < (bed.pests || 0); // pests sit on the first plants
+// Full quiet days between a bed's last active day (or revive, or the upgrade) and `day`.
+export const idleDays = (save, bed, day) => dayDiff([bed.lastDay, bed.revivedDay, save.decayFrom].filter(Boolean).reduce(later), day);
+export const isWilting = (save, bed, day) => idleDays(save, bed, day) > GRACE_DAYS;
+
+function wiltDay(save, name, day) {
+  const bed = save.beds[name], idle = idleDays(save, bed, day);
+  if (idle <= 0) { bed.pests = Math.max(0, (bed.pests || 0) - 1); delete bed.wiltFrom; return; } // active: recovering
+  if (idle > GRACE_DAYS) {
+    bed.wiltFrom ||= bed.plants.map(p => ({ ...p })); // what revive brings back
+    bed.plants.forEach((p, i) => {
+      const was = p.g;
+      p.g -= WILT_PER_DAY * (isInfested(bed, i) ? 2 : 1);
+      if (was >= RIPE && p.g < RIPE) bed.compost++; // the fruit rots
+    });
+    bed.plants = bed.plants.filter(p => p.g > 0); // wilted past a seedling: bare soil
+  }
+  if (idle >= PEST_AFTER) bed.pests = Math.min(slotsOf(bed), (bed.pests || 0) + 1);
+  if (!bed.plants.length && idle >= FALLOW_DAYS) { foldToRecord(save, name); delete save.beds[name]; }
+}
+
+// Applies every day that has ended since the last step, once (the save remembers `dayDone`), so a closed
+// laptop catches up exactly and a second window finds nothing left to do. The first step only starts the
+// clock: quiet days before this version count for nothing.
+export function stepDays(save, now) {
+  const today = localDay(now), yesterday = dayAdd(today, -1);
+  if (!save.dayDone) { save.dayDone = yesterday; save.decayFrom = today; return; }
+  const oldest = dayAdd(yesterday, -(DAYS_KEPT - 1)); // nothing older can matter
+  for (let d = later(dayAdd(save.dayDone, 1), oldest); d <= yesterday; d = dayAdd(d, 1)) {
+    closeDay(save, d);
+    for (const name of Object.keys(save.beds)) wiltDay(save, name, d);
+    save.dayDone = d;
+  }
+}
+
+// ───────────────────────────── the record ─────────────────────────────
+// A bed leaving the garden keeps its place in the record.
+export function foldToRecord(save, name) {
+  const b = save.beds[name], r = Object.hasOwn(save.record.beds, name) ? save.record.beds[name] : setOwn(save.record.beds, name, { blooms: 0 });
+  r.blooms = Math.max(r.blooms, b.blooms || 0);
+  r.last = later(r.last || '', b.lastDay || '');
 }
