@@ -3,6 +3,7 @@
 ## Unreleased
 
 - Browser game: one tab. Each click on the statusline's ▶ Play opens a new tab; older bugpatch tabs now save their run (nectar kept) and close themselves, so the tab you just opened is the only one.
+
 ## 0.4.0 (2026-12-24)
 
 - The Claude Code statusline always has a **▶ Play** link; while an agent works it reads `claude is working 2m 10s · ▶ Play in the meantime`, from the first second of the turn.
