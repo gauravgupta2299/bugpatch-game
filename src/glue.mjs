@@ -36,7 +36,8 @@ export function payout(save, charId, score, caught = 0, stats = null, now = Date
   const newBest = score > (save.bests[charId] || 0);
   if (newBest) save.bests[charId] = score;
   const run = stats || { char: charId, score, m: 0, caught, smashed: 0, nearMiss: 0, maxCombo: 0, biome: 0, daily: null };
-  const target = targetBed(save, run.bed);
+  // The bed the run flew over, by name (it may have gone bare mid-run); without one, the default.
+  const target = run.bed == null ? targetBed(save) : Object.hasOwn(save.beds, run.bed) ? [run.bed, save.beds[run.bed]] : null;
   if (target) {
     const b = target[1], cleared = Math.min(run.aphids || 0, b.pests || 0); // only pests that were there count
     b.pests = (b.pests || 0) - cleared; save.record.pestsCaught += cleared;

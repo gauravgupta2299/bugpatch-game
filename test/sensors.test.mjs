@@ -288,3 +288,19 @@ test('backfill keeps the hourly caps and skips prompts the agent log already cou
   scanAll(save, P, new Map());
   assert.equal(save.days[localDay(t0)], 30);
 });
+
+test('backfill reads at most the last READ_MAX bytes before a position, whole lines only', async () => {
+  const { readBefore } = await import('../src/sensors/scan.mjs');
+  const d = tmp(), f = path.join(d, 'a.jsonl');
+  fs.writeFileSync(f, 'aaaa\nbbbb\ncccc\n');
+  const st = fs.statSync(f);
+  assert.deepEqual(readBefore(f, { o: st.size, i: st.ino }).filter(Boolean), ['aaaa', 'bbbb', 'cccc']);
+  assert.deepEqual(readBefore(f, { o: st.size, i: st.ino }, 8).filter(Boolean), ['cccc'], 'a cut line is dropped');
+});
+
+test('countHistory counts only the history window before the time it is given', async () => {
+  const { countHistory } = await import('../src/world.mjs');
+  const now = Date.parse('2026-12-24T12:00:00Z'), D = 864e5, s = freshSave();
+  countHistory(s, [{ t: now - 40 * D, agent: 'aider', project: 'm', kind: 'edit' }, { t: now - 2 * D, agent: 'aider', project: 'm', kind: 'edit' }], now);
+  assert.deepEqual(Object.values(s.days), [1]);
+});

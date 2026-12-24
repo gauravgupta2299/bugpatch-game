@@ -180,3 +180,11 @@ test('the first area of a run snows in winter', async () => {
   cv = mk(100, 30); drawWorld(cv, 0, T, 50, { season: 'summer', gardenPlants: [{ g: 3, v: 0 }] });
   assert.equal(countColour(cv, snow), 0);
 });
+
+test('garden: at night the heatmap stays when the countdown leaves room for it, and gives way when not', () => {
+  const night = { agent: 'claude', at: T - 60e3, until: T + 3600e3 };
+  let cv = mk(120, 30); drawGarden(cv, living({ night }), T, 0, null);
+  assert.equal(countColour(cv, HEAT[4]), 112);
+  cv = mk(44, 30); drawGarden(cv, living({ night }), T, 0, null);
+  assert.equal(countColour(cv, HEAT[4]), 0);
+});

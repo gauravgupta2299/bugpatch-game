@@ -1,6 +1,6 @@
 // bugpatch: every screen (game, game over, guardian select, garden). Browser-safe:
 // the garden screen takes a plain `view` object, built by whichever front end runs it.
-import { lerp, scale, hash, clamp, drawBig, HUD_BG, WHITE, MUTED, GOLD, GREEN, PINK, SOIL, SOIL_DK, GRASS, PLANK } from './canvas.mjs';
+import { lerp, scale, hash, clamp, drawBig, bigTextWidth, HUD_BG, WHITE, MUTED, GOLD, GREEN, PINK, SOIL, SOIL_DK, GRASS, PLANK } from './canvas.mjs';
 import { CHARS, ART, POWERS, HEART, PLANT, BASE, SUN, MOON, CLOUD, plantPal, RIPE, MASCOT, MASCOT_MINI, MAX_PLANTS } from './art.mjs';
 import { drawWorld, BIOMES } from './world-draw.mjs';
 import { TOP, PX, isGood, isHazard, charSize, multiplier, pauseOptions } from './runner.mjs';
@@ -257,7 +257,11 @@ export function drawGarden(cv, view, now, page, banner) {
   const skyRows = clamp(H - 2 - PH, 3, 6), sy = 2, msgRow = Math.min(5, skyRows - 1); // a short pane gives up sky, not beds
   drawSeason(cv, look, 2, (1 + skyRows) * 2 - 2, now);
   if (skyRows >= 4) cv.sprite(MASCOT_MINI, 2, 3, MASCOT.pal); // Patch keeps watch over the garden
-  if (!night && view.heatmap && W >= HEATMAP_MIN_W && skyRows >= 5) drawHeatmap(cv, view.heatmap, MASCOT_MINI[0].length + 4, 3);
+  // The heatmap (a column a week, so 16 weeks always fit from HEATMAP_MIN_W up), unless the night's countdown
+  // needs the room.
+  const heatX = MASCOT_MINI[0].length + 4, hw = Math.ceil(((view.heatmap || {}).days || []).length / 7);
+  const clear = !night || heatX + hw + 2 < W / 2 - bigTextWidth(fmtCountdown(night.until - now)) / 2;
+  if (view.heatmap && clear && W >= HEATMAP_MIN_W && skyRows >= 5) drawHeatmap(cv, view.heatmap, heatX, 3);
   if (night) {
     cv.sprite(MOON, W - 9, sy + 2, BASE);
     const left = night.until - now;

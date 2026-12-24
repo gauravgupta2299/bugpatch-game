@@ -193,7 +193,7 @@ winter · streak 9 days · ×1.3 · dew 1
 
 - **Streak:** consecutive days with agent work. Today doesn't break it until the day is over.
 - **Streak bonus:** growth from agent work, run nectar and harvest nectar are multiplied by 1 + streak/30, up to **×2** at 30 days.
-- **Dew drops:** a missed day spends one automatically and the streak survives. You earn one every 7 streak days (hold 2 at most), or buy one for 40 nectar.
+- **Dew drops:** missed days spend them when you come back, one a day, and the streak survives. They are only spent if they cover the whole break, so a long holiday keeps them for next time. You earn one every 7 streak days (hold 2 at most), or buy one for 40 nectar.
 
 ### Wilting, pests and seasons
 
@@ -203,7 +203,7 @@ winter · streak 9 days · ×1.3 · dew 1
 | 3+ days | It **wilts**: every plant loses half a stage a day, ripe fruit rots, and it stops growing by itself. The bed says `wilting · 4 days quiet`. |
 | 5+ days | **Pests** arrive, one more each day. A plant with a pest doesn't grow and wilts twice as fast. |
 | about 9 days | The bed is bare soil. |
-| 30 bare days | It moves to your record (pressed flowers) and leaves the garden. Work there again and it starts fresh. |
+| 30 days, once bare | It moves to your record (pressed flowers) and leaves the garden. Work there again and it starts fresh. |
 
 Work in the project again and wilting stops at once. Pests leave one per active day, one per passing test, and one per **aphid** you catch in a run over that bed. Wilting counts from the day you upgraded, never from older history.
 

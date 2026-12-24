@@ -87,7 +87,8 @@ All numbers below are my calls, chosen to be gentle; they live as named constant
   the day is over).
 - **Streak bonus**: growth from agent events and nectar from runs and harvests are multiplied by
   `1 + min(streak, 30) / 30 × 1` (×2 at 30 days). Shown next to the streak.
-- **Dew drops** (streak freezes): a missed day uses one automatically and the streak survives. You earn one
+- **Dew drops** (streak freezes): missed days use them automatically when you come back (only if they cover the
+  whole break, so a long holiday keeps them), and the streak survives. *(Changed after review.)* You earn one
   every 7 streak days, hold at most 2, and can buy one for 40 nectar.
 - **Best streak** is kept forever (record).
 

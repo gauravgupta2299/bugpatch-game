@@ -159,10 +159,11 @@ addEventListener('blur', () => { held.clear(); if (mode === 'game' && game && !g
 let daily = new URLSearchParams(location.search).has('daily'), note = null, noteUntil = 0;
 const say = (s, ms = 2500) => { note = s; noteUntil = Date.now() + ms; };
 function toggleDaily() { daily = !daily; play('select'); }
-// The bed a run flies over: the server lists them most infested first; b picks the next one.
-let runBed = 0;
-const flyBed = () => (state.runBeds || [])[runBed % Math.max(1, (state.runBeds || []).length)] || null;
-function nextBed() { runBed++; play('select'); }
+// The bed a run flies over: the server lists them most infested first; b picks the next one. Kept by name,
+// since the list is re-sorted whenever pests change.
+let runBed = null;
+const flyBed = () => { const list = state.runBeds || []; return list.find(b => b.name === runBed) || list[0] || null; };
+function nextBed() { const list = state.runBeds || [], cur = flyBed(); if (list.length) runBed = list[(list.indexOf(cur) + 1) % list.length].name; play('select'); }
 async function colour(action) {
   try { const r = await api('/colour', { char: CHARS[sel].id, action }); say(action === 'buy' ? r.msg : `colour ${r.msg}`); state = await api('/state'); } catch { }
 }
@@ -239,7 +240,15 @@ function onAgent(e) {
   }
 }
 const es = new EventSource(`/events?t=${T}`);
-es.onmessage = m => { const d = JSON.parse(m.data); if (d.type === 'status') { status = d; panel(); } else if (d.type === 'event') onAgent(d.e); };
+es.onmessage = m => {
+  const d = JSON.parse(m.data);
+  if (d.type === 'status') {
+    const was = status.nectar; status = d; panel();
+    if (d.nectar !== was) shop(); // what you can afford changed
+    if ((d.beds || []).some(b => !(state.bedNames || []).includes(b.name))) api('/state').then(s => { state = s; panel(); }).catch(() => { }); // a new bed
+  }
+  else if (d.type === 'event') onAgent(d.e);
+};
 es.onerror = () => { $('beds').innerHTML = '<p class="hint">lost the local server: is <code>bugpatch web</code> still running?</p>'; };
 
 function panel() {
@@ -252,7 +261,7 @@ function panel() {
     const s = status.streak;
     $('streak').textContent = `${status.season} · ${s.n ? `🔥 ${s.n}-day streak · ×${+s.mult.toFixed(2)}` : 'no streak yet: your agent\'s work today starts one'} · 💧 ${s.dew} dew`;
   }
-  const names = (status.beds || []).map(b => b.name);
+  const names = state.bedNames || [];
   if ($('shopbed').dataset.names !== names.join('\n')) { // keep the choice while the list is the same
     const was = $('shopbed').value;
     $('shopbed').innerHTML = names.map(n => `<option>${esc(n)}</option>`).join('');

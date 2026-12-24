@@ -42,10 +42,12 @@ export function markActive(save, bed, t) {
   bed.lastDay = later(bed.lastDay || '', day);
   bed.firstDay = bed.firstDay && bed.firstDay < day ? bed.firstDay : day;
 }
-// Counts an event on its day. A new day drops every day more than DAYS_KEPT before the newest one (the record
-// keeps how many).
+// Counts an event on its day (not one older than the kept year). A new day drops every day more than DAYS_KEPT
+// before the newest one (the record keeps how many).
 export function markDay(save, t) {
   const day = localDay(t), isNew = !save.days[day];
+  const known = Object.keys(save.days);
+  if (known.length && day < dayAdd(known.reduce(later), -(DAYS_KEPT - 1))) return day;
   save.days[day] = (save.days[day] || 0) + 1;
   if (isNew) prune(save);
   return day;
@@ -76,17 +78,39 @@ function streakThrough(save, day, cap = Infinity) {
   while (n < cap && kept(save, dayAdd(day, -n))) n++;
   return n;
 }
-// The streak as you see it: today not being active yet doesn't break it until the day is over.
-export const streakOf = (save, today, cap) => streakThrough(save, today, cap) || streakThrough(save, dayAdd(today, -1), cap);
-export const streakMult = (save, today) => 1 + streakOf(save, today, STREAK_CAP) / STREAK_CAP;
-
-// Settles a day that has ended (src/world.mjs calls it once per day): a missed day inside a streak spends a dew
-// drop if you hold one; an active day may earn one; the best streak is remembered.
-export function closeDay(save, day) {
-  if (!save.days[day]) {
-    if (save.dew > 0 && streakThrough(save, dayAdd(day, -1)) > 0) { save.dew--; save.frozen.push(day); }
-    return;
+// Missed days ending exactly on `day`, counting at most `max`.
+function gapEnding(save, day, max) {
+  let g = 0;
+  while (g < max && !kept(save, dayAdd(day, -g))) g++;
+  return g;
+}
+// A gap the dew drops you hold can cover: its length, or 0 (none, too long, or no streak before it).
+function coverable(save, day, dew) {
+  const g = gapEnding(save, day, dew + 1);
+  return g && g <= dew && kept(save, dayAdd(day, -g)) ? g : 0;
+}
+// The streak as you see it: today not being active yet doesn't break it until the day is over, and a gap your
+// dew drops will cover when you come back doesn't break it either.
+export function streakOf(save, today, cap = Infinity) {
+  let day = kept(save, today) ? today : dayAdd(today, -1), n = 0, dew = save.dew;
+  for (;;) {
+    const run = streakThrough(save, day, cap - n);
+    n += run; day = dayAdd(day, -run);
+    const g = n < cap ? coverable(save, day, dew) : 0;
+    if (!g) return n;
+    dew -= g; n += g; day = dayAdd(day, -g);
   }
+}
+export const streakMult = (save, today) => 1 + Math.min(STREAK_CAP, streakOf(save, today, STREAK_CAP)) / STREAK_CAP;
+
+// Settles a day that has ended (src/world.mjs calls it once per day). An active day spends dew drops on the gap
+// just before it, if they cover all of it (a drop is never spent on a break it can't save), may earn a drop,
+// and the best streak is remembered.
+export function closeDay(save, day) {
+  if (!save.days[day]) return;
+  const g = coverable(save, dayAdd(day, -1), save.dew);
+  for (let i = 1; i <= g; i++) save.frozen.push(dayAdd(day, -i));
+  save.dew -= g;
   const n = streakThrough(save, day);
   if (n % DEW_EVERY === 0) save.dew = Math.min(DEW_MAX, save.dew + 1);
   save.record.bestStreak = Math.max(save.record.bestStreak, n);
@@ -96,8 +120,9 @@ export function closeDay(save, day) {
 export const slotsOf = bed => bed.slots || MAX_PLANTS;
 export const isInfested = (bed, i) => i < (bed.pests || 0); // pests sit on the first plants
 // Full quiet days between a bed's last active day (or revive, or the upgrade) and `day`; 0 when none is known.
+// A bed with no active day yet (only steps inside a turn so far) counts from its last event.
 export function idleDays(save, bed, day) {
-  const since = [bed.lastDay, bed.revivedDay, save.decayFrom].filter(Boolean);
+  const since = [bed.lastDay || (bed.lastT ? localDay(bed.lastT) : ''), bed.revivedDay, save.decayFrom].filter(Boolean);
   return since.length ? dayDiff(since.reduce(later), day) : 0;
 }
 export const isWilting = (save, bed, day) => idleDays(save, bed, day) > GRACE_DAYS;

@@ -77,17 +77,38 @@ test('streak counts back from today; a quiet today does not break it until the d
   assert.equal(L.streakOf(freshSave(), '2026-12-24'), 0);
 });
 
-test('closing a missed day spends a dew drop and the streak survives', () => {
+test('a missed day spends a dew drop when you come back, and the streak survives', () => {
   const s = freshSave();
   activeOn(s, '2026-12-21', '2026-12-22', '2026-12-24');
   s.dew = 1;
   L.closeDay(s, '2026-12-23');
+  assert.equal(s.dew, 1, 'nothing spent while you might not come back');
+  assert.equal(L.streakOf(s, '2026-12-24'), 4, 'the drop you hold already covers the gap');
+  L.closeDay(s, '2026-12-24');
   assert.equal(s.dew, 0);
   assert.deepEqual(s.frozen, ['2026-12-23']);
   assert.equal(L.streakOf(s, '2026-12-24'), 4);
   L.closeDay(s, '2026-12-25'); // no drop left: the gap stays a gap
-  assert.deepEqual(s.frozen, ['2026-12-23']);
   assert.equal(L.streakOf(s, '2026-12-26'), 0);
+});
+
+test('dew drops are kept when the break is longer than they can cover', () => {
+  const s = freshSave();
+  activeOn(s, '2026-12-10', '2026-12-11', '2026-12-19');
+  s.dew = 2;
+  for (const d of run('2026-12-12', 8)) L.closeDay(s, d);
+  assert.equal(s.dew, 2);
+  assert.deepEqual(s.frozen, []);
+  assert.equal(L.streakOf(s, '2026-12-19'), 1);
+});
+
+test('a quiet day you can still cover keeps the streak showing', () => {
+  const s = freshSave();
+  activeOn(s, '2026-12-20', '2026-12-21', '2026-12-22');
+  s.dew = 1;
+  assert.equal(L.streakOf(s, '2026-12-24'), 4, 'yesterday missed, today not over: the drop you hold covers it');
+  s.dew = 0;
+  assert.equal(L.streakOf(s, '2026-12-24'), 0);
 });
 
 test('a missed day with no streak before it spends nothing', () => {
@@ -426,4 +447,50 @@ test('trophies for a 30-day streak and for catching 25 aphids', async () => {
   assert.deepEqual(checkAchievements(s, null).map(a => a.id), []);
   s.record.bestStreak = 30; s.record.pestsCaught = 25;
   assert.deepEqual(checkAchievements(s, null).map(a => a.id).sort(), ['aphids', 'evergreen']);
+});
+
+// ── final review fixes ──
+test('coming back after 10 quiet days wilts the bed even when today\'s work is read before the catch-up', () => {
+  const s = garden('2026-12-01');
+  applyEvents(s, [ev('2026-12-12', 'prompt')]); // what the statusline does: events first…
+  tick(s, at('2026-12-12', 13)); // …then the tick
+  assert.equal(s.beds.p.plants.length, 1, 'bare, then today\'s prompt planted one seed');
+  assert.ok(s.beds.p.pests > 0);
+});
+
+test('lifetime blooms in the statusline keep beds that went fallow', async () => {
+  const { statusLine, totalBlooms } = await import('../src/world.mjs');
+  const s = garden('2026-11-01', []);
+  s.beds.p.blooms = 7;
+  const before = totalBlooms(s);
+  stepTo(s, '2026-12-24');
+  assert.equal(s.beds.p, undefined);
+  assert.equal(totalBlooms(s), before);
+  assert.match(statusLine(s, at('2026-12-24')), /7 blooms/);
+});
+
+test('aphids caught over a bed that went bare mid-run clear that bed, not another', async () => {
+  const { payout } = await import('../src/glue.mjs');
+  const s = garden('2026-12-01', []);
+  applyEvents(s, [ev('2026-12-24', 'prompt', { project: 'other' })]);
+  s.beds.p.pests = 2; s.beds.other.pests = 3;
+  payout(s, 'dart', 0, 0, { char: 'dart', score: 0, m: 0, caught: 0, smashed: 0, nearMiss: 0, maxCombo: 0, biome: 0, daily: null, bed: 'p', aphids: 2 });
+  assert.equal(s.beds.p.pests, 0);
+  assert.equal(s.beds.other.pests, 3);
+});
+
+test('events older than the kept year never count as active days', () => {
+  const s = freshSave();
+  applyEvents(s, [ev('2026-12-24')]);
+  applyEvents(s, [ev('2025-01-01'), ev('2025-01-02'), ev('2025-01-02')]);
+  assert.deepEqual(Object.keys(s.days), ['2026-12-24']);
+  assert.equal(s.record.olderDays, 0);
+});
+
+test('a bed new today is not quiet, even long after the upgrade', () => {
+  const s = garden('2026-12-01');
+  applyEvents(s, [ev('2026-12-24', 'busy', { project: 'fresh' })]); // a step inside a turn: no counted work yet
+  stepTo(s, '2026-12-25');
+  assert.ok(s.beds.fresh, 'still there');
+  assert.equal(L.idleDays(s, s.beds.fresh, '2026-12-24'), 0);
 });

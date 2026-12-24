@@ -40,6 +40,8 @@ const recentDir = (root, sinceDay) => dir => {
   return !/^\d{4}(-\d{2}){0,2}$/.test(rel) || rel >= sinceDay.slice(0, rel.length);
 };
 
+const READ_MAX = 64 * 1024 * 1024; // the most one read takes from a log
+
 // Returns complete new lines since the stored position. Never consumes a partial last line.
 // A file that shrank, or was replaced by another file (new inode), is read from the start.
 export function readNewLines(file, cursors, sinceMs) {
@@ -55,7 +57,7 @@ export function readNewLines(file, cursors, sinceMs) {
   if (st.size < off || (c.i != null && c.i !== st.ino)) off = 0;
   cursors[k] = { o: off, i: st.ino };
   if (st.size === off) return [];
-  const len = Math.min(st.size - off, 64 * 1024 * 1024);
+  const len = Math.min(st.size - off, READ_MAX);
   const buf = Buffer.alloc(len);
   const fd = fs.openSync(file, 'r');
   try { fs.readSync(fd, buf, 0, len, off); } finally { fs.closeSync(fd); }
@@ -102,14 +104,16 @@ function rotateInbox(P, cursors, max) {
   return rest;
 }
 
-// The lines before a stored position: what an earlier version already read (and counted into the beds).
-function readBefore(file, c) {
+// The lines before a stored position: what an earlier version already read (and counted into the beds). At
+// most the last `max` bytes (the recent end is what the history window wants), whole lines only.
+export function readBefore(file, c, max = READ_MAX) {
   if (!c || !c.o) return [];
   let st; try { st = fs.statSync(file); } catch { return []; }
   if ((c.i != null && c.i !== st.ino) || st.size < c.o) return []; // not the file that was read
-  const buf = Buffer.alloc(c.o), fd = fs.openSync(file, 'r');
-  try { fs.readSync(fd, buf, 0, c.o, 0); } finally { fs.closeSync(fd); }
-  return buf.toString('utf8').split('\n');
+  const len = Math.min(c.o, max), buf = Buffer.alloc(len), fd = fs.openSync(file, 'r');
+  try { fs.readSync(fd, buf, 0, len, c.o - len); } finally { fs.closeSync(fd); }
+  const lines = buf.toString('utf8').split('\n');
+  return len < c.o ? lines.slice(1) : lines; // the first line was cut
 }
 
 // Every agent log and the inbox, through `read(file, sinceMs)`. A hook's prompt from an agent whose log is read
@@ -132,7 +136,7 @@ export function scanAll(save, P, mem, { inboxMax = 256 * 1024, rotate = false } 
   const since = Date.now() - HISTORY_DAYS * 864e5;
   migrate(save.cursors);
   if (save.backfill) { // save v3: once, before the positions move on
-    countHistory(save, readLogs(P, since, f => readBefore(f, save.cursors[keyOf(f)]), new Map()));
+    countHistory(save, readLogs(P, since, f => readBefore(f, save.cursors[keyOf(f)]), new Map()), Date.now());
     delete save.backfill;
   }
   const seen = new Set([keyOf(P.events)]);

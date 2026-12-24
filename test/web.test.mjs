@@ -185,7 +185,8 @@ test('web: /state carries the heatmap, streak, season, the beds a run can fly ov
     assert.match(st.season, /^(spring|summer|autumn|winter)$/);
     assert.deepEqual(st.runBeds.map(b => [b.name, b.pests]), [['buggy', 3], ['proj', 0]]);
     assert.equal(st.runBeds[0].plants.length, 2);
-    assert.deepEqual(st.offers.map(o => o.id), ['revive', 'slot', 'variety', 'dew']);
+    assert.deepEqual(st.bedNames, ['proj', 'buggy']);
+    assert.equal(st.offers, undefined, 'offers come from /shop, for the bed chosen there');
     assert.equal(st.beds.find(b => b.name === 'buggy').pests, 3);
   } finally { await w.close(); }
 });
@@ -215,5 +216,16 @@ test('web: a result names its bed and the aphids caught; that bed loses those pe
     assert.equal(loadSave(P.save).beds.buggy.pests, 1);
     await jreq(w.port, `/result?t=${w.token}`, { method: 'POST', body: { char: 'dart', score: 100, stats: { bed: { x: 1 }, aphids: 'lots' } } });
     assert.equal(loadSave(P.save).beds.buggy.pests, 1, 'junk names and counts change nothing');
+  } finally { await w.close(); }
+});
+
+test('web: the shop can name every bed, not only the 8 the panel lists', async () => {
+  const { P } = setup();
+  withBeds(P, s => { for (let i = 0; i < 12; i++) s.beds[`b${i}`] = { ...s.beds.proj, lastT: i }; });
+  const w = await start(P);
+  try {
+    const st = await jreq(w.port, `/state?t=${w.token}`);
+    assert.equal(st.beds.length, 8);
+    assert.equal(st.bedNames.length, 14);
   } finally { await w.close(); }
 });

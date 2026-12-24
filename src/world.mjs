@@ -27,8 +27,8 @@ function capOk({ caps }, e) {
 
 // Save v3's one-off pass (src/sensors/scan.mjs): history earlier versions already read fills the heatmap only,
 // counted like applyEvents counts (hook echoes skipped, hourly caps kept apart from the save's).
-export function countHistory(save, events) {
-  const scratch = { caps: {} }, since = Date.now() - HISTORY_DAYS * 864e5;
+export function countHistory(save, events, now) {
+  const scratch = { caps: {} }, since = now - HISTORY_DAYS * 864e5;
   for (const e of events) if (e.t >= since && CAPS[e.kind] && !e.echo && capOk(scratch, e)) markDay(save, e.t);
 }
 const variety = (save, b, name, i) => { const own = ownedVarieties(save); return own[(name.length * 7 + i * 3 + b.blooms) % own.length]; };
@@ -48,6 +48,9 @@ export function applyEvents(save, events, now = Date.now()) {
     if (e.kind === 'rate_limited') { save.limits[e.agent] = { at: e.t, until: e.until || e.t + 5 * H }; continue; }
     if (e.kind === 'ok') { const l = save.limits[e.agent]; if (l && e.t > l.at + 1000) delete save.limits[e.agent]; continue; }
     if (e.kind === 'usage') { const u = save.usage[e.agent]; if (!u || e.t >= u.t) save.usage[e.agent] = { t: e.t, pct: e.pct, resetsAt: e.resetsAt }; continue; }
+    // Settle the days before this event first (events come sorted), or work read before the catch-up would
+    // make a returning bed look active through its whole quiet spell. A history pass (no clock yet) skips it.
+    if (CAPS[e.kind] && save.dayDone) stepDays(save, e.t);
     const b = bed(save, e.project);
     touched.add(e.project);
     // busy: a step inside a turn (reading, thinking, any tool). Only keeps the turn live; grows nothing, and
@@ -86,7 +89,7 @@ export function applyEvents(save, events, now = Date.now()) {
     }
     delete save.recount;
   }
-  const keepHour = Math.floor(Date.now() / H) - 48;
+  const keepHour = Math.floor(now / H) - 48;
   for (const k of Object.keys(save.caps)) if (+k.split('|').pop() < keepHour) delete save.caps[k];
 }
 
@@ -139,7 +142,7 @@ export function bedStatus(b, save, now) {
 }
 
 // Every bloom your commits made, over all beds.
-export const totalBlooms = save => Object.values(save.beds).reduce((n, b) => n + (b.blooms || 0), 0);
+export const totalBlooms = save => [...Object.values(save.beds), ...Object.values(save.record.beds)].reduce((n, b) => n + (b.blooms || 0), 0);
 
 // How many plants are in bloom (BLOOM ≤ g < RIPE), have bloomed (g ≥ BLOOM) and bear fruit (g ≥ RIPE).
 export function plantCounts(save) {

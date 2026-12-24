@@ -8,7 +8,7 @@ import { execFile } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import { writeSave, writeConfig, acquireLock, releaseLock, loadSave, waitLock, BOOL_KEYS, isSouth } from '../store.mjs';
 import { scanAll } from '../sensors/scan.mjs';
-import { applyEvents, tick } from '../world.mjs';
+import { applyEvents, tick, bedsByRecency } from '../world.mjs';
 import { CHARS } from '../game/art.mjs';
 import { clamp } from '../game/canvas.mjs';
 import { payout, gardenView, targetBedName, targetPlants, runBeds } from '../glue.mjs';
@@ -53,7 +53,7 @@ export function startWeb({ P, save, cfg, port = DEFAULT_PORT, open = true, termP
     bedName: targetBedName(save), plants: targetPlants(save),
     // the beds a run can fly over (b on the select screen), with what the run needs to draw each
     runBeds: runBeds(save).map(name => ({ name, plants: targetPlants(save, name), pests: save.beds[name].pests || 0, wilting: isWilting(save, save.beds[name], localDay(Date.now())) })),
-    offers: shopOffers(save, runBeds(save)[0] || '', Date.now()), dew: save.dew,
+    bedNames: bedsByRecency(save).map(([n]) => n), // every bed, for the shop (the panel lists 8)
     sound: cfg.sound, autoFocus: cfg.autoFocus, reduceMotion: !!cfg.reduceMotion, colorblind: !!cfg.colorblind,
     colours: coloursOf(save), nextCost: Object.fromEntries(CHARS.map(c => [c.id, nextCost(save, c.id)])),
     daily: save.daily || null, trophies: trophies(save),
