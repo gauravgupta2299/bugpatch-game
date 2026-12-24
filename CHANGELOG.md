@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Play in the terminal with one key, without the browser: `bugpatch setup` adds a "bugpatch" profile to iTerm2 (a file in its DynamicProfiles folder; nothing installed, iTerm2's settings untouched). Bind it to a key once and that key opens the game beside your agent. tmux keeps `prefix + B`.
 ## 0.4.0 (2026-12-24)
 
 - The Claude Code statusline always has a **▶ Play** link; while an agent works it reads `claude is working 2m 10s · ▶ Play in the meantime`, from the first second of the turn.

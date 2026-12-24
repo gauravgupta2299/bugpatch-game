@@ -30,5 +30,7 @@ export function paths(env = process.env, platform = process.platform, home = os.
     opencode: path.join(xdgConfig, 'opencode'),
     tmux: path.join(home, '.tmux.conf'),
     tmuxXdg: path.join(xdgConfig, 'tmux', 'tmux.conf'), // used when it exists and ~/.tmux.conf does not
+    // iTerm2 loads every JSON file in this folder as extra profiles, and watches it (no restart, no prefs edit).
+    itermProfile: path.join(home, 'Library', 'Application Support', 'iTerm2', 'DynamicProfiles', 'bugpatch.json'),
   };
 }

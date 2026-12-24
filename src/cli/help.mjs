@@ -9,7 +9,7 @@ usage:
   bugpatch status --line   one-line status for statuslines and prompts
   bugpatch emit <kind>     record an event: prompt edit test_pass test_fail commit
                            turn_end needs_input rate_limited [--agent a] [--project p] [--minutes n]
-  bugpatch setup           guided setup: finds your agents, then hooks, statusline, tmux key
+  bugpatch setup           guided setup: finds your agents, then hooks, statusline, a terminal key
   bugpatch hooks install   add live hooks (Claude Code, Codex, Antigravity, Aider, OpenCode) [--yes] [--dry-run]
   bugpatch hooks remove    restore exactly what was there
   bugpatch remind          wait for dawn (tokens back), notify, exit
@@ -88,7 +88,8 @@ examples:
      CLAUDE_CONFIG_DIR), and a path for one it missed
   2. live hooks for every agent found (same as bugpatch hooks install)
   3. the Claude Code statusline, with a ▶ Play link (only if you don't already have one)
-  4. a tmux key: prefix + B opens bugpatch in a side pane (if you use tmux)
+  4. a key that opens bugpatch beside your agent: tmux prefix + B; in iTerm2 a "bugpatch" profile
+     you bind to a key once (Settings → Keys → Key Bindings: Split Vertically with Profile → bugpatch)
 
 Undo all of it: bugpatch hooks remove
 

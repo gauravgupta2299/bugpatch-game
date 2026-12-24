@@ -67,3 +67,13 @@ test('setup wizard: a folder only found by looking (maybe a backup) is connected
   assert.match(fs.readFileSync(path.join(h, '.claude-work', 'settings.json'), 'utf8'), /emit turn_end/);
   assert.equal(fs.readFileSync(path.join(h, '.claude-backup', 'settings.json'), 'utf8'), '{}\n', 'the backup was left alone');
 });
+
+test('setup wizard, step 4: with iTerm2, adds the bugpatch profile and says how to bind the key', async () => {
+  const { h, P } = sandbox();
+  fs.mkdirSync(path.join(h, 'Library', 'Application Support', 'iTerm2'), { recursive: true });
+  const { ask } = scripted(['', 'n', 'n', 'y']);
+  const { out, log } = quiet();
+  await setupWizard(P, {}, { ask, log, tty: true });
+  assert.ok(fs.existsSync(P.itermProfile));
+  assert.match(out.join('\n'), /Key Bindings.*Split Vertically with Profile.*bugpatch/s);
+});

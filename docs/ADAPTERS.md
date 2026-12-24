@@ -48,6 +48,7 @@ These agents don't get a log reader; their hook settings tell bugpatch instead. 
 | **Aider** | `~/.aider.conf.yml` | `notifications: true` and `notifications_command` | turn end (reply ready) |
 | **OpenCode** | `~/.config/opencode/plugins/bugpatch.js` | a plugin listening for `session.idle`, `file.edited` and permission events | turn end, edit, needs you |
 | **tmux** (`setup` only) | `~/.tmux.conf` | `bind-key B split-window … bugpatch` | prefix + B opens a pane |
+| **iTerm2** (`setup` only) | `~/Library/Application Support/iTerm2/DynamicProfiles/bugpatch.json` (a file of bugpatch's own; iTerm2's preferences are never edited) | a "bugpatch" profile that runs the game and closes when it quits | bind it once: Settings → Keys → Key Bindings → + → "Split Vertically with Profile" → bugpatch |
 
 Notes:
 
