@@ -112,6 +112,8 @@ log folders, hooks and state.
 .BR config " [\fIkey value\fR]"
 Show or change settings:
 .BR sound ,
+.B music
+(8\-bit background music, off by default),
 .BR bell ,
 .BR autoFocus ,
 .B reduceMotion
@@ -182,6 +184,8 @@ more beds,
 preview night,
 .B m
 sound,
+.B M
+music,
 .B q
 quit.
 .TP
@@ -193,6 +197,8 @@ for your guardian's ability,
 pause,
 .B m
 sound,
+.B M
+music,
 .B q
 end the run.
 .SH ENVIRONMENT
@@ -231,7 +237,7 @@ Events from
 and hooks.
 .TP
 .I sounds/
-Generated sound effects.
+Generated sound effects and music loops.
 .SH PRIVACY
 Agent logs are only read, never changed.
 bugpatch keeps timestamps, agent names, project folder names, the kind of each

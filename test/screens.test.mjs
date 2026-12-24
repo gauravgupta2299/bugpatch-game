@@ -197,3 +197,13 @@ test('garden: at night the heatmap stays when the countdown leaves room for it, 
   cv = mk(44, 30); drawGarden(cv, living({ night }), T, 0, null);
   assert.equal(countColour(cv, HEAT[4]), 0);
 });
+
+test('garden footer: every key fits a wide pane; a narrower one drops the least needed first, never quit or play', () => {
+  const foot = cv => rows(cv).at(-1);
+  let cv = mk(130, 30); drawGarden(cv, view({ beds: [bed] }), T, 0, null);
+  for (const k of ['[b] play', '[h] harvest', '[$] shop', '[t] trophies', '[n] preview night', '[m] sound', '[M] music', '[q] quit']) assert.ok(foot(cv).includes(k), k);
+  cv = mk(80, 30); drawGarden(cv, view({ beds: [bed] }), T, 0, null);
+  assert.ok(foot(cv).trimEnd().endsWith('[q] quit'), foot(cv));
+  assert.ok(foot(cv).includes('[b] play') && foot(cv).includes('[M] music'));
+  assert.ok(!foot(cv).includes('preview night'));
+});

@@ -13,7 +13,7 @@ Start with `bugpatch doctor`. It prints what bugpatch detected (terminal, colour
 
 - `bugpatch doctor` shows `sound … off (no audio player found)` or `off (ssh session)`.
 - Linux needs one of `paplay` (PulseAudio), `pw-play` (PipeWire) or `aplay` (ALSA).
-- Check it isn't muted: `bugpatch config` → `sound: on`, and you didn't pass `--mute`. Press `m` in the game to toggle.
+- Check it isn't muted: `bugpatch config` → `sound: on`, and you didn't pass `--mute`. Press `m` in the game for the effects, `M` (shift+m) for music.
 
 ## The game doesn't pause when my agent finishes
 

@@ -5,7 +5,8 @@ import { applyEvents, tick, harvest, activeNight, statusLine, bedsByRecency } fr
 import { buy, shopOffers, recordView } from '../living.mjs';
 import { createRenderer } from './render.mjs';
 import { createKeyReader } from './input.mjs';
-import { createSound } from './sound.mjs';
+import { createSound, createMusic } from './sound.mjs';
+import { trackFor, toggleAudio } from '../game/music.mjs';
 import { notify } from './notify.mjs';
 import { Canvas, HUD_BG, GOLD, MUTED, WHITE, GREEN } from '../game/canvas.mjs';
 import { CHARS, stepGame, steer, ability, agentAssist, pauseRun, pauseKey } from '../game/runner.mjs';
@@ -52,6 +53,7 @@ export function runApp({ mode: startMode, P, caps, cfg, flags }) {
   const persist = () => { if (writer) try { writeSave(P.save, save); } catch { } };
 
   const sound = createSound({ dir: P.sounds, enabled: soundOn(cfg, flags), ssh: caps.ssh });
+  const music = createMusic({ dir: P.sounds, enabled: !!cfg.music && !flags.mute, ssh: caps.ssh });
   const renderer = createRenderer(caps);
   let mode = startMode, sel = Math.min(CHARS.length - 1, save.lastChar || 0), game = null, gameStartWall = 0, page = 0, dailyOn = !!flags.daily;
   const shop = { sel: 0, bed: 0, msg: '' }; let shelfPage = 0, runBed = null; // runBed: the bed picked on the select screen
@@ -71,6 +73,7 @@ export function runApp({ mode: startMode, P, caps, cfg, flags }) {
     if (restored) return; restored = true;
     out('\x1b[0m\x1b[?25h\x1b[?1049l');
     try { stdin.setRawMode(false); } catch { }
+    music.stop();
     persist();
     if (writer) releaseLock(P.lock);
   };
@@ -95,17 +98,19 @@ export function runApp({ mode: startMode, P, caps, cfg, flags }) {
     console.log(`bugpatch: run saved (${game.score} points, +${game.result.nectar} nectar). ${msg}`);
     process.exit(0);
   };
-  const toggleSound = () => {
+  const toggleAudioKey = key => {
     if (!sound.available) { setBanner(caps.ssh ? 'no sound over ssh' : 'no audio player found (see bugpatch doctor)'); return; }
-    sound.setEnabled(!sound.enabled); cfg.sound = sound.enabled;
+    const before = { sound: sound.enabled, music: music.enabled }, next = toggleAudio(before, key);
+    sound.setEnabled(next.sound); music.setEnabled(next.music);
+    Object.assign(cfg, next);
     try { writeConfig(P.config, cfg); } catch { }
-    const msg = `sound ${sound.enabled ? 'on' : 'off'}`;
+    const what = next.sound !== before.sound ? 'sound' : 'music', msg = `${what} ${next[what] ? 'on' : 'off'}`;
     if (game && mode === 'game') { game.msg = msg; game.msgT = 1.5; } else setBanner(msg, 2000);
   };
 
   function onKey(k) {
     if (k === '\x03') quit(0);
-    if (k === 'm') { toggleSound(); return; }
+    if (toggleAudio({}, k)) { toggleAudioKey(k); return; }
     const left = k === '\x1b[D' || k === 'a' || k === 'h', right = k === '\x1b[C' || k === 'd' || k === 'l';
     const up = k === '\x1b[A' || k === 'w' || k === 'k', down = k === '\x1b[B' || k === 's' || k === 'j';
     const enter = k === '\r' || k === '\n' || k === ' ';
@@ -186,6 +191,7 @@ export function runApp({ mode: startMode, P, caps, cfg, flags }) {
       wasNight = isNight;
     }
     if (now - lastSave > 15000) { lastSave = now; persist(); }
+    music.play(trackFor({ mode, game, night: !!activeNight(save, now, demoAt) }));
     if (banner && now > bannerUntil) { banner = null; lastGardenDraw = 0; }
     const [W, H] = size();
     cv = cv && cv.w === W && cv.h === H * 2 ? cv.clear() : new Canvas(W, H * 2); // one canvas, reused every frame

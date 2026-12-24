@@ -54,7 +54,7 @@ export function startWeb({ P, save, cfg, port = DEFAULT_PORT, open = true, termP
     // the beds a run can fly over (b on the select screen), with what the run needs to draw each
     runBeds: runBeds(save).map(name => ({ name, plants: targetPlants(save, name), pests: save.beds[name].pests || 0, wilting: isWilting(save, save.beds[name], localDay(Date.now())) })),
     bedNames: bedsByRecency(save).map(([n]) => n), // every bed, for the shop (the panel lists 8)
-    sound: cfg.sound, autoFocus: cfg.autoFocus, reduceMotion: !!cfg.reduceMotion, colorblind: !!cfg.colorblind,
+    sound: cfg.sound, music: !!cfg.music, autoFocus: cfg.autoFocus, reduceMotion: !!cfg.reduceMotion, colorblind: !!cfg.colorblind,
     colours: coloursOf(save), nextCost: Object.fromEntries(CHARS.map(c => [c.id, nextCost(save, c.id)])),
     daily: save.daily || null, trophies: trophies(save),
   });

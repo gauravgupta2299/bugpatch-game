@@ -44,11 +44,11 @@ export function loadSave(file) {
 export function writeSave(file, save) { atomicWrite(file, JSON.stringify(save)); }
 
 // The on/off settings (`bugpatch config <key> on|off`, and the browser's switches).
-export const BOOL_KEYS = ['sound', 'bell', 'autoFocus', 'reduceMotion', 'colorblind', 'updateCheck', 'playLink'];
+export const BOOL_KEYS = ['sound', 'music', 'bell', 'autoFocus', 'reduceMotion', 'colorblind', 'updateCheck', 'playLink'];
 // Settings with a fixed set of values (`bugpatch config <key> <value>`); the first is the default.
 export const CHOICE_KEYS = { ui: ['terminal', 'web'], hemisphere: ['north', 'south'] };
 const CONFIG_DEFAULTS = {
-  sound: true, bell: false, autoFocus: true, reduceMotion: false, colorblind: false, updateCheck: true, playLink: true,
+  sound: true, music: false, bell: false, autoFocus: true, reduceMotion: false, colorblind: false, updateCheck: true, playLink: true,
   ...Object.fromEntries(Object.entries(CHOICE_KEYS).map(([k, vs]) => [k, vs[0]])),
 };
 export const isSouth = cfg => cfg.hemisphere === 'south';

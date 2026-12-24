@@ -241,6 +241,22 @@ function drawSeason(cv, look, y0, h, t) {
   }
 }
 
+// The garden's keys, with how soon each is dropped when the pane is narrow (higher goes first; 0 always stays).
+const GARDEN_KEYS = (pg, pages) => [
+  ['[b] play', 0], ['[h] harvest', 1], ['[$] shop', 2], ['[t] trophies', 3], [`[tab] beds ${pg + 1}/${pages}`, 4],
+  ['[n] preview night', 6], ['[m] sound', 1], ['[M] music', 1], ['[q] quit', 0],
+];
+// As many keys as fit in `w` columns, in their order, dropping the most droppable first.
+function fitKeys(w, keys) {
+  const line = ks => ` ${ks.map(([k]) => k).join('  ')} `;
+  let ks = keys;
+  while (line(ks).length > w && ks.some(([, p]) => p > 0)) {
+    const worst = Math.max(...ks.map(([, p]) => p));
+    ks = ks.filter(([, p], i) => !(p === worst && i === ks.findIndex(([, q]) => q === worst)));
+  }
+  return line(ks).slice(0, w);
+}
+
 export function drawGarden(cv, view, now, page, banner) {
   const W = cv.w, H = cv.h >> 1;
   const night = view.night;
@@ -323,8 +339,7 @@ export function drawGarden(cv, view, now, page, banner) {
   });
   // footer
   cv.rect(0, (H - 1) * 2, W, 2, HUD_BG);
-  const foot = ` [b] play  [h] harvest  [$] shop  [t] trophies  [tab] beds ${pg + 1}/${pages}  [n] preview night  [m] sound  [q] quit `;
-  cv.text(0, H - 1, foot.slice(0, W - 1), MUTED, HUD_BG);
+  cv.text(0, H - 1, fitKeys(W - 1, GARDEN_KEYS(pg, pages)), MUTED, HUD_BG);
   const offer = !banner && view.longTurn ? `${view.longTurn.agent} is on a long turn (${fmtDurShort(view.longTurn.ms)}): press b to play` : null;
   const line = banner || offer || view.harvest || view.update;
   if (line) cv.textC(top - 1, ` ${line} `, 0x0d1117, GOLD);

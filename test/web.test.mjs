@@ -86,6 +86,15 @@ test('the mute switch is saved to config', async () => {
     assert.equal((await req(w.port, `/config?t=${w.token}`, { method: 'POST', body: { key: 'ui', on: true } })).status, 400);
   } finally { await w.close(); }
 });
+test('music: off at first, and the page switch is saved', async () => {
+  const { P } = setup(), w = await start(P);
+  try {
+    assert.equal((await jreq(w.port, `/state?t=${w.token}`)).music, false);
+    await req(w.port, `/config?t=${w.token}`, { method: 'POST', body: { key: 'music', on: true } });
+    assert.equal(loadConfig(P.config).music, true);
+    assert.equal((await jreq(w.port, `/state?t=${w.token}`)).music, true);
+  } finally { await w.close(); }
+});
 test('close() frees the port', async () => {
   const { P } = setup(), w = await start(P), port = w.port;
   await w.close();
