@@ -179,3 +179,22 @@ test('busy ticks keep a long read-only turn live (link stays) but grow nothing a
   applyEvents(s, [ev('turn_end', 300), ev('busy', 300)]);
   assert.equal(longTurn(s, T0 + 301e3), null, 'a busy tick at the same moment does not reopen the turn');
 });
+
+test('a bed keeps every agent that worked in it, the most recent first', async () => {
+  const { agentsOf } = await import('../src/world.mjs');
+  const s = freshSave();
+  applyEvents(s, [ev('edit', 0, { agent: 'codex' }), ev('edit', 1), ev('prompt', 2, { agent: 'antigravity' }), ev('edit', 3)]);
+  assert.deepEqual(agentsOf(s.beds.p), ['claude', 'antigravity', 'codex']);
+  assert.equal(s.beds.p.agent, 'claude');
+  const old = freshSave(); applyEvents(old, [ev('edit')]); delete old.beds.p.agents; // a bed from before
+  assert.deepEqual(agentsOf(old.beds.p), ['claude']);
+  applyEvents(s, [ev('edit', 4, { agent: '__proto__' })]);
+  assert.equal(agentsOf(s.beds.p)[0], '__proto__');
+});
+
+test('statusline: one agent busy in two projects is still "is working"', () => {
+  const s = freshSave(), now = T0 + 60e3;
+  applyEvents(s, [ev('prompt', 0), ev('prompt', 1, { project: 'q' })]);
+  const line = statusLine(s, now, null, { play: t => t });
+  assert.match(line, /claude is working/);
+});

@@ -184,7 +184,8 @@ test('antigravity: a named bugpatch entry is added to hooks.json and removed aga
   install(P);
   const h = JSON.parse(fs.readFileSync(f, 'utf8'));
   assert.deepEqual(h['my-lint'], AG_THEIRS['my-lint']);
-  assert.equal(h.bugpatch.PostToolUse[0].matcher, 'write_file|edit_file');
+  for (const tool of ['write_to_file', 'replace_file_content', 'multi_replace_file_content']) // Antigravity's own edit tools
+    assert.ok(h.bugpatch.PostToolUse[0].matcher.split('|').includes(tool), tool);
   assert.match(h.bugpatch.PostToolUse[0].hooks[0].command, /emit edit --agent antigravity --json$/);
   assert.match(h.bugpatch.Stop[0].command, /emit turn_end --agent antigravity --json$/);
   assert.equal(planInstall(P).changes.length, 0);
@@ -349,4 +350,18 @@ test('Antigravity hooks: PreInvocation reports turns (emit invoke), so its turns
   install(P);
   const h = JSON.parse(fs.readFileSync(path.join(P.antigravity, 'hooks.json'), 'utf8')).bugpatch;
   assert.match(h.PreInvocation[0].command, /emit invoke --agent antigravity --json$/);
+});
+
+test('status: hooks from an older bugpatch say they are out of date, and install brings them up to date', () => {
+  const { P } = setup();
+  fs.mkdirSync(P.antigravity, { recursive: true });
+  const f = path.join(P.antigravity, 'hooks.json');
+  install(P);
+  const h = JSON.parse(fs.readFileSync(f, 'utf8'));
+  h.bugpatch.PostToolUse[0].matcher = 'write_file|edit_file'; // what 0.7.0 wrote
+  fs.writeFileSync(f, JSON.stringify(h, null, 2));
+  assert.match(hooksStatus(P), /antigravity: out of date \(run bugpatch hooks install\)/);
+  install(P);
+  assert.match(hooksStatus(P), /antigravity: installed(?! ·.*antigravity)/);
+  assert.doesNotMatch(hooksStatus(P), /out of date/);
 });

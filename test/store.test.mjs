@@ -93,3 +93,14 @@ test('a v2 save upgrades to v3: plants, fruit, nectar, colours and trophies stay
   assert.equal(s.record.bestStreak, 0);
   assert.equal(s.dew, 0);
 });
+
+test('a v3 save upgrades to v4: the agents of each bed are filled in once from history', () => {
+  const d = fs.mkdtempSync(path.join(os.tmpdir(), 'bp-v4-')), f = path.join(d, 'save.json');
+  fs.writeFileSync(f, JSON.stringify({ ...freshSave(), v: 3, nectar: 9 }));
+  const s = loadSave(f);
+  assert.equal(s.v, SAVE_VERSION);
+  assert.equal(s.backfillAgents, true);
+  assert.equal(s.backfill, undefined);
+  assert.equal(s.nectar, 9);
+  assert.equal(freshSave().backfillAgents, undefined);
+});

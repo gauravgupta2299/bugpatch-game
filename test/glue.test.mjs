@@ -83,3 +83,11 @@ test('aphids caught in a run clear that bed\'s pests and count in the record', a
   assert.equal(s.beds.buggy.pests, 0);
   assert.equal(s.record.pestsCaught, 3, 'only pests that were there count');
 });
+
+test('garden view: every agent on a long turn, the longest time', async () => {
+  const { freshSave } = await import('../src/store.mjs');
+  const { applyEvents } = await import('../src/world.mjs');
+  const now = Date.now(), s = freshSave();
+  applyEvents(s, [{ t: now - 200e3, agent: 'claude', project: 'a', kind: 'prompt' }, { t: now - 90e3, agent: 'antigravity', project: 'b', kind: 'prompt' }, { t: now - 5e3, agent: 'claude', project: 'a', kind: 'busy' }]);
+  assert.deepEqual(gardenView(s, now).longTurn, { agents: ['claude', 'antigravity'], ms: 200e3 });
+});

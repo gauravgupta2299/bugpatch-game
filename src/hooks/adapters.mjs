@@ -141,6 +141,8 @@ export function originalNotifier(P) {
 }
 
 // ── Antigravity CLI / IDE (Gemini CLI's successor): ~/.gemini/config/hooks.json, a map of named hooks.
+// Its file-editing tools (as its own logs name them), and Gemini CLI's older names.
+const AG_EDIT_TOOLS = ['write_to_file', 'replace_file_content', 'multi_replace_file_content', 'write_file', 'edit_file'].join('|');
 const antigravity = {
   id: 'antigravity', label: 'Antigravity hooks',
   file: P => path.join(P.antigravity, 'hooks.json'),
@@ -150,7 +152,7 @@ const antigravity = {
     const { obj: h, bad } = parseObject(f, before);
     if (bad) return { note: `${bad}; skipped Antigravity` };
     const ours = {
-      PostToolUse: [{ matcher: 'write_file|edit_file', hooks: [{ type: 'command', command: emitCmd(node, bin, 'edit', 'antigravity', true), timeout: 5 }] }],
+      PostToolUse: [{ matcher: AG_EDIT_TOOLS, hooks: [{ type: 'command', command: emitCmd(node, bin, 'edit', 'antigravity', true), timeout: 5 }] }],
       Stop: [{ type: 'command', command: emitCmd(node, bin, 'turn_end', 'antigravity', true), timeout: 5 }],
       PreInvocation: [{ type: 'command', command: emitCmd(node, bin, 'invoke', 'antigravity', true), timeout: 5 }], // turn start + busy (see emit.mjs)
     };
@@ -358,9 +360,11 @@ export function planRemoveAdapters(P) {
   return changes;
 }
 
-export function adaptersStatus(P) {
+// `stale`: files an install would change (hooks an older bugpatch wrote, or a moved install).
+export function adaptersStatus(P, stale = new Set()) {
   return adaptersFor(P).filter(a => !a.optIn || exists(a.file(P))).map(a => {
-    const t = read(a.file(P));
-    return `${a.statusName || a.id}: ${t != null && a.has(t) ? 'installed' : a.present(P) ? 'not installed' : 'not found'}`;
+    const f = a.file(P), t = read(f);
+    const on = t != null && a.has(t) ? (stale.has(f) ? 'out of date (run bugpatch hooks install)' : 'installed') : null;
+    return `${a.statusName || a.id}: ${on || (a.present(P) ? 'not installed' : 'not found')}`;
   }).join(' · ');
 }

@@ -333,14 +333,19 @@ export function drawGarden(cv, view, now, page, banner) {
     const status = b.status;
     const sc = b.wilting ? WILT : status.startsWith('working') ? GREEN : status === 'needs you' ? PINK : status.startsWith('resting') ? 0x79c0ff : MUTED;
     cv.rect(x, (y + PH - 1) * 2, PW, 2, SOIL_DK);
-    const left = b.wilting ? ` wilting · ${b.wilting} days quiet` : ` ${b.agent || '?'} · ${status}`;
     const right = b.fruit && !b.wilting ? `${b.fruit} ripe ` : ''; // a wilting bed's fruit is rotting
+    // the latest agent with its status, then the others that worked here: by name if they fit, else a count
+    const base = ` ${b.agent || '?'} · ${status}`, others = (b.agents || []).filter(a => a !== b.agent);
+    const names = others.map(a => ` +${a}`).join(''), room = PW - right.length;
+    const left = b.wilting ? ` wilting · ${b.wilting} days quiet`
+      : !others.length || (base + names).length <= room ? base + names : `${base} +${others.length} more`;
     cv.text(x, y + PH - 1, left.slice(0, PW - right.length).padEnd(PW - right.length) + right, sc, SOIL_DK);
   });
   // footer
   cv.rect(0, (H - 1) * 2, W, 2, HUD_BG);
   cv.text(0, H - 1, fitKeys(W - 1, GARDEN_KEYS(pg, pages)), MUTED, HUD_BG);
-  const offer = !banner && view.longTurn ? `${view.longTurn.agent} is on a long turn (${fmtDurShort(view.longTurn.ms)}): press b to play` : null;
+  const lt = view.longTurn, many = lt && lt.agents.length > 1;
+  const offer = !banner && lt ? `${lt.agents.join(' + ')} ${many ? 'are on long turns' : 'is on a long turn'} (${fmtDurShort(lt.ms)}): press b to play` : null;
   const line = banner || offer || view.harvest || view.update;
   if (line) cv.textC(top - 1, ` ${line} `, 0x0d1117, GOLD);
 }

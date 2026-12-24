@@ -260,6 +260,7 @@ test('codex: tool calls and replies are busy ticks', () => {
 
 // ── save v3: the heatmap is filled once from the history earlier versions already read ──
 const { localDay } = await import('../src/living.mjs');
+const { agentsOf, applyEvents } = await import('../src/world.mjs');
 test('backfill: days already read before the upgrade fill the heatmap once; beds and positions stay as they are', () => {
   const P = P4(), now = Date.now(), D = 864e5;
   for (const [ago, n] of [[3, 2], [1, 1]]) for (let i = 0; i < n; i++) appendEvent(P.events, { t: now - ago * D + i, agent: 'aider', project: 'm', kind: 'edit' });
@@ -303,4 +304,22 @@ test('countHistory counts only the history window before the time it is given', 
   const now = Date.parse('2026-12-24T12:00:00Z'), D = 864e5, s = freshSave();
   countHistory(s, [{ t: now - 40 * D, agent: 'aider', project: 'm', kind: 'edit' }, { t: now - 2 * D, agent: 'aider', project: 'm', kind: 'edit' }], now);
   assert.deepEqual(Object.values(s.days), [1]);
+});
+
+test('backfill: the agents that worked in each bed before the upgrade are filled in once, beds untouched otherwise', () => {
+  const P = P4(), now = Date.now();
+  appendEvent(P.events, { t: now - 3e5, agent: 'aider', project: 'm', kind: 'edit' });
+  appendEvent(P.events, { t: now - 2e5, agent: 'opencode', project: 'm', kind: 'edit' });
+  appendEvent(P.events, { t: now - 1e5, agent: 'aider', project: 'gone', kind: 'edit' });
+  const save = freshSave();
+  applyEvents(save, scanAll(save, P, new Map()));
+  for (const b of Object.values(save.beds)) delete b.agents; // as an older version left them
+  delete save.beds.gone;
+  const before = JSON.stringify(save.beds.m.plants);
+  save.backfillAgents = true;
+  scanAll(save, P, new Map());
+  assert.deepEqual(agentsOf(save.beds.m), ['opencode', 'aider']);
+  assert.equal(save.beds.gone, undefined, 'no bed is made');
+  assert.equal(JSON.stringify(save.beds.m.plants), before);
+  assert.equal(save.backfillAgents, undefined);
 });

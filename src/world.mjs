@@ -17,6 +17,19 @@ function bed(save, name) {
   if (Object.hasOwn(save.beds, name)) return save.beds[name];
   return setOwn(save.beds, name, { plants: [], seeds: 0, water: 0, sun: 0, compost: 0, blooms: 0, agent: '', lastT: 0, lastKind: '', lastDay: '', pests: 0, slots: MAX_PLANTS });
 }
+// Records that `agent` worked in bed `b` at `t` (every agent is kept, not only the latest).
+export function noteAgent(b, agent, t) {
+  if (!b.agents) b.agents = {};
+  if (!Object.hasOwn(b.agents, agent) || b.agents[agent] < t) setOwn(b.agents, agent, t);
+}
+// The agents that worked in a bed, the most recent first (a bed from before 0.7.1 knows only its latest).
+export const agentsOf = b => b.agents && Object.keys(b.agents).length
+  ? Object.keys(b.agents).sort((x, y) => b.agents[y] - b.agents[x]) : b.agent ? [b.agent] : [];
+// The bed of each event's project: the agents that worked there, nothing else (a one-time pass over history).
+export function noteAgents(save, events) {
+  for (const e of events) if (e.agent && Object.hasOwn(save.beds, e.project)) noteAgent(save.beds[e.project], e.agent, e.t);
+}
+
 // Within the hourly caps (counts it). `caps` is the save's, or a scratch one for a second pass.
 function capOk({ caps }, e) {
   if (!CAPS[e.kind]) return true;
@@ -53,6 +66,7 @@ export function applyEvents(save, events, now = Date.now()) {
     if (CAPS[e.kind] && save.dayDone) stepDays(save, e.t);
     const b = bed(save, e.project);
     touched.add(e.project);
+    noteAgent(b, e.agent, e.t);
     // busy: a step inside a turn (reading, thinking, any tool). Only keeps the turn live; grows nothing, and
     // can't reopen a finished turn (lastKind is left alone).
     if (e.kind === 'busy') { if (e.t > b.lastT) b.lastT = e.t; continue; }
@@ -179,9 +193,9 @@ export function statusLine(save, now, demoAt, { play = null } = {}) {
   const cu = save.usage.codex;
   if (cu && cu.resetsAt > now) s += ` · codex ${Math.round(cu.pct)}%`;
   const lts = night ? [] : longTurns(save, now, play ? 0 : undefined), lt = lts[0];
-  const who = lt && [...new Set(lts.map(t => t.agent))].join(' + ');
+  const names = [...new Set(lts.map(t => t.agent))], who = names.join(' + ');
   if (!play) return lt ? `${s} · ${who} working ${fmtDur(lt.ms)}: play while you wait` : s;
   const link = play(lt ? '▶ Play in the meantime' : '▶ Play');
-  if (lt) s += ` · ${who} ${lts.length > 1 ? 'are' : 'is'} working ${fmtDur(lt.ms)}`;
+  if (lt) s += ` · ${who} ${names.length > 1 ? 'are' : 'is'} working ${fmtDur(lt.ms)}`;
   return link ? `${s} · ${link}` : s;
 }

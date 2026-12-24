@@ -56,7 +56,8 @@ export function removeHooks(P) {
   return plan;
 }
 
-export const hooksStatus = adaptersStatus;
+// Installed hooks an install would change are out of date (written by an older bugpatch, or a moved one).
+export const hooksStatus = (P, opts) => adaptersStatus(P, new Set(planInstall(P, opts).changes.map(c => c.file)));
 
 // Minimal line diff (LCS) for the preview.
 export function diff(a, b) {

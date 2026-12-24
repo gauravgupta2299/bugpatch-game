@@ -42,7 +42,7 @@ export function startWeb({ P, save, cfg, port = DEFAULT_PORT, open = true, termP
     const now = Date.now(), v = gardenView(save, now, { south: isSouth(cfg) });
     return {
       type: 'status', now, nectar: save.nectar, termApp, night: v.night, usage: v.usage,
-      beds: v.beds.slice(0, 8).map(b => ({ name: b.name, agent: b.agent, status: b.status, fruit: b.fruit, wilting: b.wilting, pests: b.pests })),
+      beds: v.beds.slice(0, 8).map(b => ({ name: b.name, agent: b.agent, agents: b.agents, status: b.status, fruit: b.fruit, wilting: b.wilting, pests: b.pests })),
       heatmap: v.heatmap, streak: v.streak, season: v.season,
     };
   };

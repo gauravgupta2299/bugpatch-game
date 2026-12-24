@@ -4,7 +4,7 @@ import { startRun, colourOf, checkAchievements, recordDaily, runStats, trophies,
 import { RIPE } from './game/art.mjs';
 import { streakMult, streakOf, localDay, slotsOf, heatmap, idleDays, isWilting, isInfested } from './living.mjs';
 import { seasonOf } from './game/season.mjs';
-import { activeNight, bedsByRecency, bedStatus, longTurn, plantCounts, harvestNectar } from './world.mjs';
+import { activeNight, bedsByRecency, bedStatus, longTurns, plantCounts, harvestNectar, agentsOf } from './world.mjs';
 
 // The beds a run can fly over (those with plants): the most infested first (its pests are waiting to be
 // caught), then the most recently active.
@@ -63,16 +63,21 @@ const harvestHint = (save, now) => {
 };
 
 // What the garden screen needs, and nothing else (also sent to the browser).
+// Every agent on a long turn (longest first) and the longest time, or null.
+function longTurnView(save, now) {
+  const lts = longTurns(save, now);
+  return lts.length ? { agents: [...new Set(lts.map(t => t.agent))], ms: lts[0].ms } : null;
+}
 export function gardenView(save, now, { demoAt = null, lookedIn = '', ascii = false, update = null, south = false } = {}) {
   const totals = { seeds: 0, water: 0, sun: 0, compost: 0 }, today = localDay(now);
   const beds = bedsByRecency(save).map(([name, b]) => {
     totals.seeds += b.seeds; totals.water += b.water; totals.sun += b.sun; totals.compost += b.compost;
     return {
-      name, agent: b.agent, status: bedStatus(b, save, now), plants: plantView(b), fruit: b.plants.filter(p => p.g >= RIPE).length,
+      name, agent: b.agent, agents: agentsOf(b), status: bedStatus(b, save, now), plants: plantView(b), fruit: b.plants.filter(p => p.g >= RIPE).length,
       wilting: isWilting(save, b, today) ? idleDays(save, b, today) : 0, pests: b.pests || 0, slots: slotsOf(b),
     };
   });
   const usage = save.usage.codex && save.usage.codex.resetsAt > now ? save.usage.codex : null;
-  return { beds, totals, nectar: save.nectar, night: activeNight(save, now, demoAt), usage, lookedIn, ascii, update, harvest: harvestHint(save, now), longTurn: longTurn(save, now), trophies: trophies(save),
+  return { beds, totals, nectar: save.nectar, night: activeNight(save, now, demoAt), usage, lookedIn, ascii, update, harvest: harvestHint(save, now), longTurn: longTurnView(save, now), trophies: trophies(save),
     heatmap: heatmap(save, today), streak: { n: streakOf(save, today), mult: streakMult(save, today), dew: save.dew }, season: seasonOf(now, south) };
 }

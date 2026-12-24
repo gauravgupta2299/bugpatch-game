@@ -2,6 +2,11 @@
 
 ## Unreleased
 
+- **Antigravity's file edits now grow the garden.** Its hook listened for Gemini CLI's tool names (`write_file`, `edit_file`); Antigravity calls them `write_to_file`, `replace_file_content` and `multi_replace_file_content`. Run `bugpatch hooks install` (or `bugpatch setup`) once to update the hook.
+- **Every agent shows in the garden.** A bed lists the latest agent and its status, then the others that worked there (`claude · working… +codex`), in the terminal and the browser panel. Existing beds fill in their agents from the history bugpatch already read.
+- The long-turn offer names every busy agent ("claude + antigravity are on long turns"), and the statusline no longer says "claude are working" when one agent is busy in two projects.
+- `bugpatch doctor` and `hooks status` say when installed hooks are out of date (written by an older bugpatch).
+
 ## 0.7.0 (2026-12-24)
 
 - **Background music** (off by default): six original 8-bit loops, one per mood. The garden has a calm tune, and each run area plays its own track. It stops while paused and at game over. Toggle it with `M` (shift+m), next to `m` for the effects, or use `bugpatch config music on`, or the "music" box in the browser. Works on macOS, Linux and Windows through the same players as the sound effects (seamless loops in the browser and on Windows).
