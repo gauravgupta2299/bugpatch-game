@@ -16,7 +16,7 @@ usage:
   bugpatch greet           "your garden grew…" line for an agent's session start [--json]
   bugpatch doctor          what bugpatch detected about your setup
   bugpatch upgrade         install the newest version (npm, Homebrew or apt)
-  bugpatch config [k v]    sound|bell|autoFocus|reduceMotion|colorblind|updateCheck|playLink on|off · ui terminal|web
+  bugpatch config [k v]    sound|bell|autoFocus|reduceMotion|colorblind|updateCheck|playLink on|off · ui terminal|web · hemisphere north|south
   bugpatch snapshot        print one frame (--screen=garden|night|select|play|over|shop|record --size=WxH)
   bugpatch help [command]  more about one command (also: bugpatch <command> --help)
 
@@ -165,6 +165,7 @@ keys:
   playLink on|off      the Claude Code statusline shows a "▶ Play" link (Cmd/Ctrl+click), "Play in the meantime" while your agent works:
                        it opens the browser game, from a local server that stops itself after 20 idle minutes
   ui terminal|web    what plain "bugpatch" opens
+  hemisphere north|south  which way the garden's seasons run (south: December is summer)
 
 examples:
   bugpatch config

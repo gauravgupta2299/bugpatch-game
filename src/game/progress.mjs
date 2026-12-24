@@ -23,6 +23,8 @@ export const ACHIEVEMENTS = [
   { id: 'harvest', name: 'Green thumb', desc: 'harvest 10 fruit', ok: s => (s.totals || {}).harvested >= 10 },
   { id: 'daily', name: 'Daily flyer', desc: 'finish a daily run', ok: (s, r) => r && !!r.daily },
   { id: 'colour', name: 'New look', desc: 'unlock a guardian colour', ok: s => Object.values(s.skins || {}).some(k => k.owned.length > 1) },
+  { id: 'evergreen', name: 'Evergreen', desc: 'a 30-day streak of agent work', ok: s => (s.record || {}).bestStreak >= 30 },
+  { id: 'aphids', name: 'Aphid hunter', desc: 'catch 25 aphids from your beds', ok: s => (s.record || {}).pestsCaught >= 25 },
 ];
 
 export function checkAchievements(save, run) {

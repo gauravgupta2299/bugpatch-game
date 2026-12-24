@@ -410,3 +410,20 @@ test('the record dates a bed from before the upgrade by when it was last touched
   s.beds.old = { plants: [], seeds: 0, water: 0, sun: 0, compost: 0, blooms: 3, agent: 'claude', lastT: at('2026-12-17'), lastKind: '' };
   assert.equal(L.recordView(s, at('2026-12-24')).beds[0].last, '2026-12-17');
 });
+
+// ── Task 10: the statusline and trophies ──
+test('the statusline shows the streak as 🔥 n, and nothing without one', async () => {
+  const { statusLine } = await import('../src/world.mjs');
+  const s = freshSave(), today = L.localDay(Date.now());
+  assert.doesNotMatch(statusLine(s, Date.now()), /🔥/);
+  activeOn(s, ...run(L.dayAdd(today, -8), 9));
+  assert.match(statusLine(s, Date.now()), /^🌱 bugpatch · 🔥 9 · \d+ blooms/);
+});
+
+test('trophies for a 30-day streak and for catching 25 aphids', async () => {
+  const { checkAchievements } = await import('../src/game/progress.mjs');
+  const s = freshSave();
+  assert.deepEqual(checkAchievements(s, null).map(a => a.id), []);
+  s.record.bestStreak = 30; s.record.pestsCaught = 25;
+  assert.deepEqual(checkAchievements(s, null).map(a => a.id).sort(), ['aphids', 'evergreen']);
+});

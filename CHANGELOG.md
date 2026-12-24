@@ -2,6 +2,16 @@
 
 ## Unreleased
 
+- **A living garden.** The garden now keeps a GitHub-style **activity heatmap** (16 weeks) and a **🔥 streak** of days with agent work; the streak multiplies growth and nectar, up to ×2 at 30 days. Only your agent's work counts: playing never fills in a day.
+- **Dew drops** save a streak through a missed day: earned every 7 streak days, or bought for 40 nectar.
+- Quiet beds **wilt** after 2 days (half a stage a day, ripe fruit rots) and get **pests** after 5. Working there again, passing tests, and catching **aphids** in a run over that bed bring them back. A bed bare for 30 days moves to your record.
+- **Seasons** follow the calendar (`bugpatch config hemisphere south` flips them): petals, leaves or snow over the garden and your run's first area, and faster growth in spring, slower in winter.
+- **Nectar shop** (`$` in the garden, the side panel in the browser): revive a bed, a 6th and 7th plant slot, three new flowers, dew drops.
+- **Pressed flowers:** a permanent record of your best streak, active days, blooms, harvests, pests caught and every bed you have grown (`t`, then `tab`).
+- Runs fly over the bed with the most pests; `b` on the guardian screen picks another. Two new trophies: *Evergreen* and *Aphid hunter*. The statusline shows your streak.
+- Upgrading starts the clock fresh (nothing wilts from older history) and fills the heatmap from the history bugpatch already read.
+- The man page no longer says bugpatch never uses the network (it checks for updates daily, which you can turn off).
+
 ## 0.5.0 (2026-12-24)
 
 - Antigravity gets the ▶ Play statusline: `bugpatch setup` adds bugpatch's line below Antigravity's own (it never replaces one you set up).

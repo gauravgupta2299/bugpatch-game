@@ -2,7 +2,7 @@
 import { MAX_PLANTS, BLOOM, RIPE } from './game/art.mjs';
 import { fmtDur, fmtClock } from './game/text.mjs';
 import { seasonOf, SEASON_GROWTH } from './game/season.mjs';
-import { markActive, markDay, streakMult, localDay, setOwn, isInfested, isWilting, stepDays, slotsOf, ownedVarieties } from './living.mjs';
+import { markActive, markDay, streakOf, streakMult, localDay, setOwn, isInfested, isWilting, stepDays, slotsOf, ownedVarieties } from './living.mjs';
 
 export { MAX_PLANTS, fmtDur, fmtClock };
 export const CAPS = { prompt: 10, edit: 30, test_pass: 12, test_fail: 12, commit: 6 };
@@ -170,7 +170,8 @@ export const longTurn = (save, now, minMs) => longTurns(save, now, minMs)[0] || 
 export function statusLine(save, now, demoAt, { play = null } = {}) {
   const night = activeNight(save, now, demoAt);
   const { fruit } = plantCounts(save);
-  let s = `🌱 bugpatch · ${totalBlooms(save)} blooms · ${fruit} ripe fruit · ${save.nectar} nectar`;
+  const streak = streakOf(save, localDay(now)); // the living garden's pull: shown once there is one
+  let s = `🌱 bugpatch · ${streak ? `🔥 ${streak} · ` : ''}${totalBlooms(save)} blooms · ${fruit} ripe fruit · ${save.nectar} nectar`;
   if (night) s += ` · 🌙 dawn ${fmtClock(night.until)} (${fmtDur(night.until - now)})`;
   const cu = save.usage.codex;
   if (cu && cu.resetsAt > now) s += ` · codex ${Math.round(cu.pct)}%`;

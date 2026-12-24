@@ -17,8 +17,17 @@ side\-scroller.
 The run pauses when your agent finishes or needs input.
 When you hit a usage limit, night falls with a countdown to the reset.
 .PP
+The garden keeps an activity heatmap and a streak of days with agent work.
+Beds left quiet wilt after two days and get pests after five; working there
+again, passing tests and catching aphids in a run bring them back.
+Nectar from runs and harvests buys revives, extra plant slots, new flowers and
+dew drops (streak freezes) in the shop.
+.PP
 It runs in any terminal (also over SSH and in tmux, screen or Zellij) or in a
-browser, has no dependencies and never uses the network.
+browser and has no dependencies. Its only network use is a daily check for a
+newer version, which
+.B config updateCheck off
+turns off.
 .SH COMMANDS
 .TP
 .B bugpatch
@@ -115,7 +124,10 @@ Show or change settings:
 (a clickable "play" link in the Claude Code statusline while your agent works)
 .RB ( on | off ),
 .B ui
-.RB ( terminal | web ).
+.RB ( terminal | web ),
+.B hemisphere
+.RB ( north | south ;
+which way the garden's seasons run).
 .TP
 .B snapshot
 Print one frame and exit.
@@ -160,6 +172,10 @@ Garden
 play,
 .B h
 harvest,
+.B $
+nectar shop,
+.B t
+trophies and record,
 .B Tab
 more beds,
 .B n
