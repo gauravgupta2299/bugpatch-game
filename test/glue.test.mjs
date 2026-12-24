@@ -2,7 +2,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { freshSave } from '../src/store.mjs';
 import { applyEvents } from '../src/world.mjs';
-import { gameFor, finishGame, gardenView } from '../src/glue.mjs';
+import { gameFor, finishGame, gardenView, targetPlants } from '../src/glue.mjs';
 
 const T0 = Date.parse('2026-12-16T10:00:00Z');
 const seeded = () => { const s = freshSave(); applyEvents(s, [{ t: T0, agent: 'claude', project: 'proj', kind: 'prompt' }, { t: T0 + 1, agent: 'claude', project: 'proj', kind: 'commit' }]); return s; };
@@ -29,4 +29,14 @@ test('gardenView summarises beds without leaking the save', () => {
   assert.deepEqual(Object.keys(v.totals).sort(), ['compost', 'seeds', 'sun', 'water']);
   assert.equal(v.night, null);
   assert.ok(gardenView(s, T0, { demoAt: T0 }).night);
+});
+
+test('a bed with bought slots shows all its plants', () => {
+  const s = freshSave();
+  applyEvents(s, Array.from({ length: 7 }, (_, i) => ({ t: Date.now() + i, agent: 'claude', project: 'p', kind: 'prompt' })));
+  assert.equal(gardenView(s, Date.now()).beds[0].plants.length, 5);
+  s.beds.p.slots = 7;
+  applyEvents(s, [0, 1].map(i => ({ t: Date.now() + 3600e3 + i, agent: 'claude', project: 'p', kind: 'prompt' })));
+  assert.equal(gardenView(s, Date.now()).beds[0].plants.length, 7);
+  assert.equal(targetPlants(s).length, 7);
 });

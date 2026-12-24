@@ -1,8 +1,8 @@
 // The garden simulation: pure functions over the save. No I/O.
-import { MAX_PLANTS, BLOOM, RIPE, VARIETIES } from './game/art.mjs';
+import { MAX_PLANTS, BLOOM, RIPE } from './game/art.mjs';
 import { fmtDur, fmtClock } from './game/text.mjs';
 import { seasonOf, SEASON_GROWTH } from './game/season.mjs';
-import { markActive, streakMult, localDay, setOwn, isInfested, isWilting, stepDays } from './living.mjs';
+import { markActive, streakMult, localDay, setOwn, isInfested, isWilting, stepDays, slotsOf, ownedVarieties } from './living.mjs';
 
 export { MAX_PLANTS, fmtDur, fmtClock };
 export const CAPS = { prompt: 10, edit: 30, test_pass: 12, test_fail: 12, commit: 6 };
@@ -23,12 +23,12 @@ function capOk(save, e) {
   save.caps[k] = (save.caps[k] || 0) + 1;
   return save.caps[k] <= CAPS[e.kind];
 }
-const variety = (b, name, i) => (name.length * 7 + i * 3 + b.blooms) % VARIETIES.length;
-function plant(b, name) { b.plants.push({ g: 0, v: variety(b, name, b.plants.length) }); }
+const variety = (save, b, name, i) => { const own = ownedVarieties(save); return own[(name.length * 7 + i * 3 + b.blooms) % own.length]; };
+function plant(save, b, name) { b.plants.push({ g: 0, v: variety(save, b, name, b.plants.length) }); }
 
 // A recount (see SAVE_VERSION in store.mjs) re-reads history for the counters only.
 function count(b, kind) {
-  if (kind === 'prompt' && b.plants.length >= MAX_PLANTS) b.seeds++;
+  if (kind === 'prompt' && b.plants.length >= slotsOf(b)) b.seeds++;
   else if (kind === 'edit') b.water++;
   else if (kind === 'test_pass') b.sun++;
   else if (kind === 'test_fail') b.compost++;
@@ -56,7 +56,7 @@ export function applyEvents(save, events, now = Date.now()) {
     const grow = (p, by) => { if (!isInfested(b, ps.indexOf(p))) p.g = Math.min(RIPE, p.g + by * streakMult(save, localDay(e.t))); };
     const pick = () => (ps.length ? ps[(b.water + b.sun + b.compost) % ps.length] : null);
     switch (e.kind) {
-      case 'prompt': if (ps.length < MAX_PLANTS) plant(b, e.project); else b.seeds++; break;
+      case 'prompt': if (ps.length < slotsOf(b)) plant(save, b, e.project); else b.seeds++; break;
       case 'edit': { b.water++; const p = pick(); if (p) grow(p, 0.25); break; }
       case 'test_pass': b.sun++; for (const p of ps) grow(p, 0.3); break;
       case 'test_fail': { b.compost++; const p = pick(); if (p) grow(p, 0.08); break; }
@@ -112,8 +112,8 @@ export function harvest(save, now = Date.now()) {
   let n = 0;
   for (const [name, b] of Object.entries(save.beds)) b.plants.forEach((p, i) => {
     if (p.g < RIPE) return;
-    n++;
-    if (b.seeds > 0) { b.seeds--; b.plants[i] = { g: 0, v: variety(b, name, i + n) }; } else p.g = BLOOM - 1;
+    n++; b.harvested = (b.harvested || 0) + 1;
+    if (b.seeds > 0) { b.seeds--; b.plants[i] = { g: 0, v: variety(save, b, name, i + n) }; } else p.g = BLOOM - 1;
   });
   save.nectar += Math.floor(n * NECTAR_PER_FRUIT * streakMult(save, localDay(now))); save.totals.harvested += n;
   return n;

@@ -268,3 +268,111 @@ test('a bare bed quiet for FALLOW_DAYS leaves the garden for the record', () => 
   assert.equal(s.record.beds.p.blooms, 7);
   assert.equal(s.record.beds.p.last, '2026-11-01');
 });
+
+// ── Task 5: the nectar shop and the record ──
+const { harvest } = await import('../src/world.mjs');
+const { VARIETIES } = await import('../src/game/art.mjs');
+const offer = (s, id, bed = 'p', now = at('2026-12-24')) => L.shopOffers(s, bed, now).find(o => o.id === id);
+const rich = s => { s.nectar = 10000; return s; };
+
+test('revive brings wilted plants back, bare ones too, clears pests, costs REVIVE a plant and restarts the grace', () => {
+  const s = rich(garden('2026-12-01', [RIPE, 3, 0.5]));
+  stepTo(s, '2026-12-08'); // idle 3..6: the 0.5 sprout went bare, pests came
+  assert.equal(s.beds.p.plants.length, 2);
+  assert.ok(s.beds.p.pests > 0);
+  const o = offer(s, 'revive', 'p', at('2026-12-08'));
+  assert.equal(o.cost, 3 * L.REVIVE);
+  assert.ok(o.ok);
+  L.buy(s, 'revive', 'p', at('2026-12-08'));
+  assert.deepEqual(stages(s), [RIPE, 3, 0.5]);
+  assert.equal(s.beds.p.pests, 0);
+  assert.equal(s.nectar, 10000 - 3 * L.REVIVE);
+  stepTo(s, '2026-12-10'); // two quiet days after the revive: grace again
+  assert.deepEqual(stages(s), [RIPE, 3, 0.5]);
+});
+
+test('revive is not offered for a healthy bed, and buying it anyway changes nothing', () => {
+  const s = rich(garden('2026-12-23', [2]));
+  assert.equal(offer(s, 'revive').ok, false);
+  const before = JSON.stringify(s);
+  assert.match(L.buy(s, 'revive', 'p', at('2026-12-24')), /healthy|nothing/i);
+  assert.equal(JSON.stringify(s), before);
+});
+
+test('a 6th slot costs 150 and a 7th 300; then no more, and a 6th plant can grow', () => {
+  const s = rich(garden('2026-12-23', [1, 1, 1, 1, 1]));
+  assert.equal(offer(s, 'slot').cost, L.SLOT_COSTS[0]);
+  L.buy(s, 'slot', 'p', at('2026-12-24'));
+  assert.equal(L.slotsOf(s.beds.p), MAX_PLANTS + 1);
+  assert.equal(offer(s, 'slot').cost, L.SLOT_COSTS[1]);
+  L.buy(s, 'slot', 'p', at('2026-12-24'));
+  assert.equal(L.slotsOf(s.beds.p), L.MAX_SLOTS);
+  assert.equal(offer(s, 'slot').ok, false);
+  assert.equal(s.nectar, 10000 - L.SLOT_COSTS[0] - L.SLOT_COSTS[1]);
+  applyEvents(s, [ev('2026-12-24', 'prompt'), ev('2026-12-24', 'prompt'), ev('2026-12-24', 'prompt')]);
+  assert.equal(s.beds.p.plants.length, L.MAX_SLOTS);
+  assert.equal(s.beds.p.seeds, 1);
+});
+
+test('a variety unlocks the next shop flower, and new sprouts can be one', () => {
+  const s = rich(freshSave());
+  const shopKinds = VARIETIES.map((v, i) => (v.shop ? i : -1)).filter(i => i >= 0);
+  assert.ok(shopKinds.length >= 1);
+  for (let i = 0; i < 40; i++) applyEvents(s, [ev('2026-12-24', 'prompt', { project: `a${i}` })]);
+  assert.ok(Object.values(s.beds).every(b => !VARIETIES[b.plants[0].v].shop), 'not before you own one');
+  L.buy(s, 'variety', 'p', at('2026-12-24'));
+  assert.deepEqual(s.varieties, [shopKinds[0]]);
+  for (let i = 0; i < 40; i++) applyEvents(s, [ev('2026-12-24', 'prompt', { project: `b${i}` })]);
+  assert.ok(Object.entries(s.beds).some(([n, b]) => n.startsWith('b') && b.plants[0].v === shopKinds[0]));
+  for (const _ of shopKinds) L.buy(s, 'variety', 'p', at('2026-12-24'));
+  assert.equal(offer(s, 'variety').ok, false, 'all owned');
+});
+
+test('a dew drop costs DEW_COST, up to DEW_MAX', () => {
+  const s = rich(freshSave());
+  for (let i = 0; i < L.DEW_MAX + 1; i++) L.buy(s, 'dew', 'p', at('2026-12-24'));
+  assert.equal(s.dew, L.DEW_MAX);
+  assert.equal(s.nectar, 10000 - L.DEW_MAX * L.DEW_COST);
+});
+
+test('without enough nectar nothing is bought and the shop says why', () => {
+  const s = freshSave();
+  s.nectar = L.DEW_COST - 1;
+  const o = offer(s, 'dew');
+  assert.equal(o.ok, false);
+  assert.match(o.why, /nectar/);
+  L.buy(s, 'dew', 'p', at('2026-12-24'));
+  assert.equal(s.dew, 0);
+  assert.equal(s.nectar, L.DEW_COST - 1);
+});
+
+test('the record only grows: harvests, fallow beds and purchases never take from it', () => {
+  const s = rich(garden('2026-11-01', [RIPE, RIPE]));
+  s.beds.p.blooms = 4;
+  const seen = [];
+  const snap = () => { const r = L.recordView(s, at('2026-12-24')); seen.push(r); return r; };
+  snap();
+  harvest(s, at('2026-11-01'));
+  snap();
+  L.buy(s, 'dew', 'p', at('2026-11-02'));
+  stepTo(s, '2026-12-24'); // wilts bare, then fallow
+  assert.equal(s.beds.p, undefined);
+  const last = snap();
+  for (const k of ['harvested', 'blooms', 'activeDays', 'bestStreak']) {
+    assert.ok(seen.every((r, i) => i === 0 || r[k] >= seen[i - 1][k]), k);
+  }
+  assert.equal(last.harvested, 2);
+  assert.equal(last.blooms, 4);
+  assert.equal(last.beds[0].name, 'p');
+  assert.equal(last.beds[0].harvested, 2);
+});
+
+test('the record keeps a project called __proto__ like any other', () => {
+  const s = garden('2026-11-01', []);
+  s.beds = {}; applyEvents(s, [ev('2026-11-01', 'commit', { project: '__proto__' })]);
+  s.beds.__proto__.plants = [];
+  stepTo(s, '2026-12-24');
+  assert.equal(Object.hasOwn(s.record.beds, '__proto__'), true);
+  assert.equal(L.recordView(s, at('2026-12-24')).beds[0].name, '__proto__');
+  assert.equal(Object.getPrototypeOf(s.record.beds), Object.prototype);
+});

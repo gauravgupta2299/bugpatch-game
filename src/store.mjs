@@ -8,7 +8,8 @@ export function freshSave() {
     totals: { caught: 0, harvested: 0 }, bests: {}, lastChar: 0, hintedHooks: false,
     days: {}, // the activity heatmap: counted agent events per local day (src/living.mjs)
     frozen: [], dew: 0, // days a dew drop kept the streak alive, and the drops held
-    record: { bestStreak: 0, beds: {} }, // the permanent record: only ever grows
+    record: { bestStreak: 0, olderDays: 0, pestsCaught: 0, beds: {} }, // the permanent record: only ever grows
+    varieties: [], // flower varieties bought (indexes into VARIETIES)
   };
 }
 

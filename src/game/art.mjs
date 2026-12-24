@@ -6,6 +6,10 @@ export const VARIETIES = [
   { P: 0xf0f6fc, Y: 0xffcc00, F: 0xffd33d, name: 'daisy' },
   { P: 0xa371f7, Y: 0xffe08a, F: 0x6e40c9, name: 'violet' },
   { P: 0xff9f1c, Y: 0xd35400, F: 0x58a6ff, name: 'marigold' },
+  // Bought with nectar (src/living.mjs SHOP), in this order.
+  { P: 0xff4d8d, Y: 0xfff0a0, F: 0xc9184a, name: 'tulip', shop: true },
+  { P: 0x6c8cff, Y: 0xfff3b0, F: 0x3a4fcd, name: 'bluebell', shop: true },
+  { P: 0xffc300, Y: 0x6b3e1f, F: 0xff8c00, name: 'sunflower', shop: true },
 ];
 export const BASE = {
   G: [0x2ea043, '|'], L: [0x56d364, '*'], B: [0x8a5a2b, '.'], K: [0x161b22, 'm'], R: [0xe5534b, 'm'], W: [0xf0f6fc, '\''],

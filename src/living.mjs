@@ -3,7 +3,7 @@
 // ('YYYY-MM-DD'), computed from timestamps, so sleep, restarts and several open windows can't skew it.
 // Design: docs/superpowers/specs/2026-12-24-living-garden-design.md
 
-import { MAX_PLANTS, RIPE } from './game/art.mjs';
+import { MAX_PLANTS, RIPE, VARIETIES } from './game/art.mjs';
 
 export const DAYS_KEPT = 371; // 53 weeks of daily counts
 export const HEATMAP_WEEKS = 16;
@@ -13,6 +13,11 @@ export const GRACE_DAYS = 2; // quiet days a bed takes without any change
 export const WILT_PER_DAY = 0.5; // stages lost per quiet day after the grace (twice that with a pest)
 export const PEST_AFTER = 5; // quiet days before the first pest; then one more a day
 export const FALLOW_DAYS = 30; // a bare bed quiet this long moves to the record
+// Nectar prices.
+export const REVIVE = 15; // per plant
+export const SLOT_COSTS = [150, 300]; // the 6th and 7th plant slot of a bed
+export const MAX_SLOTS = MAX_PLANTS + SLOT_COSTS.length;
+export const VARIETY_COST = 100, DEW_COST = 40;
 
 // Sets an own property, so a project named "__proto__" or "constructor" is a key like any other.
 export function setOwn(obj, key, value) {
@@ -37,9 +42,10 @@ export function markActive(save, bed, t) {
   const day = localDay(t), isNew = !save.days[day];
   save.days[day] = (save.days[day] || 0) + 1;
   bed.lastDay = later(bed.lastDay || '', day);
+  bed.firstDay = bed.firstDay && bed.firstDay < day ? bed.firstDay : day;
   if (!isNew) return;
   const oldest = dayAdd(Object.keys(save.days).reduce(later), -(DAYS_KEPT - 1));
-  for (const k of Object.keys(save.days)) if (k < oldest) delete save.days[k];
+  for (const k of Object.keys(save.days)) if (k < oldest) { delete save.days[k]; save.record.olderDays++; }
   save.frozen = save.frozen.filter(d => d >= oldest);
 }
 
@@ -117,9 +123,64 @@ export function stepDays(save, now) {
 }
 
 // ───────────────────────────── the record ─────────────────────────────
-// A bed leaving the garden keeps its place in the record.
+// A bed leaving the garden adds itself to its line in the record (a project can come back and leave again).
 export function foldToRecord(save, name) {
-  const b = save.beds[name], r = Object.hasOwn(save.record.beds, name) ? save.record.beds[name] : setOwn(save.record.beds, name, { blooms: 0 });
-  r.blooms = Math.max(r.blooms, b.blooms || 0);
-  r.last = later(r.last || '', b.lastDay || '');
+  const b = save.beds[name];
+  const r = Object.hasOwn(save.record.beds, name) ? save.record.beds[name] : setOwn(save.record.beds, name, { first: '', last: '', blooms: 0, harvested: 0 });
+  r.blooms += b.blooms || 0; r.harvested += b.harvested || 0;
+  r.first = [r.first, b.firstDay].filter(Boolean).sort()[0] || '';
+  r.last = later(r.last, b.lastDay || '');
+}
+
+// Everything you ever grew: live beds plus the ones that went fallow, merged by name.
+export function recordView(save, now) {
+  const beds = new Map(Object.entries(save.record.beds).map(([name, r]) => [name, { name, ...r }]));
+  for (const [name, b] of Object.entries(save.beds)) {
+    const r = beds.get(name) || { name, first: '', last: '', blooms: 0, harvested: 0 };
+    beds.set(name, { name, first: [r.first, b.firstDay].filter(Boolean).sort()[0] || '', last: later(r.last, b.lastDay || ''), blooms: r.blooms + (b.blooms || 0), harvested: r.harvested + (b.harvested || 0) });
+  }
+  const list = [...beds.values()].sort((a, b) => (b.last > a.last ? 1 : b.last < a.last ? -1 : 0));
+  return {
+    bestStreak: Math.max(save.record.bestStreak, streakOf(save, localDay(now))),
+    activeDays: Object.keys(save.days).length + save.record.olderDays,
+    harvested: save.totals.harvested, pestsCaught: save.record.pestsCaught,
+    blooms: list.reduce((n, b) => n + b.blooms, 0), beds: list,
+  };
+}
+
+// ───────────────────────────── the shop ─────────────────────────────
+// Flower varieties new sprouts can be: the base ones and the ones bought, in VARIETIES order.
+export const ownedVarieties = save => VARIETIES.map((v, i) => i).filter(i => !VARIETIES[i].shop || save.varieties.includes(i));
+const nextVariety = save => VARIETIES.findIndex((v, i) => v.shop && !save.varieties.includes(i));
+// The plants a revive would bring back: the bed's plants when it started wilting, or the ones pests sit on.
+const reviveCount = bed => (bed.wiltFrom ? bed.wiltFrom.length : Math.min(bed.pests || 0, bed.plants.length));
+
+// What the shop offers for the bed you're looking at: each with its price, and why not when you can't.
+export function shopOffers(save, bedName, now) {
+  const bed = Object.hasOwn(save.beds, bedName) ? save.beds[bedName] : null, today = localDay(now);
+  const item = (id, label, cost, why) => ({ id, label, cost, ok: !why && save.nectar >= cost, why: why || (save.nectar < cost ? `needs ${cost} nectar` : '') });
+  const n = bed ? reviveCount(bed) : 0, slots = bed ? slotsOf(bed) : MAX_PLANTS, v = nextVariety(save);
+  return [
+    item('revive', `revive ${bedName}${n ? ` (${n} plant${n > 1 ? 's' : ''})` : ''}`, REVIVE * n,
+      !bed ? 'no bed here' : !n || !(isWilting(save, bed, today) || bed.pests > 0) ? 'this bed is healthy: nothing to revive' : ''),
+    item('slot', `extra plant slot for ${bedName}`, SLOT_COSTS[slots - MAX_PLANTS] || 0, !bed ? 'no bed here' : slots >= MAX_SLOTS ? `${MAX_SLOTS} slots is the most a bed holds` : ''),
+    item('variety', v < 0 ? 'new flower variety' : `new flower: ${VARIETIES[v].name}`, VARIETY_COST, v < 0 ? 'you have every flower' : ''),
+    item('dew', 'dew drop (keeps your streak through a missed day)', DEW_COST, save.dew >= DEW_MAX ? `you hold the most (${DEW_MAX})` : ''),
+  ];
+}
+
+// Buys one item; never takes nectar for nothing. Returns what happened, for the screen.
+export function buy(save, id, bedName, now) {
+  const o = shopOffers(save, bedName, now).find(x => x.id === id);
+  if (!o) return 'nothing to buy';
+  if (!o.ok) return o.why;
+  save.nectar -= o.cost;
+  const bed = save.beds[bedName];
+  if (id === 'revive') {
+    if (bed.wiltFrom) bed.plants = bed.wiltFrom.slice(0, slotsOf(bed)).map(p => ({ ...p }));
+    delete bed.wiltFrom; bed.pests = 0; bed.revivedDay = localDay(now);
+  } else if (id === 'slot') bed.slots = slotsOf(bed) + 1;
+  else if (id === 'variety') save.varieties.push(nextVariety(save));
+  else if (id === 'dew') save.dew++;
+  return `bought: ${o.label}`;
 }
