@@ -103,9 +103,12 @@ test('a browser that does not own the save takes over when the lock frees up', a
     assert.equal(loadSave(P.save).bests.dart, 250);
   } finally { await w.close(); }
 });
-test('the browser page: Esc or q while paused ends the run, other keys resume', () => {
+test('the browser page: q / Q / Esc is handled first, on every screen, paused or not (src/game/keys.mjs)', () => {
   const page = fs.readFileSync(new URL('../src/web/index.html', import.meta.url), 'utf8');
-  assert.match(page, /if \(game\.paused\) \{\s*if \(e\.key === 'Escape' \|\| e\.key === 'q'\) game\.over = true;/);
+  const quit = page.indexOf('if (isQuit(e.key)');
+  assert.ok(quit > 0, 'the page uses isQuit');
+  assert.ok(quit < page.indexOf("if (mode === 'select')") && quit < page.indexOf('if (game.paused)'), 'before any screen-specific key');
+  assert.doesNotMatch(page, /e\.key === 'q'/, 'no second, lowercase-only check left');
 });
 const jreq = async (...a) => JSON.parse((await req(...a)).body);
 test('web: results carry run stats (daily best, trophies); colours can be bought', async () => {

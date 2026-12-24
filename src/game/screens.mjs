@@ -108,7 +108,7 @@ export function drawGameOver(cv, g, now, info, opts = {}) {
   for (const a of info.unlocked || []) lines.push([`trophy: ${a.name}`, GOLD]);
   lines.unshift(info.newBest && Math.floor(now / 400) % 2 ? [`★ NEW BEST for ${g.ch.name}! ★`, 0xffd33d] : [' ', 0]);
   lines.forEach(([s, c], i) => cv.textC(y0 + 7 + i, ` ${s} `, c, 0x161b22));
-  cv.textC(y0 + 8 + lines.length, ' enter play again · c change character · q quit ', 0x0d1117, GOLD);
+  cv.textC(y0 + 8 + lines.length, ' enter play again · c change character · q back ', 0x0d1117, GOLD);
 }
 
 // opts: daily (bool), dailyBest, colours {charId: index}, nextCost (nectar for the next colour, or null), nectar
