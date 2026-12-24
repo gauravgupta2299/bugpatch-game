@@ -23,7 +23,7 @@ Necesitas Node.js 18 o más reciente.
 ```sh
 npx bugpatch          # probarlo sin instalar nada
 npm i -g bugpatch     # instalarlo
-bugpatch setup        # hooks para tus agentes, la statusline de Claude Code y una tecla de tmux
+bugpatch setup        # recomendado para todos los agentes (bugpatch lo ofrece la primera vez): hooks, statusline y una tecla
 ```
 
 ## Usarlo

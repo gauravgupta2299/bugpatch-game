@@ -60,12 +60,20 @@ The repository is served over HTTPS from GitHub Pages but isn't signed yet (`tru
 ## Quick start
 
 1. Open a second terminal pane next to your agent (or run `bugpatch pane` inside tmux / Zellij).
-2. Run `bugpatch`. You'll see one garden bed per project your agents have worked on.
+2. Run `bugpatch`. The first time, it offers to set up your agents: say **yes** (or run `bugpatch setup` any time). Then you'll see one garden bed per project your agents have worked on.
 3. Press `b` to play. When your agent finishes a turn, a card pops up: *"claude finished · my-app"*, with **Enter** to keep playing or **b** to go back to your agent.
    In Claude Code, the statusline always has a **▶ Play** link, and while your agent works it says so: `claude is working 2m 10s · ▶ Play in the meantime`. Cmd+click (Ctrl+click on Windows/Linux) opens the game in your browser, which pauses and brings your terminal back when the agent finishes. Links work in iTerm2, Kitty, WezTerm, Ghostty and most modern terminals; inside tmux or over ssh they may be stripped. Where they can't be clicked (macOS Terminal.app), it shows the command instead: `bugpatch web`. ([What you get with each agent and terminal](#what-you-get-with-each-agent-and-terminal).) To play in the terminal instead, use a key: in tmux, `prefix + B` opens the game beside your agent; in iTerm2, `bugpatch setup` adds a "bugpatch" profile and you bind it to a key once (Settings → Keys → Key Bindings → + → e.g. ⌘⇧B → "Split Vertically with Profile" → bugpatch). Claude Code itself has no shortcut that can start another program. Turn the link off: `bugpatch config playLink off`.
-4. Optional: `bugpatch setup` walks you through connecting your agents: it lists what it found (every Claude Code folder, Codex, Antigravity, Aider, OpenCode), asks for any folder it missed, then asks before each step: live hooks (instant pause), the Claude Code statusline and a key that opens the game beside your agent (tmux, iTerm2). It shows every change first; `bugpatch hooks remove` undoes it.
+### Setup (recommended for every agent)
 
-Works out of the box with **Claude Code** and **Codex** (it reads their session logs). `bugpatch setup` also connects **Antigravity** (Gemini CLI's successor), **Aider** and **OpenCode** through their own hook settings. Any other tool or script can join in with `bugpatch emit` (see [docs/ADAPTERS.md](docs/ADAPTERS.md)).
+`bugpatch setup` lists the agents it found (every Claude Code folder, Codex, Antigravity, Aider, OpenCode), asks for any folder it missed, then asks before each step: live hooks, the statusline and a key that opens the game beside your agent (tmux, iTerm2). It shows every change first, keeps a backup of each file, and `bugpatch hooks remove` undoes it. `bugpatch` offers it once, the first time it runs.
+
+| | Without setup | With setup |
+|---|---|---|
+| **Claude Code**, **Codex** | the garden grows from their session logs, a few seconds behind | the run pauses the moment a turn ends; Claude Code's statusline gets the ▶ Play link |
+| **Antigravity**, **Aider**, **OpenCode** | not seen: they have no logs bugpatch can read | they grow the garden and pause your run; Antigravity's statusline gets the ▶ Play link |
+| **Your terminal** | start the game yourself with `bugpatch` | a key opens it beside your agent (tmux `prefix + B`, an iTerm2 profile) |
+
+Run it again (or `bugpatch hooks install`) after upgrading if `bugpatch doctor` says a hook is out of date. Any other tool or script can join in with `bugpatch emit` (see [docs/ADAPTERS.md](docs/ADAPTERS.md)).
 
 ## Use it with your agent
 
@@ -130,7 +138,7 @@ Everything else (the garden, the game, `bugpatch`, `bugpatch web`) is the same e
 | ▶ Play link inside the agent | ✓ its statusline, redrawn every 5 s | – Codex's status line takes only its own items (custom ones need an experimental MCP provider: on the [to-do list](docs/TODO.md)) | ✓ below Antigravity's own status line, redrawn when the agent's state changes | – no status line | – would need a TUI plugin ([to-do](docs/TODO.md)) |
 | Night when it hits its usage limit | ✓ | ✓ (with % used) | – | – | – |
 
-For Claude Code and Codex the hooks only make things instant; without them bugpatch still sees everything from the logs, a moment later. The ▶ Play link reports every agent: if Codex is working in another tab, Claude Code's statusline says `codex is working · ▶ Play in the meantime`. Run `bugpatch setup` to connect everything you use.
+Every column above assumes `bugpatch setup` has run. Without it, Claude Code and Codex still grow the garden from their logs (a moment later, with no instant pause and no ▶ Play link), and Antigravity, Aider and OpenCode aren't seen at all ([setup](#setup-recommended-for-every-agent)).
 
 **Terminals**
 
@@ -257,7 +265,7 @@ Terminals can't play audio, so bugpatch writes tiny synthesized WAV effects to i
 
 **Music** (off by default): six original 8-bit loops, one per mood. The garden has its own calm tune (a slow night one while your agent is out of tokens), and in a run each area plays its track: bright in the meadow and orchard, wistful at the lily pond, sparse at night and in the desert, bells in the snow, busy on the rooftops. It stops while you're paused and at game over. Turn it on with `M` (shift+m; `m` is the effects), `bugpatch config music on`, or the "music" box in the browser. It plays quieter than the effects, through the same players, so it works with any agent and in any terminal on macOS, Linux and Windows (not over SSH, which has no local audio). Each track is written once to the state folder as a WAV (about 0.6–1.1 MB each). The tunes are original, composed for bugpatch as note text in `src/game/music.mjs`, and Apache-2.0 like the rest of the code.
 
-## Hooks (optional)
+## Hooks
 
 `bugpatch hooks install` adds four Claude Code hooks (prompt, stop, notification and the session-start greeting), chains a Codex `notify` command, and connects Antigravity, Aider and OpenCode through their own hook settings, for each agent it finds ([details](docs/ADAPTERS.md#through-the-agents-own-hooks-bugpatch-hooks-install)). `bugpatch setup` does the same step by step, plus the statusline and a terminal key. It always shows a diff first, writes a timestamped backup next to each file, keeps anything already there (an existing Codex `notify` keeps working), and `bugpatch hooks remove` restores the files exactly. Hooks append one line to bugpatch's own event file and print nothing. Use `--dry-run` to preview, or `--yes` to skip the prompt.
 

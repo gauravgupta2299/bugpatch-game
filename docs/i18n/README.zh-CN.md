@@ -23,7 +23,7 @@
 ```sh
 npx bugpatch          # 直接试玩，不安装
 npm i -g bugpatch     # 安装
-bugpatch setup        # 为智能体添加 hooks、Claude Code 状态栏和 tmux 快捷键
+bugpatch setup        # 建议所有智能体都运行（bugpatch 首次运行时会询问）：hooks、状态栏和快捷键
 ```
 
 ## 使用

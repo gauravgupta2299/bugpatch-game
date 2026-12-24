@@ -27,6 +27,7 @@ async function main() {
       const { loadConfig } = await import('../src/store.mjs');
       const cfg = loadConfig(P.config);
       if (!process.stdout.isTTY || !process.stdin.isTTY) { console.log(await C.status(P)); return 0; }
+      if (!flags.yes) await (await import('../src/hooks/first-run.mjs')).offerSetup(P); // once, the first time
       if (cmd === 'garden' && cfg.ui === 'web' && !flags.terminal) return (await import('../src/web/server.mjs')).runWeb({ P, cfg, flags });
       const { detectCaps } = await import('../src/term/caps.mjs');
       (await import('../src/term/app.mjs')).runApp({ mode: cmd === 'play' ? 'select' : 'garden', P, caps: detectCaps(process.env, flags), cfg, flags });

@@ -10,7 +10,7 @@ import { loadConfig, writeConfig } from '../store.mjs';
 import { onPath } from '../proc.mjs';
 import { planInstall, applyInstall, diff } from './install.mjs';
 
-const askLine = q => new Promise(ok => { const rl = readline.createInterface({ input: process.stdin, output: process.stdout }); rl.question(q, a => { rl.close(); ok(a); }); });
+export const askLine = q => new Promise(ok => { const rl = readline.createInterface({ input: process.stdin, output: process.stdout }); rl.question(q, a => { rl.close(); ok(a); }); });
 const exists = f => { try { fs.statSync(f); return true; } catch { return false; } };
 const hasTmux = P => exists(P.tmux) || exists(P.tmuxXdg) || onPath('tmux');
 const hasIterm = P => exists(path.dirname(path.dirname(P.itermProfile)));

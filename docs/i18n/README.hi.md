@@ -23,7 +23,7 @@ Node.js 18 या उससे नया चाहिए।
 ```sh
 npx bugpatch          # बिना इंस्टॉल किए आज़माएँ
 npm i -g bugpatch     # इंस्टॉल करें
-bugpatch setup        # एजेंट के hooks, Claude Code की statusline और tmux की कुंजी
+bugpatch setup        # हर एजेंट के लिए सुझाया गया (पहली बार bugpatch खुद पूछता है): hooks, statusline और एक कुंजी
 ```
 
 ## इस्तेमाल
