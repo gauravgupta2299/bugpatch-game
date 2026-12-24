@@ -129,3 +129,34 @@ test('token check: wrong, short, long and missing tokens are all refused', async
     assert.equal((await req(w.port, `/state?t=${w.token}`)).status, 200);
   } finally { await w.close(); }
 });
+
+// ── the background server behind the statusline's "play" link ──
+const openEvents = (port, token) => new Promise(ok => {
+  const r = http.request({ host: '127.0.0.1', port, path: `/events?t=${token}`, headers: { host: `127.0.0.1:${port}` } }, res => { res.once('data', () => ok(r)); });
+  r.end();
+});
+const wait = ms => new Promise(r => setTimeout(r, ms));
+
+test('background server: saves the garden only while a page is open, then hands the save back', async () => {
+  const { P } = setup();
+  const w = await startWeb({ P, save: loadSave(P.save), cfg: loadConfig(P.config), port: 0, open: false, ssh: false, writer: false, lockFile: P.lock, retryMs: 30, lazyLock: true, releaseMs: 60 });
+  try {
+    await wait(120);
+    assert.equal(w.writer(), false, 'no page yet: a terminal window can save');
+    assert.equal(fs.existsSync(P.lock), false);
+    const page = await openEvents(w.port, w.token);
+    await wait(120);
+    assert.equal(w.writer(), true, 'a page is open: its results are saved');
+    page.destroy();
+    await wait(250);
+    assert.equal(w.writer(), false, 'page closed: the save is handed back');
+    assert.equal(fs.existsSync(P.lock), false);
+  } finally { await w.close(); }
+});
+
+test('background server: stops by itself after sitting idle', async () => {
+  const { P } = setup();
+  let idle = 0;
+  const w = await startWeb({ P, save: loadSave(P.save), cfg: loadConfig(P.config), port: 0, open: false, ssh: false, writer: false, lockFile: P.lock, retryMs: 30, lazyLock: true, idleMs: 80, onIdle: () => { idle++; } });
+  try { await wait(250); assert.ok(idle >= 1); } finally { await w.close(); }
+});

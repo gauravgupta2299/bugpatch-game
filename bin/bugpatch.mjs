@@ -26,13 +26,13 @@ async function main() {
     case 'garden': case 'play': {
       const { loadConfig } = await import('../src/store.mjs');
       const cfg = loadConfig(P.config);
-      if (!process.stdout.isTTY || !process.stdin.isTTY) { console.log(C.status(P)); return 0; }
+      if (!process.stdout.isTTY || !process.stdin.isTTY) { console.log(await C.status(P)); return 0; }
       if (cmd === 'garden' && cfg.ui === 'web' && !flags.terminal) return (await import('../src/web/server.mjs')).runWeb({ P, cfg, flags });
       const { detectCaps } = await import('../src/term/caps.mjs');
       (await import('../src/term/app.mjs')).runApp({ mode: cmd === 'play' ? 'select' : 'garden', P, caps: detectCaps(process.env, flags), cfg, flags });
       return null; // keeps running
     }
-    case 'status': console.log(C.status(P)); return 0;
+    case 'status': console.log(await C.status(P)); return 0;
     case 'greet': {
       let msg = null; try { msg = C.greet(P); } catch { }
       if (flags.json) process.stdout.write(JSON.stringify(msg ? { systemMessage: msg } : {}) + '\n'); else if (msg) console.log(msg);

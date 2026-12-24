@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- **Play from Claude Code.** While your agent works, the Claude Code statusline shows **▶ play**: Cmd+click (Ctrl+click) opens the game in your browser, served by a local background server that starts on first need, saves the garden only while a page is open, and stops after 20 idle minutes. `bugpatch config playLink off` turns it off.
 - Patch, the mascot, is redrawn: one sprout joined to the head, friendlier face, legs attached; the logo is a round badge on a transparent background (looks right on dark pages).
 - **Accurate garden counts.** When `~/.claude` is a link to another Claude folder (or you use several, like `~/.claude-work`), bugpatch counted the same logs again every time it was started from a different shell, so blooms and seeds kept inflating. It now reads every Claude folder (`~/.claude`, `~/.claude-*`, `CLAUDE_CONFIG_DIR`) by its real path, once. A prompt reported by both the hook and the log counts once. Existing gardens recount their history once on upgrade (plants, fruit and nectar are kept), and beds older versions named after subfolders (like `web` or `prototype` inside a repo) are cleared out.
 - When your agent finishes mid-run, the pause now stays up: it ignores the keys you fly with and waits for Enter (terminal and browser). Before, the next arrow key dismissed it within a frame, so it looked like it never paused.

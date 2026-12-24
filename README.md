@@ -63,6 +63,7 @@ The repository is served over HTTPS from GitHub Pages but isn't signed yet (`tru
 1. Open a second terminal pane next to your agent (or run `bugpatch pane` inside tmux / Zellij).
 2. Run `bugpatch`. You'll see one garden bed per project your agents have worked on.
 3. Press `b` to play. When your agent finishes a turn, the run pauses with *"claude finished · my-app"* until you press Enter.
+   In Claude Code, the statusline offers **▶ play** while your agent works: Cmd+click (Ctrl+click on Windows/Linux) opens the game in your browser, which pauses and brings your terminal back when the agent finishes. (macOS Terminal.app can't click links; there it says `play: bugpatch`. Turn it off: `bugpatch config playLink off`.)
 4. Optional: `bugpatch setup` makes that pause instant (otherwise it notices within a couple of seconds from the logs), adds the Claude Code statusline and a tmux key. It shows every change first; `bugpatch hooks remove` undoes it.
 
 Works out of the box with **Claude Code** and **Codex** (it reads their session logs). `bugpatch setup` also connects **Antigravity** (Gemini CLI's successor), **Aider** and **OpenCode** through their own hook settings. Any other tool or script can join in with `bugpatch emit` (see [docs/ADAPTERS.md](docs/ADAPTERS.md)).
@@ -187,7 +188,7 @@ Terminals can't play audio, so bugpatch writes tiny synthesized WAV effects to i
 | `bugpatch remind` | Wait in the background for dawn (tokens back), notify once, exit |
 | `bugpatch doctor` | What bugpatch detected: terminal, colour, unicode, sound, logs, hooks |
 | `bugpatch upgrade` | Install the newest version (npm, Homebrew or apt, whichever you used) |
-| `bugpatch config [key value]` | `sound` / `bell` / `autoFocus` / `reduceMotion` / `colorblind` / `updateCheck` `on|off`, `ui terminal|web` |
+| `bugpatch config [key value]` | `sound` / `bell` / `autoFocus` / `reduceMotion` / `colorblind` / `updateCheck` / `playLink` `on|off`, `ui terminal|web` |
 | `bugpatch snapshot` | Print one frame (`--screen=garden|night|select|play|over --size=WxH`) |
 | `bugpatch help [command]` | Usage, or details and examples for one command (same as `bugpatch <command> --help`) |
 
