@@ -1,7 +1,7 @@
 // The living garden: calendar days, the activity heatmap, streaks, wilting, pests, the shop and the record.
 // Pure functions over the save (no I/O), driven by src/world.mjs. Everything is by local calendar day
 // ('YYYY-MM-DD'), computed from timestamps, so sleep, restarts and several open windows can't skew it.
-// Design: docs/superpowers/specs/2026-12-24-living-garden-design.md
+// Design: docs/design/2026-12-24-living-garden-design.md
 
 import { MAX_PLANTS, RIPE, VARIETIES } from './game/art.mjs';
 

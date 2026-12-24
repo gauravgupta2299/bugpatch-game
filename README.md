@@ -321,6 +321,7 @@ rm -rf ~/.local/state/bugpatch # your garden and settings
 - [docs/ADAPTERS.md](docs/ADAPTERS.md): the event format, and connecting Aider, Gemini CLI or your own scripts
 - [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md): how it's built
 - [docs/TODO.md](docs/TODO.md): known issues and what's planned
+- [docs/design/](docs/design/README.md): how the bigger features were designed and planned
 - [CHANGELOG.md](CHANGELOG.md)
 
 ## Mascot

@@ -215,7 +215,7 @@ bugpatch web             open the browser version (local server, same save)
 
 ## 11. Prototype (spike) scope
 
-> **v1 shipped (0.1.0, 2026-12-23).** The prototype in `prototype/` is superseded by `bin/bugpatch.mjs` + `src/`. Deviations from this spec made during the build: the run needs a 50×18 pane (not 40×14), because the guardian cards and HUD need it; the Claude Code `SessionStart` "your garden grew" message is not built yet.
+> **v1 shipped (0.1.0, 2026-12-23).** The prototype in `prototype/` is superseded by `bin/bugpatch.mjs` + `src/`. (The prototype was later removed from the tree; `git checkout prototype-final` brings it back.) Deviations from this spec made during the build: the run needs a 50×18 pane (not 40×14), because the guardian cards and HUD need it; the Claude Code `SessionStart` "your garden grew" message is not built yet.
 
 
 A throwaway single-file prototype at `prototype/bugpatch.mjs` to test whether it feels right. It isn't the v1 codebase:
