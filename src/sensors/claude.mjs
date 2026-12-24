@@ -28,7 +28,7 @@ export function claudeEvents(file, lines, mem) {
     const msg = d.message || {};
     if (d.type === 'assistant') {
       if (d.error === 'rate_limit') { ev('rate_limited', { until: parseReset(textOf(msg.content), t) }); continue; }
-      if (msg.model && msg.model !== '<synthetic>') ev('ok');
+      if (msg.model && msg.model !== '<synthetic>') { ev('ok'); ev('busy'); } // busy: the turn is still going (see world.mjs)
       if (Array.isArray(msg.content)) for (const b of msg.content) {
         if (!b || b.type !== 'tool_use') continue;
         if (/^(Edit|Write|MultiEdit|NotebookEdit)$/.test(b.name)) ev('edit');

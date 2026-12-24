@@ -29,7 +29,10 @@ export function refreshedSave(P, { write = true, edit = null } = {}) {
 export async function status(P, { link = false } = {}) {
   const save = refreshedSave(P), now = Date.now();
   let play = null;
-  if (link && loadConfig(P.config).playLink && !activeNight(save, now) && longTurn(save, now)) play = (await import('../play-link.mjs')).playLink(P);
+  if (link && loadConfig(P.config).playLink) {
+    const { playLink } = await import('../play-link.mjs');
+    play = label => playLink(P, {}, label);
+  }
   return statusLine(save, now, null, { play });
 }
 

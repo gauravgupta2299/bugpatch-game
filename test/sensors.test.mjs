@@ -14,7 +14,7 @@ import { freshSave } from '../src/store.mjs';
 
 const FIX = path.join(path.dirname(fileURLToPath(import.meta.url)), 'fixtures');
 const lines = f => fs.readFileSync(path.join(FIX, f), 'utf8').trim().split('\n');
-const kinds = evs => evs.filter(e => e.kind !== 'ok').map(e => e.kind);
+const kinds = evs => evs.filter(e => e.kind !== 'ok' && e.kind !== 'busy').map(e => e.kind);
 const tmp = () => fs.mkdtempSync(path.join(os.tmpdir(), 'bp-sens-'));
 
 test('claude adapter turns a session into events', () => {
@@ -134,7 +134,7 @@ test('a log replaced by a different, larger file is read from the start', () => 
   fs.writeFileSync(f, lines[0] + '\n');
   const save = freshSave(), mem = new Map(); scanAll(save, P, mem);
   fs.writeFileSync(f + '.new', lines.slice(0, 4).join('\n') + '\n'); fs.renameSync(f + '.new', f);
-  assert.deepEqual(scanAll(save, P, mem).filter(e => e.kind !== 'ok').map(e => e.kind), ['prompt', 'edit']);
+  assert.deepEqual(kinds(scanAll(save, P, mem)), ['prompt', 'edit']);
 });
 test('the event inbox is rotated once read, and nothing is lost', () => {
   const P = P4(), save = freshSave();
@@ -236,4 +236,24 @@ test('a backup copy of a Claude folder (~/.claude-backup) adds nothing: each ses
   fs.cpSync(path.join(h, '.claude'), path.join(h, '.claude-backup'), { recursive: true });
   const prompts = scanAll(freshSave(), P(), new Map()).filter(e => e.agent === 'claude' && e.kind === 'prompt').length;
   assert.equal(prompts, kinds(claudeEvents('x', lines('claude/session.jsonl'), new Map())).filter(k => k === 'prompt').length);
+});
+
+test('claude: every assistant step (reading, thinking, any tool) is a busy tick, so a long read-only turn stays live', () => {
+  const at = s => `2026-12-24T05:0${s}:00.000Z`;
+  const log = [
+    { type: 'user', timestamp: at(0), cwd: '/r/p', message: { content: 'look around' } },
+    { type: 'assistant', timestamp: at(1), cwd: '/r/p', message: { model: 'm', content: [{ type: 'tool_use', id: 'a', name: 'Read', input: {} }] } },
+    { type: 'assistant', timestamp: at(4), cwd: '/r/p', message: { model: 'm', content: [{ type: 'text', text: 'thinking' }] } },
+  ].map(x => JSON.stringify(x));
+  const evs = claudeEvents('x', log, new Map());
+  assert.deepEqual(evs.filter(e => e.kind === 'busy').map(e => e.t), [Date.parse(at(1)), Date.parse(at(4))]);
+});
+
+test('codex: tool calls and replies are busy ticks', () => {
+  const log = [
+    { type: 'turn_context', timestamp: '2026-12-24T05:00:00.000Z', payload: { cwd: '/r/p' } },
+    { type: 'response_item', timestamp: '2026-12-24T05:03:00.000Z', payload: { type: 'function_call', name: 'exec_command', arguments: '{"cmd":["ls"]}' } },
+    { type: 'response_item', timestamp: '2026-12-24T05:04:00.000Z', payload: { type: 'reasoning' } },
+  ].map(x => JSON.stringify(x));
+  assert.equal(codexEvents('x', log, new Map()).filter(e => e.kind === 'busy').length, 2);
 });

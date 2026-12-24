@@ -1,5 +1,5 @@
-// The statusline's "▶ play" link. Claude Code renders OSC 8 links (Cmd/Ctrl+click), so a long agent turn can
-// offer the game right where you're looking. The link opens the browser game, served by a background
+// The statusline's "▶ Play" link. Claude Code renders OSC 8 links (Cmd/Ctrl+click), so the game is always one
+// click away, right where you're looking. The link opens the browser game, served by a background
 // `bugpatch web --background` that is started on first need and stops itself when idle.
 import fs from 'node:fs';
 import { spawn as spawnChild } from 'node:child_process';
@@ -27,14 +27,15 @@ function claimStart(P) {
 const startBackground = () => spawnChild(process.execPath, [BIN, 'web', '--background'], { detached: true, stdio: 'ignore' }).unref();
 const sleep = ms => Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, ms);
 
-// The link text, or null when the server isn't up yet (the statusline's next refresh shows it).
-export function playLink(P, { env = process.env, spawn = startBackground, waitMs = 600, claim = claimStart } = {}) {
-  if (NO_LINKS.has(env.TERM_PROGRAM)) return 'play: bugpatch';
+// The link, labelled `label`, or null when the server isn't up yet (the statusline's next refresh shows it).
+// Where links can't be clicked, the command to type instead.
+export function playLink(P, { env = process.env, spawn = startBackground, waitMs = 600, claim = claimStart } = {}, label = '▶ Play') {
+  if (NO_LINKS.has(env.TERM_PROGRAM)) return `${label}: run bugpatch web`;
   let w = runningWeb(P);
   if (!w) {
     if (!claim(P)) return null; // another refresh is starting it
     spawn();
     for (let t = 0; !w && t < waitMs; t += 50) { sleep(50); w = runningWeb(P); }
   }
-  return w ? hyperlink(`http://127.0.0.1:${w.port}/?t=${w.token}`, '▶ play') : null;
+  return w ? hyperlink(`http://127.0.0.1:${w.port}/?t=${w.token}`, label) : null;
 }

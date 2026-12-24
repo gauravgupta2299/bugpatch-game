@@ -43,6 +43,9 @@ export function applyEvents(save, events, now = Date.now()) {
     if (e.kind === 'usage') { const u = save.usage[e.agent]; if (!u || e.t >= u.t) save.usage[e.agent] = { t: e.t, pct: e.pct, resetsAt: e.resetsAt }; continue; }
     const b = bed(save, e.project);
     touched.add(e.project);
+    // busy: a step inside a turn (reading, thinking, any tool). Only keeps the turn live; grows nothing, and
+    // can't reopen a finished turn (lastKind is left alone).
+    if (e.kind === 'busy') { if (e.t > b.lastT) b.lastT = e.t; continue; }
     if (e.t >= b.lastT) { b.lastT = e.t; b.lastKind = e.kind; b.agent = e.agent; }
     if (e.kind === 'prompt' && e.t >= (b.promptT || 0)) b.promptT = e.t;
     if (e.echo || !capOk(save, e)) continue;
@@ -142,7 +145,9 @@ export function longTurns(save, now, minMs = 30e3) {
 }
 export const longTurn = (save, now, minMs) => longTurns(save, now, minMs)[0] || null;
 
-// `play`: a link to the game, shown in place of the plain offer during a long turn (see src/play-link.mjs).
+// play: label => link text (or null while the server starts); see src/play-link.mjs. With it the game is always
+// offered: "▶ Play", or "▶ Play in the meantime" from the moment an agent starts a turn. Without it (shell
+// prompts, tmux bars) a turn past 30 s gets the plain "play while you wait".
 export function statusLine(save, now, demoAt, { play = null } = {}) {
   const night = activeNight(save, now, demoAt);
   const { fruit } = plantCounts(save);
@@ -150,7 +155,10 @@ export function statusLine(save, now, demoAt, { play = null } = {}) {
   if (night) s += ` · 🌙 dawn ${fmtClock(night.until)} (${fmtDur(night.until - now)})`;
   const cu = save.usage.codex;
   if (cu && cu.resetsAt > now) s += ` · codex ${Math.round(cu.pct)}%`;
-  const lts = night ? [] : longTurns(save, now), lt = lts[0];
-  if (lt) s += ` · ${[...new Set(lts.map(t => t.agent))].join(' + ')} working ${fmtDur(lt.ms)}${play ? ` · ${play}` : ': play while you wait'}`;
-  return s;
+  const lts = night ? [] : longTurns(save, now, play ? 0 : undefined), lt = lts[0];
+  const who = lt && [...new Set(lts.map(t => t.agent))].join(' + ');
+  if (!play) return lt ? `${s} · ${who} working ${fmtDur(lt.ms)}: play while you wait` : s;
+  const link = play(lt ? '▶ Play in the meantime' : '▶ Play');
+  if (lt) s += ` · ${who} ${lts.length > 1 ? 'are' : 'is'} working ${fmtDur(lt.ms)}`;
+  return link ? `${s} · ${link}` : s;
 }
