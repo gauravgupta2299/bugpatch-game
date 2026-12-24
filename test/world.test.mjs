@@ -166,7 +166,7 @@ test('a recount drops beds its history no longer names (e.g. a subfolder from be
 test('statusline: two agents on long turns are both named', () => {
   const s = freshSave();
   applyEvents(s, [ev('prompt', 0), ev('edit', 40), { ...ev('prompt', 10), agent: 'codex', project: 'q' }, { ...ev('edit', 41), agent: 'codex', project: 'q' }]);
-  assert.match(statusLine(s, T0 + 45e3), /claude \+ codex working 0m 45s/);
+  assert.match(statusLine(s, T0 + 45e3), /claude & codex working 0m 45s/);
 });
 
 test('busy ticks keep a long read-only turn live (link stays) but grow nothing and never undo a finished turn', () => {
@@ -208,7 +208,7 @@ test('a bed first seen through a step inside a turn still knows its agent', () =
 test('statusline inside one agent shows only that agent\'s turn; elsewhere it shows every agent', () => {
   const s = freshSave(), now = T0 + 60e3, play = t => t;
   applyEvents(s, [ev('prompt', 0), ev('prompt', 1, { agent: 'antigravity', project: 'q' })]);
-  assert.match(statusLine(s, now, null, { play }), /claude \+ antigravity are working/);
+  assert.match(statusLine(s, now, null, { play }), /claude & antigravity are working/);
   const agy = statusLine(s, now, null, { play, agent: 'antigravity' });
   assert.match(agy, /antigravity is working/);
   assert.doesNotMatch(agy, /claude/);

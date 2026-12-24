@@ -41,6 +41,11 @@ export function emit(P, pos, flags) {
     const kind = pos[0] === 'invoke' ? invokeKind(P, d) : pos[0];
     const t = Date.now();
     const e = { t, agent: String(flags.agent || 'manual'), project: String(flags.project || projectName(hookCwd(d) || process.cwd())), kind };
+    // the terminal the agent runs in, so the browser brings that one back: its macOS app (exact, and kept
+    // through tmux) and its name
+    const { TERM_PROGRAM: term, __CFBundleIdentifier: app } = process.env;
+    if (term) e.term = String(term);
+    if (app) e.app = String(app);
     if (kind === 'rate_limited') e.until = t + (Number(flags.minutes) || 120) * 60e3;
     appendEvent(P.events, e);
   } catch { /* never break the agent */ }

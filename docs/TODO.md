@@ -31,6 +31,8 @@ These need a real machine, an account, or a live agent to check. The code is wri
 
 ## Planned features
 
+- [ ] Bring the agent's terminal back on Windows (PowerShell `AppActivate` on the terminal's window; unreliable with Windows Terminal, needs testing on a real desktop) and on Linux under X11 (needs a tool such as `xdotool`, so only if it's already there; Wayland doesn't allow it).
+
 ### Installing
 - [x] Publish to npm (`npx bugpatch`, `npm i -g bugpatch`): 0.1.0 is out; later versions publish from CI ([RELEASING.md](RELEASING.md)).
 - [x] Homebrew tap `gauravgupta2299/homebrew-bugpatch` (`brew install gauravgupta2299/bugpatch/bugpatch`). homebrew-core once there are enough users.

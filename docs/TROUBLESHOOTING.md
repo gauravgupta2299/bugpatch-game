@@ -29,7 +29,7 @@ Start with `bugpatch doctor`. It prints what bugpatch detected (terminal, colour
 
 ## I don't see an agent in the garden
 
-- Beds are per project. An agent working in a repo another agent also uses grows that same bed, listed after the latest agent: `claude · idle +codex`.
+- Beds are per project. An agent working in a repo another agent also uses grows that same bed, listed with the others, the most recent first: `idle · codex & claude`.
 - Run `bugpatch doctor`. A hook marked `out of date` was written by an older bugpatch: run `bugpatch hooks install` (or `bugpatch setup`) to update it. (Up to 0.7.0, Antigravity's file edits weren't counted, because its edit tools have different names from Gemini CLI's, and its statusline showed other agents' turns.)
 - Codex has no status line bugpatch can add to, so the ▶ Play link only shows in Claude Code and Antigravity. Codex still grows the garden from its logs.
 

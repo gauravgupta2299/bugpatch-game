@@ -1,6 +1,6 @@
 // The garden simulation: pure functions over the save. No I/O.
 import { MAX_PLANTS, BLOOM, RIPE } from './game/art.mjs';
-import { fmtDur, fmtClock } from './game/text.mjs';
+import { fmtDur, fmtClock, agentList } from './game/text.mjs';
 import { seasonOf, SEASON_GROWTH } from './game/season.mjs';
 import { markActive, markDay, streakOf, streakMult, localDay, setOwn, isInfested, isWilting, stepDays, slotsOf, ownedVarieties } from './living.mjs';
 
@@ -208,7 +208,7 @@ export function statusLine(save, now, demoAt, { play = null, agent = null } = {}
   const cu = save.usage.codex;
   if (cu && cu.resetsAt > now) s += ` · codex ${Math.round(cu.pct)}%`;
   const lts = night ? [] : longTurns(save, now, play ? 0 : undefined).filter(t => !agent || t.agent === agent), lt = lts[0];
-  const names = [...new Set(lts.map(t => t.agent))], who = names.join(' + ');
+  const names = [...new Set(lts.map(t => t.agent))], who = agentList(names);
   if (!play) return lt ? `${s} · ${who} working ${fmtDur(lt.ms)}: play while you wait` : s;
   const link = play(lt ? '▶ Play in the meantime' : '▶ Play');
   if (lt) s += ` · ${who} ${names.length > 1 ? 'are' : 'is'} working ${fmtDur(lt.ms)}`;

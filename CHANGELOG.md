@@ -2,6 +2,11 @@
 
 ## Unreleased
 
+- **One way of naming agents.** A bed shows its status, then every agent that worked there, the most recent first: `idle · codex & claude & antigravity` (it put the latest agent first before, as if it were the main one). Banners and statuslines name several agents the same way: `claude & antigravity are on long turns`.
+- **The browser panel's agent names tick across** when they don't fit, as in the terminal; with reduce motion on they end in "…".
+- **The browser brings back the right terminal (macOS).** When an agent finishes, the page brings forward the app that agent runs in (each hook notes it: the macOS app id, so it holds inside tmux and tells Cursor from VS Code), not the one bugpatch was started from. One finish reported twice (by an agent's log and its hook) pauses once and focuses once. Windows and Linux keep the pause, sound, title flash and notification; they have no dependable way to raise another app's window.
+- The browser panel no longer stays on "lost the local server" after it reconnects, and agent names that tick re-measure when the window is resized.
+
 ## 0.8.0 (2026-12-24)
 
 - **`bugpatch` offers setup the first time it runs** in a terminal, when no agent is connected yet: one yes/no question, never asked again. Without setup, Antigravity, Aider and OpenCode aren't seen at all, and Claude Code and Codex get no instant pause or ▶ Play link. The README now says setup is recommended for every agent, with what each gets with and without it.

@@ -241,3 +241,19 @@ test('emit invoke (Antigravity PreInvocation, before every model call): a new pr
   assert.deepEqual(kinds, ['prompt', 'busy', 'prompt', 'prompt'], 'per conversation');
   assert.doesNotMatch(fs.readdirSync(env.BUGPATCH_HOME).map(f => fs.readFileSync(path.join(env.BUGPATCH_HOME, f), 'utf8')).join(''), /fix the test/, 'the prompt text is never stored');
 });
+
+test('emit notes the terminal the agent runs in (so the browser can bring that one back)', () => {
+  const { env } = sandbox(), ev = path.join(env.BUGPATCH_HOME, 'events.jsonl');
+  spawnSync(process.execPath, [BIN, 'emit', 'turn_end', '--agent', 'antigravity'], { env: { ...env, TERM_PROGRAM: 'ghostty' }, encoding: 'utf8' });
+  spawnSync(process.execPath, [BIN, 'emit', 'turn_end', '--agent', 'aider'], { env: { ...env, TERM_PROGRAM: '' }, encoding: 'utf8' });
+  const [a, b] = fs.readFileSync(ev, 'utf8').trim().split('\n').map(l => JSON.parse(l));
+  assert.equal(a.term, 'ghostty');
+  assert.equal(b.term, undefined);
+});
+
+test('emit notes the agent\'s app too (macOS bundle id: names the exact app, and survives tmux)', () => {
+  const { env } = sandbox(), ev = path.join(env.BUGPATCH_HOME, 'events.jsonl');
+  spawnSync(process.execPath, [BIN, 'emit', 'turn_end', '--agent', 'claude'], { env: { ...env, TERM_PROGRAM: 'tmux', __CFBundleIdentifier: 'com.mitchellh.ghostty' }, encoding: 'utf8' });
+  const e = JSON.parse(fs.readFileSync(ev, 'utf8').trim());
+  assert.equal(e.app, 'com.mitchellh.ghostty');
+});

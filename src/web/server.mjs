@@ -21,16 +21,24 @@ const GAME_DIR = path.join(HERE, '..', 'game');
 const PAGE = path.join(HERE, 'index.html');
 export const TERM_APPS = { 'iTerm.app': 'iTerm', Apple_Terminal: 'Terminal', ghostty: 'Ghostty', vscode: 'Visual Studio Code', WezTerm: 'WezTerm', WarpTerminal: 'Warp' };
 const CHAR_IDS = new Set(CHARS.map(c => c.id));
+const BUNDLE_MAX = 128;
+const bundleOk = id => typeof id === 'string' && id.length <= BUNDLE_MAX && /^[A-Za-z0-9][A-Za-z0-9.-]*$/.test(id);
 const DEFAULT_PORT = 7777, SCAN_MS = 1500, SAVE_MS = 15000;
 const int = (v, max) => clamp(Math.floor(Number(v) || 0), 0, max); // untrusted number → 0..max
 
 // lazyLock (the background server): save the garden only while a page is open, and hand the save back
 // `releaseMs` after the last page closes, so a terminal window opened meanwhile can save its results.
 // idleMs/onIdle: called once nothing has connected for that long.
-export function startWeb({ P, save, cfg, port = DEFAULT_PORT, open = true, termProgram = null, ssh = false, writer = true, platform = process.platform, lockFile = null, retryMs = 5000, lazyLock = false, releaseMs = 10e3, idleMs = 0, onIdle = null }) {
+export function startWeb({ P, save, cfg, port = DEFAULT_PORT, open = true, termProgram = null, ssh = false, writer = true, platform = process.platform, lockFile = null, retryMs = 5000, lazyLock = false, releaseMs = 10e3, idleMs = 0, onIdle = null, activate = spec => execFile('osascript', ['-e', `tell ${spec} to activate`], () => { }) }) {
   const token = crypto.randomBytes(12).toString('hex'), tokenBuf = Buffer.from(token);
   const tokenOk = t => { const b = Buffer.from(String(t || '')); return b.length === tokenBuf.length && crypto.timingSafeEqual(b, tokenBuf); };
-  const termApp = !ssh && platform === 'darwin' ? TERM_APPS[termProgram] || null : null;
+  // Bringing a terminal back to the front: macOS, on this machine. The one bugpatch started from, unless the
+  // finishing agent said which it runs in.
+  const canFocus = !ssh && platform === 'darwin';
+  const appOf = term => (typeof term === 'string' && Object.hasOwn(TERM_APPS, term) ? TERM_APPS[term] : null);
+  const termApp = canFocus ? appOf(termProgram) : null;
+  // the app as AppleScript names it: by bundle id (exact; letters, digits, dots and dashes only), or by name
+  const specOf = ({ app, term } = {}) => (bundleOk(app) ? `application id "${app}"` : appOf(term) ? `application "${appOf(term)}"` : termApp ? `application "${termApp}"` : null);
   const clients = new Set(), mem = new Map();
   let lastActive = Date.now();
   const takeSave = () => { if (!writer && lockFile && acquireLock(lockFile)) { writer = true; Object.assign(save, loadSave(P.save)); } };
@@ -41,7 +49,7 @@ export function startWeb({ P, save, cfg, port = DEFAULT_PORT, open = true, termP
   const statusPayload = () => {
     const now = Date.now(), v = gardenView(save, now, { south: isSouth(cfg) });
     return {
-      type: 'status', now, nectar: save.nectar, termApp, night: v.night, usage: v.usage,
+      type: 'status', now, nectar: save.nectar, termApp, canFocus, night: v.night, usage: v.usage,
       beds: v.beds.slice(0, 8).map(b => ({ name: b.name, agent: b.agent, agents: b.agents, status: b.status, fruit: b.fruit, wilting: b.wilting, pests: b.pests })),
       heatmap: v.heatmap, streak: v.streak, season: v.season,
     };
@@ -63,7 +71,7 @@ export function startWeb({ P, save, cfg, port = DEFAULT_PORT, open = true, termP
     setInterval(() => {
       const evs = scanAll(save, P, mem, { rotate: writer }); applyEvents(save, evs); tickNow();
       if (!clients.size) return;
-      for (const e of evs) if (Date.now() - e.t < 60e3 && e.kind !== 'ok' && e.kind !== 'usage') send({ type: 'event', e: { t: e.t, agent: e.agent, project: e.project, kind: e.kind } });
+      for (const e of evs) if (Date.now() - e.t < 60e3 && e.kind !== 'ok' && e.kind !== 'usage') send({ type: 'event', e: { t: e.t, agent: e.agent, project: e.project, kind: e.kind, ...(appOf(e.term) ? { term: e.term } : {}), ...(bundleOk(e.app) ? { app: e.app } : {}) } });
       send(statusPayload());
     }, SCAN_MS),
     setInterval(persist, SAVE_MS),
@@ -78,9 +86,10 @@ export function startWeb({ P, save, cfg, port = DEFAULT_PORT, open = true, termP
 
   const json = (res, code, obj) => { res.writeHead(code, { 'content-type': 'application/json', 'cache-control': 'no-store' }); res.end(JSON.stringify(obj)); };
   const body = req => new Promise(r => { let d = ''; req.on('data', c => { d += c; if (d.length > 1e5) req.destroy(); }); req.on('end', () => { try { r(JSON.parse(d || '{}') || {}); } catch { r({}); } }); });
-  const focusTerminal = () => {
-    if (!termApp) return false;
-    execFile('osascript', ['-e', `tell application "${termApp}" to activate`], () => { });
+  const focusTerminal = where => {
+    const spec = canFocus && specOf(where);
+    if (!spec) return false;
+    activate(spec);
     return true;
   };
 
@@ -135,7 +144,7 @@ export function startWeb({ P, save, cfg, port = DEFAULT_PORT, open = true, termP
       try { writeConfig(P.config, cfg); } catch { }
       return json(res, 200, { ok: true });
     }
-    if (u.pathname === '/focus') return json(res, 200, { ok: focusTerminal() });
+    if (u.pathname === '/focus') return json(res, 200, { ok: focusTerminal({ app: b.app, term: b.term }) });
     return json(res, 404, { error: 'not found' });
   });
 
@@ -168,7 +177,7 @@ export const BACKGROUND_IDLE_MS = 20 * 60e3;
 async function runBackground({ P, cfg }) {
   const { runningWeb } = await import('../play-link.mjs');
   if (runningWeb(P)) return 0; // another statusline refresh started one already
-  const w = await startWeb({ P, save: loadSave(P.save), cfg, open: false, termProgram: process.env.TERM_PROGRAM, writer: false, lockFile: P.lock, lazyLock: true, idleMs: BACKGROUND_IDLE_MS, onIdle: () => stop() });
+  const w = await startWeb({ P, save: loadSave(P.save), cfg, open: false, termProgram: process.env.TERM_PROGRAM, ssh: !!(process.env.SSH_CONNECTION || process.env.SSH_TTY), writer: false, lockFile: P.lock, lazyLock: true, idleMs: BACKGROUND_IDLE_MS, onIdle: () => stop() });
   fs.mkdirSync(P.state, { recursive: true });
   const tmp = `${P.web}.${process.pid}`;
   fs.writeFileSync(tmp, JSON.stringify({ pid: process.pid, port: w.port, token: w.token }), { mode: 0o600 });

@@ -4,7 +4,7 @@ import { lerp, scale, hash, clamp, drawBig, bigTextWidth, HUD_BG, WHITE, MUTED, 
 import { CHARS, ART, POWERS, HEART, PLANT, BASE, SUN, MOON, CLOUD, plantPal, RIPE, MASCOT, MASCOT_MINI, MAX_PLANTS } from './art.mjs';
 import { drawWorld, BIOMES } from './world-draw.mjs';
 import { TOP, PX, isGood, isHazard, charSize, multiplier, pauseOptions } from './runner.mjs';
-import { fmtDur, fmtDurShort, fmtClock, fmtCountdown } from './text.mjs';
+import { fmtDur, fmtDurShort, fmtClock, fmtCountdown, agentList } from './text.mjs';
 import { skinPal, COLOURS } from './progress.mjs';
 import { SEASON_LOOK } from './season.mjs';
 
@@ -347,18 +347,17 @@ export function drawGarden(cv, view, now, page, banner) {
     const sc = b.wilting ? WILT : status.startsWith('working') ? GREEN : status === 'needs you' ? PINK : status.startsWith('resting') ? 0x79c0ff : MUTED;
     cv.rect(x, (y + PH - 1) * 2, PW, 2, SOIL_DK);
     const right = b.fruit && !b.wilting ? `${b.fruit} ripe ` : ''; // a wilting bed's fruit is rotting
-    // the latest agent with its status, then the others that worked here (ticking across when they don't fit)
-    const base = ` ${b.agent || '?'} · ${status}`, room = PW - right.length;
-    const names = (b.agents || []).filter(a => a !== b.agent).map(a => `+${a}`).join(' ');
+    // the bed's status, then every agent that worked here, the most recent first (ticking across when they don't fit)
+    const base = ` ${status}`, room = PW - right.length, names = agentList(b.agents || []), sep = ' · ';
     const left = b.wilting ? ` wilting · ${b.wilting} days quiet`
-      : !names ? base : room - base.length > TICKER_MIN ? `${base} ${ticker(names, room - base.length - 1, now, tick)}` : ticker(`${base} ${names}`, room, now, tick);
+      : !names ? base : room - base.length - sep.length > TICKER_MIN ? base + sep + ticker(names, room - base.length - sep.length, now, tick) : ticker(base + sep + names, room, now, tick);
     cv.text(x, y + PH - 1, left.slice(0, PW - right.length).padEnd(PW - right.length) + right, sc, SOIL_DK);
   });
   // footer
   cv.rect(0, (H - 1) * 2, W, 2, HUD_BG);
   cv.text(0, H - 1, fitKeys(W - 1, GARDEN_KEYS(pg, pages)), MUTED, HUD_BG);
   const lt = view.longTurn, many = lt && lt.agents.length > 1;
-  const offer = !banner && lt ? `${lt.agents.join(' + ')} ${many ? 'are on long turns' : 'is on a long turn'} (${fmtDurShort(lt.ms)}): press b to play` : null;
+  const offer = !banner && lt ? `${agentList(lt.agents)} ${many ? 'are on long turns' : 'is on a long turn'} (${fmtDurShort(lt.ms)}): press b to play` : null;
   const line = banner || offer || view.harvest || view.update;
   if (line) cv.textC(top - 1, ` ${ticker(line, W - 4, now, tick)} `, 0x0d1117, GOLD);
 }

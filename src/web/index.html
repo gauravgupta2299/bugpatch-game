@@ -16,7 +16,18 @@
   .sub { color:var(--muted); margin:0 0 8px; }
   .bed { display:flex; justify-content:space-between; gap:8px; padding:6px 8px; border:1px solid var(--line); border-radius:6px; margin-bottom:6px; }
   .bed b { font-weight:600; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
-  .st { white-space:nowrap; }
+  .bed b { flex:0 0 auto; max-width:45%; }
+  .bed > span { flex:1 1 auto; min-width:0; display:flex; justify-content:flex-end; gap:6px; }
+  .pests { flex:none; white-space:nowrap; }
+  .st { white-space:nowrap; display:flex; min-width:0; max-width:100%; }
+  /* agents that don't fit tick slowly across (the same as the terminal); with reduce motion they end in … */
+  .who { overflow:hidden; text-overflow:ellipsis; white-space:nowrap; min-width:0; }
+  .who > i { font-style:normal; }
+  .who.over > i { display:inline-block; font-style:normal; padding-right:2em; animation:tick var(--dur, 10s) linear infinite; }
+  @keyframes tick { from { transform:translateX(0); } to { transform:translateX(-100%); } }
+  /* standing still: plain text, so text-overflow: ellipsis applies */
+  @media (prefers-reduced-motion: reduce) { .who.over > i { animation:none; display:inline; } .who.over > i + i { display:none; } }
+  body.still .who.over > i { animation:none; display:inline; } body.still .who.over > i + i { display:none; }
   .working { color:var(--green); } .needs { color:var(--pink); } .idle { color:var(--muted); } .resting { color:var(--blue); }
   #night { display:none; padding:10px; border-radius:6px; background:#161b33; color:#e6edf3; margin-top:10px; }
   #night big { display:block; font-size:22px; color:#ffe08a; }
@@ -73,7 +84,8 @@ import { playWeb, stepSound, renderNotes } from '/game/sfx.mjs';
 import { trackFor, trackNotes, trackSeconds, toggleAudio } from '/game/music.mjs';
 import { MASCOT } from '/game/art.mjs';
 import { runStats, dayKey, dailyBest, startRun, nectarFor } from '/game/progress.mjs';
-import { fmtClock, agentPauseMsg } from '/game/text.mjs';
+import { fmtClock, agentPauseMsg, agentList } from '/game/text.mjs';
+import { finishes } from '/game/finish.mjs';
 import { readPad } from '/game/pad.mjs';
 import { isQuit, quitAction } from '/game/keys.mjs';
 import { yieldsTo } from '/game/tabs.mjs';
@@ -252,23 +264,22 @@ function feed(e) {
   ul.prepend(li); while (ul.children.length > 30) ul.lastChild.remove();
 }
 // b (gamepad: Y) on the agent's pause card: end the run (its nectar is kept) and bring the terminal back.
-function backToAgent() { game.over = true; if (status.termApp) api('/focus', {}); }
+function backToAgent() { game.over = true; if (status.canFocus) backToTerminal(); }
 // q on the choose screen: back to the terminal. A tab you opened yourself can't be closed by the page, so it
 // says so (window.close() works only for a tab a script opened).
 function leaveGame() {
-  if (status.termApp) api('/focus', {});
+  if (status.canFocus) backToTerminal();
   window.close();
   say('your garden is saved: close this tab any time', 4000);
 }
 function onAgent(e) {
   feed(e);
   if (mode === 'game' && game && !game.over) agentAssist(game, e);
-  if (e.kind === 'turn_end' || e.kind === 'needs_input') {
+  if ((e.kind === 'turn_end' || e.kind === 'needs_input') && agentDone.add(e, performance.now())) { // once, even if the log and the hook both report it
     const msg = agentPauseMsg(e);
     if (mode === 'game' && game && !game.over) pauseRun(game, msg, performance.now(), { agent: true });
     play('agent'); flashTitle(msg);
     if (window.Notification && Notification.permission === 'granted' && document.hidden) new Notification('bugpatch', { body: msg });
-    if ($('autofocus').checked && status.termApp) api('/focus', {});
   }
 }
 const es = new EventSource(`/events?t=${T}`);
@@ -281,13 +292,23 @@ es.onmessage = m => {
   }
   else if (d.type === 'event') onAgent(d.e);
 };
-es.onerror = () => { $('beds').innerHTML = '<p class="hint">lost the local server: is <code>bugpatch web</code> still running?</p>'; };
+es.onerror = () => { bedsHtml = ''; $('beds').innerHTML = '<p class="hint">lost the local server: is <code>bugpatch web</code> still running?</p>'; };
 
+const TICK_PX_S = 25; // how fast names that don't fit tick across (pixels a second)
+let bedsHtml = '';
+// bring back the terminal of the agent that finished (yours to switch off); the buttons use the last one known
+const agentDone = finishes({ focus: where => { if ($('autofocus').checked && status.canFocus) api('/focus', where || {}); } });
+const backToTerminal = () => api('/focus', agentDone.lastWhere || {});
+new ResizeObserver(() => { bedsHtml = ''; panel(); }).observe($('beds')); // a wider or narrower panel: measure the tickers again
 function panel() {
   const cls = s => s.startsWith('working') ? 'working' : s === 'needs you' ? 'needs' : s.startsWith('resting') ? 'resting' : 'idle';
-  const st = b => (b.wilting ? `<span class="st wilting">wilting · ${b.wilting} days quiet</span>` : `<span class="st ${cls(b.status)}">${esc(b.agent || '?')} · ${esc(b.status)}${(b.agents || []).filter(a => a !== b.agent).map(a => ` +${esc(a)}`).join('')}</span>`)
-    + (b.pests ? ` <span class="pests">${b.pests} pest${b.pests > 1 ? 's' : ''}</span>` : '');
-  $('beds').innerHTML = (status.beds || []).map(b => `<div class="bed"><b title="${esc(b.name)}">${esc(b.name)}</b><span>${st(b)}</span></div>`).join('') || '<p class="hint">no agent activity found yet</p>';
+  // the bed's status, then every agent that worked there, the most recent first (as in the terminal)
+  const who = b => (b.agents && b.agents.length ? `&nbsp;·&nbsp;<span class="who"><i>${esc(agentList(b.agents))}</i></span>` : '');
+  const st = b => (b.wilting ? `<span class="st wilting">wilting · ${b.wilting} days quiet</span>` : `<span class="st ${cls(b.status)}">${esc(b.status)}${who(b)}</span>`)
+    + (b.pests ? `<span class="pests">${b.pests} pest${b.pests > 1 ? 's' : ''}</span>` : '');
+  const html = (status.beds || []).map(b => `<div class="bed"><b title="${esc(b.name)}">${esc(b.name)}</b><span>${st(b)}</span></div>`).join('') || '<p class="hint">no agent activity found yet</p>';
+  document.body.classList.toggle('still', !!state.reduceMotion);
+  if (html !== bedsHtml) { bedsHtml = html; $('beds').innerHTML = html; tickers(); } // redrawn only on a change, or the tickers would restart
   if (status.heatmap) {
     $('heat').innerHTML = status.heatmap.days.map(d => `<i style="background:${hex(HEAT[d.level])}" title="${esc(d.day)}: ${d.n}"></i>`).join('');
     const s = status.streak;
@@ -300,8 +321,15 @@ function panel() {
     $('shopbed').dataset.names = names.join('\n');
     if (names.includes(was)) $('shopbed').value = was;
   }
-  $('focuslabel').textContent = status.termApp ? `bring ${status.termApp} back to the front` : 'bring the terminal back (macOS, local only)';
-  $('back').style.display = status.termApp ? '' : 'none';
+  $('focuslabel').textContent = status.canFocus ? 'bring your agent\'s terminal back to the front' : 'bring the terminal back (macOS, local only)';
+  $('back').style.display = status.canFocus ? '' : 'none';
+}
+function tickers() {
+  for (const w of document.querySelectorAll('#beds .who')) { // too long: a second copy follows the first, so the loop has no gap
+    const over = w.scrollWidth > w.clientWidth + 1;
+    w.classList.toggle('over', over);
+    if (over) { w.title = w.textContent; w.style.setProperty('--dur', `${Math.max(4, w.firstElementChild.offsetWidth / TICK_PX_S)}s`); w.append(w.firstElementChild.cloneNode(true)); }
+  }
 }
 setInterval(() => {
   const n = status.night, el = $('night');
@@ -312,7 +340,7 @@ setInterval(() => {
   } else el.style.display = 'none';
 }, 1000);
 $('notif').onclick = () => Notification.requestPermission().then(p => { $('notif').textContent = p === 'granted' ? 'notifications on ✓' : 'notifications blocked'; });
-$('back').onclick = () => api('/focus', {});
+$('back').onclick = backToTerminal;
 // The shop: offers for the chosen bed; buying goes through the server (the window that owns the save).
 async function shop(id) {
   try {
