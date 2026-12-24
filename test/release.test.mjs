@@ -33,7 +33,7 @@ test('a release updates every file that names the version, and the changelog', (
     fs.copyFileSync(path.join(ROOT, f), path.join(d, f));
   }
   const old = JSON.parse(fs.readFileSync(path.join(d, 'package.json'), 'utf8')).version;
-  fs.writeFileSync(path.join(d, 'CHANGELOG.md'), `# Changelog\n\n## Unreleased\n\n- a new thing\n\n## ${old} (2026-01-01)\n\n- older\n`);
+  fs.writeFileSync(path.join(d, 'CHANGELOG.md'), `# Changelog\n\n## Unreleased\n\n- a new thing: the \`$\` shop, $& and $1 stay as written\n\n## ${old} (2026-01-01)\n\n- older\n`);
   applyRelease(d, '9.8.7', '2027-02-03');
   for (const f of VERSION_FILES) {
     const s = fs.readFileSync(path.join(d, f), 'utf8');
@@ -42,7 +42,7 @@ test('a release updates every file that names the version, and the changelog', (
   }
   assert.match(fs.readFileSync(path.join(d, 'man/bugpatch.1'), 'utf8'), /^\.TH BUGPATCH 1 2027-02-03 "bugpatch 9\.8\.7"/);
   assert.equal(fs.readFileSync(path.join(d, 'CHANGELOG.md'), 'utf8'),
-    `# Changelog\n\n## Unreleased\n\n## 9.8.7 (2027-02-03)\n\n- a new thing\n\n## ${old} (2026-01-01)\n\n- older\n`);
+    `# Changelog\n\n## Unreleased\n\n## 9.8.7 (2027-02-03)\n\n- a new thing: the \`$\` shop, $& and $1 stay as written\n\n## ${old} (2026-01-01)\n\n- older\n`);
 });
 
 test('a release with nothing under Unreleased is refused', () => {
