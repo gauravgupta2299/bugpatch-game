@@ -7,6 +7,8 @@ export function freshSave() {
     v: SAVE_VERSION, created: now, lastTick: now, nectar: 0, beds: {}, limits: {}, usage: {}, caps: {}, cursors: {},
     totals: { caught: 0, harvested: 0 }, bests: {}, lastChar: 0, hintedHooks: false,
     days: {}, // the activity heatmap: counted agent events per local day (src/living.mjs)
+    frozen: [], dew: 0, // days a dew drop kept the streak alive, and the drops held
+    record: { bestStreak: 0 }, // the permanent record: only ever grows
   };
 }
 

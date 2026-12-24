@@ -2,6 +2,7 @@
 import { CHARS } from './game/runner.mjs';
 import { startRun, colourOf, checkAchievements, recordDaily, runStats, trophies, nectarFor } from './game/progress.mjs';
 import { MAX_PLANTS, RIPE } from './game/art.mjs';
+import { streakMult, localDay } from './living.mjs';
 import { activeNight, bedsByRecency, bedStatus, longTurn, plantCounts, NECTAR_PER_FRUIT } from './world.mjs';
 
 // The bed a run flies over: the most recently active one that has plants.
@@ -15,9 +16,10 @@ export function gameFor(save, ci, rng, { daily = null } = {}) {
   return startRun(ci, { plants: t ? t[1].plants : [], bedName: targetBedName(save), best: save.bests[id], daily, colour: colourOf(save, id), rng });
 }
 
-// Pays out a finished run: nectar = score/25, per-guardian best, the flown-over bed's plants grow a little.
-export function payout(save, charId, score, caught = 0, stats = null) {
-  const nectar = nectarFor(score);
+// Pays out a finished run: nectar = score/25 × the streak bonus, per-guardian best, the flown-over bed's plants
+// grow a little.
+export function payout(save, charId, score, caught = 0, stats = null, now = Date.now()) {
+  const nectar = Math.floor(nectarFor(score) * streakMult(save, localDay(now)));
   save.nectar += nectar; save.totals.caught += caught;
   const newBest = score > (save.bests[charId] || 0);
   if (newBest) save.bests[charId] = score;

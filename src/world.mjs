@@ -1,7 +1,7 @@
 // The garden simulation: pure functions over the save. No I/O.
 import { MAX_PLANTS, BLOOM, RIPE, VARIETIES } from './game/art.mjs';
 import { fmtDur, fmtClock } from './game/text.mjs';
-import { markActive } from './living.mjs';
+import { markActive, streakMult, localDay } from './living.mjs';
 
 export { MAX_PLANTS, fmtDur, fmtClock };
 export const CAPS = { prompt: 10, edit: 30, test_pass: 12, test_fail: 12, commit: 6 };
@@ -52,13 +52,13 @@ export function applyEvents(save, events, now = Date.now()) {
     if (e.echo || !capOk(save, e)) continue;
     if (CAPS[e.kind]) markActive(save, b, e.t); // only counted agent work marks a day (living.mjs)
     if (save.recount) { count(b, e.kind); continue; }
-    const ps = b.plants;
+    const ps = b.plants, grow = (p, by) => { p.g = Math.min(RIPE, p.g + by * streakMult(save, localDay(e.t))); };
     const pick = () => (ps.length ? ps[(b.water + b.sun + b.compost) % ps.length] : null);
     switch (e.kind) {
       case 'prompt': if (ps.length < MAX_PLANTS) plant(b, e.project); else b.seeds++; break;
-      case 'edit': { b.water++; const p = pick(); if (p) p.g = Math.min(RIPE, p.g + 0.25); break; }
-      case 'test_pass': b.sun++; for (const p of ps) p.g = Math.min(RIPE, p.g + 0.3); break;
-      case 'test_fail': { b.compost++; const p = pick(); if (p) p.g = Math.min(RIPE, p.g + 0.08); break; }
+      case 'edit': { b.water++; const p = pick(); if (p) grow(p, 0.25); break; }
+      case 'test_pass': b.sun++; for (const p of ps) grow(p, 0.3); break;
+      case 'test_fail': { b.compost++; const p = pick(); if (p) grow(p, 0.08); break; }
       case 'commit': {
         b.blooms++;
         const cand = ps.filter(p => p.g < BLOOM).sort((a, z) => z.g - a.g)[0];
@@ -100,15 +100,15 @@ export function tick(save, now, demoAt) {
 }
 
 // Picks every ripe fruit. A picked plant makes way for a new sprout from a spare seed when the bed
-// has one (prompts beyond MAX_PLANTS bank seeds), or drops back to a bud.
-export function harvest(save) {
+// has one (prompts beyond MAX_PLANTS bank seeds), or drops back to a bud. Nectar earns the streak bonus.
+export function harvest(save, now = Date.now()) {
   let n = 0;
   for (const [name, b] of Object.entries(save.beds)) b.plants.forEach((p, i) => {
     if (p.g < RIPE) return;
     n++;
     if (b.seeds > 0) { b.seeds--; b.plants[i] = { g: 0, v: variety(b, name, i + n) }; } else p.g = BLOOM - 1;
   });
-  save.nectar += n * NECTAR_PER_FRUIT; save.totals.harvested += n;
+  save.nectar += Math.floor(n * NECTAR_PER_FRUIT * streakMult(save, localDay(now))); save.totals.harvested += n;
   return n;
 }
 
