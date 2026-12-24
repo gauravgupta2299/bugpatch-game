@@ -376,3 +376,37 @@ test('the record keeps a project called __proto__ like any other', () => {
   assert.equal(L.recordView(s, at('2026-12-24')).beds[0].name, '__proto__');
   assert.equal(Object.getPrototypeOf(s.record.beds), Object.prototype);
 });
+
+test('before the first daily step, a bed with no known day is not idle (and nothing throws)', () => {
+  const s = freshSave();
+  s.beds.p = { plants: [{ g: 4, v: 0 }], seeds: 0, water: 0, sun: 0, compost: 0, blooms: 0, agent: 'claude', lastT: 0, lastKind: '' };
+  assert.equal(L.idleDays(s, s.beds.p, '2026-12-24'), 0);
+  assert.equal(L.isWilting(s, s.beds.p, '2026-12-24'), false);
+});
+
+test('the harvest hint and the harvest message count the streak bonus', async () => {
+  const { gardenView } = await import('../src/glue.mjs');
+  const { harvestAction } = await import('../src/term/app.mjs');
+  const now = Date.now(), today = L.localDay(now);
+  const s = freshSave();
+  activeOn(s, ...run(L.dayAdd(today, -14), 15)); // ×1.5
+  s.beds.p = { plants: [{ g: RIPE, v: 0 }, { g: RIPE, v: 1 }], seeds: 0, water: 0, sun: 0, compost: 0, blooms: 0, agent: 'claude', lastT: 0, lastKind: '', lastDay: today };
+  assert.match(gardenView(s, now).harvest, /\+15 nectar/);
+  assert.match(harvestAction(s, true), /\+15 nectar/);
+  assert.equal(s.nectar, 15);
+});
+
+test('shopAction: only the window that owns the garden buys', async () => {
+  const { shopAction } = await import('../src/term/app.mjs');
+  const s = rich(freshSave());
+  assert.match(shopAction(s, false, 'dew', 'p'), /another bugpatch window/);
+  assert.equal(s.dew, 0);
+  assert.match(shopAction(s, true, 'dew', 'p'), /bought/);
+  assert.equal(s.dew, 1);
+});
+
+test('the record dates a bed from before the upgrade by when it was last touched', () => {
+  const s = freshSave();
+  s.beds.old = { plants: [], seeds: 0, water: 0, sun: 0, compost: 0, blooms: 3, agent: 'claude', lastT: at('2026-12-17'), lastKind: '' };
+  assert.equal(L.recordView(s, at('2026-12-24')).beds[0].last, '2026-12-17');
+});

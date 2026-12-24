@@ -98,3 +98,70 @@ test('garden: Patch, the mascot, sits in the corner of the sky', async () => {
   let red = 0; for (let y = 2; y < 12; y++) for (let x = 0; x < 12; x++) if (cv.get(x, y) === MASCOT.pal.R[0]) red++;
   assert.ok(red >= 8, `red pixels: ${red}`);
 });
+
+// ── the living garden ──
+const { HEAT, drawShop, drawTrophies } = await import('../src/game/screens.mjs');
+const { SEASON_LOOK } = await import('../src/game/season.mjs');
+const heat = level => ({ days: Array.from({ length: 112 }, (_, i) => ({ day: `d${i}`, n: level, level })), max: 9 });
+const living = extra => view({ beds: [bed], heatmap: heat(4), streak: { n: 9, mult: 1.3, dew: 1 }, season: 'summer', ...extra });
+const countColour = (cv, rgb) => { let n = 0; for (let y = 0; y < cv.h; y++) for (let x = 0; x < cv.w; x++) if (cv.get(x, y) === rgb) n++; return n; };
+
+test('garden: 16 weeks of heatmap and the streak, the season and dew drops', () => {
+  const cv = mk(100, 30); drawGarden(cv, living(), T, 0, null);
+  assert.equal(countColour(cv, HEAT[4]), 112);
+  assert.match(all(cv), /summer/);
+  assert.match(all(cv), /streak 9 days/);
+  assert.match(all(cv), /×1\.3/);
+  assert.match(all(cv), /dew 1/);
+});
+
+test('garden: under 40 columns there is no heatmap, and the beds still show', () => {
+  const cv = mk(36, 24); drawGarden(cv, living(), T, 0, null);
+  assert.equal(countColour(cv, HEAT[4]), 0);
+  assert.match(all(cv), /proj/);
+});
+
+test('garden: a wilting bed says how long it has been quiet, and its pests', () => {
+  const cv = mk(100, 30); drawGarden(cv, living({ beds: [{ ...bed, status: 'idle', wilting: 4, pests: 2 }] }), T, 0, null);
+  assert.match(all(cv), /wilting · 4 days quiet/);
+  assert.match(all(cv), /2 pests/);
+});
+
+test('garden: snow falls in winter, nothing in summer', () => {
+  const snow = SEASON_LOOK.winter.particle;
+  let cv = mk(100, 30); drawGarden(cv, living({ season: 'winter' }), T, 0, null);
+  assert.ok(countColour(cv, snow) > 5);
+  cv = mk(100, 30); drawGarden(cv, living({ season: 'summer' }), T, 0, null);
+  assert.equal(countColour(cv, snow), 0);
+});
+
+test('garden: a bed with 7 slots fits all 7 plants', async () => {
+  const { VARIETIES } = await import('../src/game/art.mjs');
+  const plants = Array.from({ length: 7 }, () => ({ g: 4, v: 0 }));
+  plants[6] = { g: 4, v: 6 }; // the 7th plant: a colour no other plant has
+  const cv = mk(100, 30); drawGarden(cv, living({ beds: [{ ...bed, plants, slots: 7 }] }), T, 0, null);
+  assert.ok(countColour(cv, VARIETIES[6].F) >= 3, 'the 7th plant is drawn');
+  const { PLANK } = await import('../src/game/canvas.mjs');
+  assert.ok(countColour(cv, PLANK) >= 2 * (2 + 7 * 5), 'and the bed is wide enough to hold it');
+});
+
+test('shop: every item with its price; what you cannot buy is greyed with the reason', () => {
+  const offers = [
+    { id: 'revive', label: 'revive proj (3 plants)', cost: 45, ok: true, why: '' },
+    { id: 'dew', label: 'dew drop', cost: 40, ok: false, why: 'needs 40 nectar' },
+  ];
+  const cv = mk(100, 30); drawShop(cv, { bed: 'proj', offers, sel: 1, nectar: 12, msg: '' });
+  const text = all(cv);
+  assert.match(text, /nectar shop/); assert.match(text, /12 nectar/);
+  assert.match(text, /revive proj \(3 plants\)\s+45/);
+  assert.match(text, /needs 40 nectar/);
+  assert.match(text, /enter buy/);
+});
+
+test('trophies: the second page is the record, with every bed ever grown', () => {
+  const tr = { got: 1, total: 2, list: [{ name: 'First flight', desc: 'finish a run', got: true }] };
+  const record = { bestStreak: 12, activeDays: 40, blooms: 73, harvested: 20, pestsCaught: 3, beds: [{ name: 'old-proj', first: '2026-01-02', last: '2026-03-04', blooms: 9, harvested: 2 }] };
+  const cv = mk(100, 30); drawTrophies(cv, tr, record, 1);
+  const text = all(cv);
+  assert.match(text, /pressed flowers/); assert.match(text, /best streak 12 days/); assert.match(text, /old-proj/);
+});

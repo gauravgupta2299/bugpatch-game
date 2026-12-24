@@ -38,7 +38,7 @@ export function startWeb({ P, save, cfg, port = DEFAULT_PORT, open = true, termP
   applyEvents(save, scanAll(save, P, mem)); tickNow();
 
   const statusPayload = () => {
-    const now = Date.now(), v = gardenView(save, now);
+    const now = Date.now(), v = gardenView(save, now, { south: isSouth(cfg) });
     return { type: 'status', now, nectar: save.nectar, termApp, night: v.night, usage: v.usage, beds: v.beds.slice(0, 8).map(b => ({ name: b.name, agent: b.agent, status: b.status, fruit: b.fruit })) };
   };
   // Everything the page needs on load (and after a result): the status plus settings and progress.

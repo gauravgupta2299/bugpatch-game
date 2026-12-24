@@ -222,7 +222,7 @@ Terminals can't play audio, so bugpatch writes tiny synthesized WAV effects to i
 | `bugpatch doctor` | What bugpatch detected: terminal, colour, unicode, sound, logs, hooks |
 | `bugpatch upgrade` | Install the newest version (npm, Homebrew or apt, whichever you used) |
 | `bugpatch config [key value]` | `sound` / `bell` / `autoFocus` / `reduceMotion` / `colorblind` / `updateCheck` / `playLink` `on|off`, `ui terminal|web` |
-| `bugpatch snapshot` | Print one frame (`--screen=garden|night|select|play|over --size=WxH`) |
+| `bugpatch snapshot` | Print one frame (`--screen=garden|night|select|play|over|shop|record --size=WxH`) |
 | `bugpatch help [command]` | Usage, or details and examples for one command (same as `bugpatch <command> --help`) |
 
 Flags: `--color=truecolor|256|16|none`, `--ascii`, `--mute`, `--demo-night`, `--terminal` (ignore `ui web` once), `-h` / `--help`, `-v` / `--version`.

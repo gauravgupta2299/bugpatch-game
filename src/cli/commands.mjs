@@ -101,7 +101,9 @@ export async function snapshot(P, flags) {
   const { Canvas } = await import('../game/canvas.mjs');
   const { CHARS, stepGame, steer, autopilot } = await import('../game/runner.mjs');
   const { mulberry32 } = await import('../game/rng.mjs');
-  const { drawGame, drawGameOver, drawSelect, drawGarden } = await import('../game/screens.mjs');
+  const { drawGame, drawGameOver, drawSelect, drawGarden, drawShop, drawTrophies } = await import('../game/screens.mjs');
+  const { shopOffers, recordView } = await import('../living.mjs');
+  const { trophies } = await import('../game/progress.mjs');
   const { gameFor, gardenView, targetBedName, lookedIn } = await import('../glue.mjs');
   const { nectarFor } = await import('../game/progress.mjs');
   const { rasterize } = await import('../game/raster.mjs');
@@ -110,7 +112,10 @@ export async function snapshot(P, flags) {
   const cv = new Canvas(W, H * 2), now = Date.now(), screen = flags.screen || 'garden';
   const save = refreshedSave(P, { write: false });
   const ci = Math.min(CHARS.length - 1, Math.max(0, Number(flags.char) || 0));
-  if (screen === 'select') drawSelect(cv, ci, now, save.bests, targetBedName(save));
+  const bed = targetBedName(save);
+  if (screen === 'select') drawSelect(cv, ci, now, save.bests, bed);
+  else if (screen === 'shop') drawShop(cv, { bed, offers: shopOffers(save, bed, now), sel: 0, nectar: save.nectar, msg: '' });
+  else if (screen === 'record') drawTrophies(cv, trophies(save), recordView(save, now), 1);
   else if (screen === 'play' || screen === 'over') {
     const g = gameFor(save, ci, mulberry32(Number(flags.seed) || 1));
     for (let i = 0; i < 800; i++) { // fly a little so the frame has something in it
@@ -122,7 +127,7 @@ export async function snapshot(P, flags) {
     else drawGame(cv, g, now);
   } else {
     const demoAt = screen === 'night' ? now - 10 * 60e3 : null;
-    drawGarden(cv, gardenView(save, now, { demoAt, ascii: !caps.unicode, lookedIn: lookedIn(P) }), now, 0, null);
+    drawGarden(cv, gardenView(save, now, { demoAt, ascii: !caps.unicode, lookedIn: lookedIn(P), south: isSouth(loadConfig(P.config)) }), now, 0, null);
   }
   if (typeof flags.ppm === 'string') {
     const { w, h, px } = rasterize(cv, 6), img = Buffer.alloc(w * h * 3);

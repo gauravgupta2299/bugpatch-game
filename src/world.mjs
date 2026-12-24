@@ -123,9 +123,11 @@ export function harvest(save, now = Date.now()) {
     n++; b.harvested = (b.harvested || 0) + 1;
     if (b.seeds > 0) { b.seeds--; b.plants[i] = { g: 0, v: variety(save, b, name, i + n) }; } else p.g = BLOOM - 1;
   });
-  save.nectar += Math.floor(n * NECTAR_PER_FRUIT * streakMult(save, localDay(now))); save.totals.harvested += n;
+  save.nectar += harvestNectar(save, n, now); save.totals.harvested += n;
   return n;
 }
+// What n fruit pay, with the streak bonus.
+export const harvestNectar = (save, n, now = Date.now()) => Math.floor(n * NECTAR_PER_FRUIT * streakMult(save, localDay(now)));
 
 export const bedsByRecency = save => Object.entries(save.beds).sort((a, b) => b[1].lastT - a[1].lastT);
 

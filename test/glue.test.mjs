@@ -40,3 +40,21 @@ test('a bed with bought slots shows all its plants', () => {
   assert.equal(gardenView(s, Date.now()).beds[0].plants.length, 7);
   assert.equal(targetPlants(s).length, 7);
 });
+
+test('the garden view carries the heatmap, streak, season, and each bed\'s wilting, pests and slots', async () => {
+  const { localDay, dayAdd, HEATMAP_WEEKS } = await import('../src/living.mjs');
+  const now = Date.parse('2026-12-24T12:00:00Z'), today = localDay(now);
+  const s = freshSave();
+  applyEvents(s, [{ t: now, agent: 'claude', project: 'p', kind: 'prompt' }]);
+  applyEvents(s, [{ t: now - 6 * 864e5, agent: 'claude', project: 'q', kind: 'prompt' }]);
+  s.decayFrom = dayAdd(today, -30);
+  s.beds.q.pests = 2;
+  const v = gardenView(s, now);
+  assert.equal(v.heatmap.days.length, HEATMAP_WEEKS * 7);
+  assert.deepEqual(v.streak, { n: 1, mult: 1 + 1 / 30, dew: 0 });
+  assert.equal(v.season, 'winter');
+  assert.equal(gardenView(s, now, { south: true }).season, 'summer');
+  const q = v.beds.find(b => b.name === 'q'), p = v.beds.find(b => b.name === 'p');
+  assert.deepEqual([q.wilting, q.pests, q.slots], [6, 2, 5]);
+  assert.deepEqual([p.wilting, p.pests], [0, 0]);
+});

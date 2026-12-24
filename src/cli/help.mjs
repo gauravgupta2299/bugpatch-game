@@ -17,7 +17,7 @@ usage:
   bugpatch doctor          what bugpatch detected about your setup
   bugpatch upgrade         install the newest version (npm, Homebrew or apt)
   bugpatch config [k v]    sound|bell|autoFocus|reduceMotion|colorblind|updateCheck|playLink on|off · ui terminal|web
-  bugpatch snapshot        print one frame (--screen=garden|night|select|play|over --size=WxH)
+  bugpatch snapshot        print one frame (--screen=garden|night|select|play|over|shop|record --size=WxH)
   bugpatch help [command]  more about one command (also: bugpatch <command> --help)
 
 flags: --color=truecolor|256|16|none  --ascii  --mute  --demo-night  --terminal  --help  --version
@@ -175,7 +175,7 @@ examples:
 Never changes your save.
 
 options:
-  --screen=garden|night|select|play|over
+  --screen=garden|night|select|play|over|shop|record
   --size=WxH          default 100x30
   --char=0|1|2        which guardian
   --ppm=FILE          also write the pixels as an image

@@ -2,8 +2,9 @@
 import { CHARS } from './game/runner.mjs';
 import { startRun, colourOf, checkAchievements, recordDaily, runStats, trophies, nectarFor } from './game/progress.mjs';
 import { MAX_PLANTS, RIPE } from './game/art.mjs';
-import { streakMult, localDay, slotsOf } from './living.mjs';
-import { activeNight, bedsByRecency, bedStatus, longTurn, plantCounts, NECTAR_PER_FRUIT } from './world.mjs';
+import { streakMult, streakOf, localDay, slotsOf, heatmap, idleDays, isWilting } from './living.mjs';
+import { seasonOf } from './game/season.mjs';
+import { activeNight, bedsByRecency, bedStatus, longTurn, plantCounts, harvestNectar } from './world.mjs';
 
 // The bed a run flies over: the most recently active one that has plants.
 export const targetBed = save => bedsByRecency(save).find(([, b]) => b.plants.length) || null;
@@ -40,18 +41,22 @@ export function finishGame(g, save) {
 export const lookedIn = P => `${P.claude}, ~/.claude-*, ${P.codex} and ~/.codex-*`;
 
 // Ripe fruit just sits there until it's picked: say so.
-const harvestHint = save => {
+const harvestHint = (save, now) => {
   const { fruit } = plantCounts(save);
-  return fruit ? `${fruit} ripe fruit: press h to harvest (+${fruit * NECTAR_PER_FRUIT} nectar)` : null;
+  return fruit ? `${fruit} ripe fruit: press h to harvest (+${harvestNectar(save, fruit, now)} nectar)` : null;
 };
 
 // What the garden screen needs, and nothing else (also sent to the browser).
-export function gardenView(save, now, { demoAt = null, lookedIn = '', ascii = false, update = null } = {}) {
-  const totals = { seeds: 0, water: 0, sun: 0, compost: 0 };
+export function gardenView(save, now, { demoAt = null, lookedIn = '', ascii = false, update = null, south = false } = {}) {
+  const totals = { seeds: 0, water: 0, sun: 0, compost: 0 }, today = localDay(now);
   const beds = bedsByRecency(save).map(([name, b]) => {
     totals.seeds += b.seeds; totals.water += b.water; totals.sun += b.sun; totals.compost += b.compost;
-    return { name, agent: b.agent, status: bedStatus(b, save, now), plants: plantView(b), fruit: b.plants.filter(p => p.g >= RIPE).length };
+    return {
+      name, agent: b.agent, status: bedStatus(b, save, now), plants: plantView(b), fruit: b.plants.filter(p => p.g >= RIPE).length,
+      wilting: isWilting(save, b, today) ? idleDays(save, b, today) : 0, pests: b.pests || 0, slots: slotsOf(b),
+    };
   });
   const usage = save.usage.codex && save.usage.codex.resetsAt > now ? save.usage.codex : null;
-  return { beds, totals, nectar: save.nectar, night: activeNight(save, now, demoAt), usage, lookedIn, ascii, update, harvest: harvestHint(save), longTurn: longTurn(save, now), trophies: trophies(save) };
+  return { beds, totals, nectar: save.nectar, night: activeNight(save, now, demoAt), usage, lookedIn, ascii, update, harvest: harvestHint(save, now), longTurn: longTurn(save, now), trophies: trophies(save),
+    heatmap: heatmap(save, today), streak: { n: streakOf(save, today), mult: streakMult(save, today), dew: save.dew }, season: seasonOf(now, south) };
 }

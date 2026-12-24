@@ -95,8 +95,11 @@ export function closeDay(save, day) {
 // ───────────────────────────── the daily step ─────────────────────────────
 export const slotsOf = bed => bed.slots || MAX_PLANTS;
 export const isInfested = (bed, i) => i < (bed.pests || 0); // pests sit on the first plants
-// Full quiet days between a bed's last active day (or revive, or the upgrade) and `day`.
-export const idleDays = (save, bed, day) => dayDiff([bed.lastDay, bed.revivedDay, save.decayFrom].filter(Boolean).reduce(later), day);
+// Full quiet days between a bed's last active day (or revive, or the upgrade) and `day`; 0 when none is known.
+export function idleDays(save, bed, day) {
+  const since = [bed.lastDay, bed.revivedDay, save.decayFrom].filter(Boolean);
+  return since.length ? dayDiff(since.reduce(later), day) : 0;
+}
 export const isWilting = (save, bed, day) => idleDays(save, bed, day) > GRACE_DAYS;
 
 function wiltDay(save, name, day) {
@@ -144,7 +147,8 @@ export function recordView(save, now) {
   const beds = new Map(Object.entries(save.record.beds).map(([name, r]) => [name, { name, ...r }]));
   for (const [name, b] of Object.entries(save.beds)) {
     const r = beds.get(name) || { name, first: '', last: '', blooms: 0, harvested: 0 };
-    beds.set(name, { name, first: [r.first, b.firstDay].filter(Boolean).sort()[0] || '', last: later(r.last, b.lastDay || ''), blooms: r.blooms + (b.blooms || 0), harvested: r.harvested + (b.harvested || 0) });
+    const last = b.lastDay || (b.lastT ? localDay(b.lastT) : ''); // beds from before v3 have no lastDay yet
+    beds.set(name, { name, first: [r.first, b.firstDay].filter(Boolean).sort()[0] || '', last: later(r.last, last), blooms: r.blooms + (b.blooms || 0), harvested: r.harvested + (b.harvested || 0) });
   }
   const list = [...beds.values()].sort((a, b) => (b.last > a.last ? 1 : b.last < a.last ? -1 : 0));
   return {
