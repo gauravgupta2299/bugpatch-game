@@ -68,7 +68,7 @@ function longTurnView(save, now) {
   const lts = longTurns(save, now);
   return lts.length ? { agents: [...new Set(lts.map(t => t.agent))], ms: lts[0].ms } : null;
 }
-export function gardenView(save, now, { demoAt = null, lookedIn = '', ascii = false, update = null, south = false } = {}) {
+export function gardenView(save, now, { demoAt = null, lookedIn = '', ascii = false, update = null, south = false, reduceMotion = false } = {}) {
   const totals = { seeds: 0, water: 0, sun: 0, compost: 0 }, today = localDay(now);
   const beds = bedsByRecency(save).map(([name, b]) => {
     totals.seeds += b.seeds; totals.water += b.water; totals.sun += b.sun; totals.compost += b.compost;
@@ -78,6 +78,6 @@ export function gardenView(save, now, { demoAt = null, lookedIn = '', ascii = fa
     };
   });
   const usage = save.usage.codex && save.usage.codex.resetsAt > now ? save.usage.codex : null;
-  return { beds, totals, nectar: save.nectar, night: activeNight(save, now, demoAt), usage, lookedIn, ascii, update, harvest: harvestHint(save, now), longTurn: longTurnView(save, now), trophies: trophies(save),
+  return { beds, totals, nectar: save.nectar, night: activeNight(save, now, demoAt), usage, lookedIn, ascii, update, harvest: harvestHint(save, now), longTurn: longTurnView(save, now), reduceMotion, trophies: trophies(save),
     heatmap: heatmap(save, today), streak: { n: streakOf(save, today), mult: streakMult(save, today), dew: save.dew }, season: seasonOf(now, south) };
 }

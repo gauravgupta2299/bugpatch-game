@@ -23,6 +23,14 @@ export function noteAgent(b, agent, t) {
   if (!Object.hasOwn(b.agents, agent) || b.agents[agent] < t) setOwn(b.agents, agent, t);
 }
 // The agents that worked in a bed, the most recent first (a bed from before save v4 knows only its latest).
+// Each agent's own turn in a bed (two agents can work in one project at once): its last turn event and prompt.
+function noteTurn(b, e) {
+  if (!b.turns) b.turns = {};
+  if (!Object.hasOwn(b.turns, e.agent)) setOwn(b.turns, e.agent, { t: 0, kind: '', promptT: 0 });
+  const tn = b.turns[e.agent];
+  if (e.t >= tn.t) { tn.t = e.t; tn.kind = e.kind; }
+  if (e.kind === 'prompt' && e.t >= tn.promptT) tn.promptT = e.t;
+}
 export const agentsOf = b => b.agents && Object.keys(b.agents).length
   ? Object.keys(b.agents).sort((x, y) => b.agents[y] - b.agents[x]) : b.agent ? [b.agent] : [];
 // The bed of each event's project: the agents that worked there, nothing else (a one-time pass over history).
@@ -72,6 +80,7 @@ export function applyEvents(save, events, now = Date.now()) {
     if (e.kind === 'busy') { if (e.t > b.lastT) b.lastT = e.t; if (!b.agent) b.agent = e.agent; continue; }
     if (e.t >= b.lastT) { b.lastT = e.t; b.lastKind = e.kind; b.agent = e.agent; }
     if (e.kind === 'prompt' && e.t >= (b.promptT || 0)) b.promptT = e.t;
+    noteTurn(b, e);
     if (e.echo || !capOk(save, e)) continue;
     if (CAPS[e.kind]) markActive(save, b, e.t); // only counted agent work marks a day (living.mjs)
     if (save.recount) { count(b, e.kind); continue; }
@@ -173,9 +182,14 @@ export function plantCounts(save) {
 export function longTurns(save, now, minMs = 30e3) {
   const out = [];
   for (const [project, b] of Object.entries(save.beds)) {
-    if (!b.promptT || b.lastKind === 'turn_end' || b.lastKind === 'needs_input') continue;
-    if (now - b.lastT > ACTIVE_MS || now - b.promptT < minMs) continue;
-    out.push({ agent: b.agent, project, since: b.promptT, ms: now - b.promptT });
+    // each agent's own turn; a bed from before save v4 knows only the latest agent's
+    const turns = b.turns ? Object.entries(b.turns) : [[b.agent, { promptT: b.promptT, kind: b.lastKind, t: b.lastT }]];
+    for (const [agent, tn] of turns) {
+      if (!tn.promptT || tn.kind === 'turn_end' || tn.kind === 'needs_input') continue;
+      const last = Math.max(tn.t, b.agents && Object.hasOwn(b.agents, agent) ? b.agents[agent] : 0); // steps keep it live
+      if (now - last > ACTIVE_MS || now - tn.promptT < minMs) continue;
+      out.push({ agent, project, since: tn.promptT, ms: now - tn.promptT });
+    }
   }
   return out.sort((a, z) => a.since - z.since);
 }

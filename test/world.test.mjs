@@ -2,7 +2,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { freshSave } from '../src/store.mjs';
 import { SEASON_GROWTH } from '../src/game/season.mjs';
-import { applyEvents, tick, activeNight, harvest, bedsByRecency, bedStatus, statusLine, longTurn, agentsOf, MAX_PLANTS } from '../src/world.mjs';
+import { applyEvents, tick, activeNight, harvest, bedsByRecency, bedStatus, statusLine, longTurn, longTurns, agentsOf, MAX_PLANTS } from '../src/world.mjs';
 
 const H = 3600e3, T0 = Date.parse('2026-12-16T10:00:00Z');
 const ev = (kind, i = 0, extra = {}) => ({ t: T0 + i * 1000, agent: 'claude', project: 'p', kind, ...extra });
@@ -224,4 +224,16 @@ test('a bed from before agents were kept keeps its old agent when another one wo
   delete s.beds.p.agents; // as 0.7.0 saved it
   applyEvents(s, [ev('prompt', 1)]);
   assert.deepEqual(agentsOf(s.beds.p), ['claude', 'antigravity']);
+});
+
+test('two agents on long turns in one project are both named; one finishing leaves the other', () => {
+  const s = freshSave(), now = T0 + 60e3;
+  applyEvents(s, [ev('prompt', 0), ev('prompt', 5, { agent: 'antigravity' }), ev('busy', 50), ev('busy', 55, { agent: 'antigravity' })]);
+  assert.deepEqual(longTurns(s, now).map(t => t.agent), ['claude', 'antigravity']);
+  applyEvents(s, [ev('turn_end', 56)]);
+  assert.deepEqual(longTurns(s, now).map(t => t.agent), ['antigravity']);
+  const old = freshSave(); applyEvents(old, [ev('prompt', 0)]); delete old.beds.p.turns; // a bed from 0.7.0
+  assert.deepEqual(longTurns(old, now).map(t => t.agent), ['claude']);
+  const odd = freshSave(); applyEvents(odd, [ev('prompt', 0, { agent: '__proto__' })]);
+  assert.deepEqual(longTurns(odd, now).map(t => t.agent), ['__proto__']);
 });

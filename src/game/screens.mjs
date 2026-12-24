@@ -257,7 +257,20 @@ function fitKeys(w, keys) {
   return line(ks).slice(0, w);
 }
 
+// Text wider than `width`: it ticks slowly across (the start, then the rest), or with `still` (reduce motion)
+// ends in an ellipsis. `ell` is the ellipsis to use (ASCII panes get '~').
+export const TICKER_CPS = 3; // characters per second
+const TICKER_GAP = '   ';
+const TICKER_MIN = 6; // narrower than this after the status, the whole label ticks instead
+export function ticker(text, width, now, { still = false, ell = '…' } = {}) {
+  if (text.length <= width) return text;
+  if (still || width < 2) return text.slice(0, Math.max(0, width - 1)) + ell;
+  const loop = text + TICKER_GAP, i = Math.floor(now / 1000 * TICKER_CPS) % loop.length;
+  return (loop + loop).slice(i, i + width);
+}
+
 export function drawGarden(cv, view, now, page, banner) {
+  const tick = { still: !!view.reduceMotion, ell: view.ascii ? '~' : '…' };
   const W = cv.w, H = cv.h >> 1;
   const night = view.night;
   const cu = view.usage && view.usage.resetsAt > now ? view.usage : null;
@@ -334,11 +347,11 @@ export function drawGarden(cv, view, now, page, banner) {
     const sc = b.wilting ? WILT : status.startsWith('working') ? GREEN : status === 'needs you' ? PINK : status.startsWith('resting') ? 0x79c0ff : MUTED;
     cv.rect(x, (y + PH - 1) * 2, PW, 2, SOIL_DK);
     const right = b.fruit && !b.wilting ? `${b.fruit} ripe ` : ''; // a wilting bed's fruit is rotting
-    // the latest agent with its status, then the others that worked here: by name if they fit, else a count
-    const base = ` ${b.agent || '?'} · ${status}`, others = (b.agents || []).filter(a => a !== b.agent);
-    const names = others.map(a => ` +${a}`).join(''), room = PW - right.length;
+    // the latest agent with its status, then the others that worked here (ticking across when they don't fit)
+    const base = ` ${b.agent || '?'} · ${status}`, room = PW - right.length;
+    const names = (b.agents || []).filter(a => a !== b.agent).map(a => `+${a}`).join(' ');
     const left = b.wilting ? ` wilting · ${b.wilting} days quiet`
-      : !others.length || (base + names).length <= room ? base + names : `${base} +${others.length} more`;
+      : !names ? base : room - base.length > TICKER_MIN ? `${base} ${ticker(names, room - base.length - 1, now, tick)}` : ticker(`${base} ${names}`, room, now, tick);
     cv.text(x, y + PH - 1, left.slice(0, PW - right.length).padEnd(PW - right.length) + right, sc, SOIL_DK);
   });
   // footer
@@ -347,7 +360,7 @@ export function drawGarden(cv, view, now, page, banner) {
   const lt = view.longTurn, many = lt && lt.agents.length > 1;
   const offer = !banner && lt ? `${lt.agents.join(' + ')} ${many ? 'are on long turns' : 'is on a long turn'} (${fmtDurShort(lt.ms)}): press b to play` : null;
   const line = banner || offer || view.harvest || view.update;
-  if (line) cv.textC(top - 1, ` ${line} `, 0x0d1117, GOLD);
+  if (line) cv.textC(top - 1, ` ${ticker(line, W - 4, now, tick)} `, 0x0d1117, GOLD);
 }
 
 
