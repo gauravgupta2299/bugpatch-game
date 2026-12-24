@@ -73,10 +73,10 @@ export async function setupWizard(P, flags = {}, { ask = askLine, log = console.
   }
   const steps = [
     ['2/4  live hooks: your run pauses the moment an agent finishes', { step: 'hooks' }],
-    ['3/4  the Claude Code statusline: garden stats and a ▶ play link while your agent works', { step: 'statusline' }],
+    ['3/4  the statusline (Claude Code, Antigravity): garden stats and a ▶ Play link', { step: 'statusline' }],
     ['4/4  a key that opens bugpatch beside your agent (tmux: prefix + B · iTerm2: a key you pick)', { step: 'keys' }],
   ];
-  if (dry) steps.splice(0, 3, ['everything setup would change', { statusline: true, extras: ['tmux', 'iterm'] }]);
+  if (dry) steps.splice(0, 3, ['everything setup would change', { statusline: true, extras: ['tmux', 'iterm', 'agy-statusline'] }]);
   for (const [title, opts] of steps) {
     log(`\n${dry ? '' : 'bugpatch setup · '}${title}`);
     const plan = planInstall(P, opts);

@@ -152,6 +152,7 @@ const antigravity = {
     const ours = {
       PostToolUse: [{ matcher: 'write_file|edit_file', hooks: [{ type: 'command', command: emitCmd(node, bin, 'edit', 'antigravity', true), timeout: 5 }] }],
       Stop: [{ type: 'command', command: emitCmd(node, bin, 'turn_end', 'antigravity', true), timeout: 5 }],
+      PreInvocation: [{ type: 'command', command: emitCmd(node, bin, 'invoke', 'antigravity', true), timeout: 5 }], // turn start + busy (see emit.mjs)
     };
     if (JSON.stringify(h.bugpatch) === JSON.stringify(ours)) return {};
     h.bugpatch = ours;
@@ -248,6 +249,33 @@ const tmux = {
   has: text => text.split('\n').some(l => l.endsWith(TMUX_END)),
 };
 
+// ── Antigravity CLI statusline (https://antigravity.google/docs/cli/statusline): the same garden line and
+// ▶ Play link as in Claude Code, shown below Antigravity's own line (stack_with_default). Only with setup's
+// statusline step; it never replaces a statusline you set up yourself.
+const agyStatus = {
+  id: 'agy-statusline', label: 'Antigravity statusline', optIn: true,
+  file: P => P.agySettings,
+  present: P => exists(path.dirname(P.agySettings)),
+  plan(P, node, bin, { statusline = false } = {}) {
+    if (!statusline) return {};
+    const f = this.file(P), before = read(f);
+    const { obj: s, bad } = parseObject(f, before);
+    if (bad) return { note: `${bad}; skipped the Antigravity statusline` };
+    if (s.statusLine && !isOurs(s.statusLine)) return { note: 'you already have a statusline in Antigravity; to show bugpatch in it, add the output of `bugpatch status --line` to your script' };
+    const want = { type: 'command', command: cmdLine(node, bin, 'status --line --link'), stack_with_default: true };
+    if (JSON.stringify(s.statusLine) === JSON.stringify(want)) return {};
+    s.statusLine = want;
+    return { change: { file: f, before: before ?? '', after: stringify(s, styleOf(before)) }, text: before };
+  },
+  strip(text) {
+    const s = JSON.parse(text);
+    if (!s || !s.statusLine || !isOurs(s.statusLine)) return null;
+    delete s.statusLine;
+    return stringify(s, styleOf(text));
+  },
+  has: text => { try { return isOurs(JSON.parse(text).statusLine || {}); } catch { return false; } },
+};
+
 // ── iTerm2: a "bugpatch" profile in DynamicProfiles/ (a file iTerm2 reads and watches; its own settings are
 // never edited). Its command starts the game, so one key binding (Settings → Keys → Key Bindings: "Split
 // Vertically with Profile" → bugpatch) opens it beside your agent. iTerm2 keeps key bindings in its own
@@ -274,7 +302,7 @@ const iterm = {
 export const adaptersFor = P => [
   ...claudeDirs(P, { forSetup: true, confirmedOnly: true }).map(perHome(P, 'claude', claude, 'Claude Code hooks', 'settings.json')),
   ...codexDirs(P, { confirmedOnly: true }).map(perHome(P, 'codex', codex, 'Codex notify', 'config.toml')),
-  antigravity, aider, opencode, tmux, iterm,
+  antigravity, agyStatus, aider, opencode, tmux, iterm,
 ];
 
 // Every change to make, with the original bytes to record for each file. An adapter error stops the install.
@@ -282,7 +310,7 @@ export const adaptersFor = P => [
 // that), 'keys' (the tmux key and the iTerm2 profile). Without a step: everything asked for by statusline/extras.
 const STEP = {
   hooks: (a, o) => (a.optIn ? null : { ...o, statusline: false }),
-  statusline: (a, o) => (a.plan === claude.plan ? { ...o, statusline: true, hooks: false } : null),
+  statusline: (a, o) => (a.plan === claude.plan || a.id === 'agy-statusline' ? { ...o, statusline: true, hooks: false } : null),
   keys: (a, o) => (a.id === 'tmux' || a.id === 'iterm' ? o : null),
 };
 export function planAdapters(P, node, bin, { extras = [], step = null, ...all } = {}) {

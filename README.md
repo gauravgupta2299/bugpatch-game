@@ -63,7 +63,7 @@ The repository is served over HTTPS from GitHub Pages but isn't signed yet (`tru
 1. Open a second terminal pane next to your agent (or run `bugpatch pane` inside tmux / Zellij).
 2. Run `bugpatch`. You'll see one garden bed per project your agents have worked on.
 3. Press `b` to play. When your agent finishes a turn, a card pops up: *"claude finished · my-app"*, with **Enter** to keep playing or **b** to go back to your agent.
-   In Claude Code, the statusline always has a **▶ Play** link, and while your agent works it says so: `claude is working 2m 10s · ▶ Play in the meantime`. Cmd+click (Ctrl+click on Windows/Linux) opens the game in your browser, which pauses and brings your terminal back when the agent finishes. Links work in iTerm2, Kitty, WezTerm, Ghostty and most modern terminals; inside tmux or over ssh they may be stripped. Where they can't be clicked (macOS Terminal.app), it shows the command instead: `bugpatch web`. To play in the terminal instead, use a key: in tmux, `prefix + B` opens the game beside your agent; in iTerm2, `bugpatch setup` adds a "bugpatch" profile and you bind it to a key once (Settings → Keys → Key Bindings → + → e.g. ⌘⇧B → "Split Vertically with Profile" → bugpatch). Claude Code itself has no shortcut that can start another program. Turn the link off: `bugpatch config playLink off`.
+   In Claude Code, the statusline always has a **▶ Play** link, and while your agent works it says so: `claude is working 2m 10s · ▶ Play in the meantime`. Cmd+click (Ctrl+click on Windows/Linux) opens the game in your browser, which pauses and brings your terminal back when the agent finishes. Links work in iTerm2, Kitty, WezTerm, Ghostty and most modern terminals; inside tmux or over ssh they may be stripped. Where they can't be clicked (macOS Terminal.app), it shows the command instead: `bugpatch web`. ([What you get with each agent and terminal](#what-you-get-with-each-agent-and-terminal).) To play in the terminal instead, use a key: in tmux, `prefix + B` opens the game beside your agent; in iTerm2, `bugpatch setup` adds a "bugpatch" profile and you bind it to a key once (Settings → Keys → Key Bindings → + → e.g. ⌘⇧B → "Split Vertically with Profile" → bugpatch). Claude Code itself has no shortcut that can start another program. Turn the link off: `bugpatch config playLink off`.
 4. Optional: `bugpatch setup` walks you through connecting your agents: it lists what it found (every Claude Code folder, Codex, Antigravity, Aider, OpenCode), asks for any folder it missed, then asks before each step: live hooks (instant pause), the Claude Code statusline and a key that opens the game beside your agent (tmux, iTerm2). It shows every change first; `bugpatch hooks remove` undoes it.
 
 Works out of the box with **Claude Code** and **Codex** (it reads their session logs). `bugpatch setup` also connects **Antigravity** (Gemini CLI's successor), **Aider** and **OpenCode** through their own hook settings. Any other tool or script can join in with `bugpatch emit` (see [docs/ADAPTERS.md](docs/ADAPTERS.md)).
@@ -115,6 +115,39 @@ bugpatch emit turn_end --agent aider     # pauses the run
 Recipes for each tool are in [docs/ADAPTERS.md](docs/ADAPTERS.md).
 
 **When you hit your usage limit,** night falls with a countdown to the reset time it read from your agent. Close bugpatch if you like: `bugpatch remind` sends one desktop notification when your tokens are back.
+
+## What you get with each agent and terminal
+
+Everything else (the garden, the game, `bugpatch`, `bugpatch web`) is the same everywhere. What differs is how much each agent tells bugpatch, and what your terminal can do with a link or a key.
+
+**Agents**
+
+| | Claude Code | Codex | Antigravity | Aider | OpenCode |
+|---|---|---|---|---|---|
+| How bugpatch hears from it | its logs (read-only) + hooks | its logs (read-only) + `notify` | hooks | `notifications_command` | a plugin |
+| Garden grows from | prompts, edits, tests, commits | prompts, edits, tests, commits | prompts, file edits | finished turns | file edits |
+| "*agent* is working" | ✓ | ✓ | ✓ | – | – |
+| Run pauses when it finishes | ✓ | ✓ | ✓ | ✓ | ✓ (also when it asks for permission) |
+| ▶ Play link inside the agent | ✓ its statusline, redrawn every 5 s | – Codex's status line takes only its own items (custom ones need an experimental MCP provider: on the [to-do list](docs/TODO.md)) | ✓ below Antigravity's own status line, redrawn when the agent's state changes | – no status line | – would need a TUI plugin ([to-do](docs/TODO.md)) |
+| Night when it hits its usage limit | ✓ | ✓ (with % used) | – | – | – |
+
+For Claude Code and Codex the hooks only make things instant; without them bugpatch still sees everything from the logs, a moment later. The ▶ Play link reports every agent: if Codex is working in another tab, Claude Code's statusline says `codex is working · ▶ Play in the meantime`. Run `bugpatch setup` to connect everything you use.
+
+**Terminals**
+
+| | ▶ Play link (Cmd/Ctrl+click) | One key opens the game beside your agent |
+|---|---|---|
+| **iTerm2** | ✓ | ✓ `bugpatch setup` adds a "bugpatch" profile; bind it once: Settings → Keys → Key Bindings → + → ⌘⇧B → "Split Vertically with Profile" → bugpatch |
+| **Ghostty** | ✓ | its keys can't start a program: split (⌘D / Ctrl+Shift+O) and run `bugpatch` |
+| **WezTerm** | ✓ | add to `wezterm.lua` keys: `{ key = 'B', mods = 'CMD\|SHIFT', action = wezterm.action.SplitPane { direction = 'Right', command = { args = { 'bugpatch' } } } }` |
+| **kitty** | ✓ | add to `kitty.conf`: `map ctrl+alt+b launch --location=vsplit bugpatch` |
+| **tmux** (in any terminal) | only if tmux passes links on (tmux 3.4+: `set -as terminal-features ',*:hyperlinks'`) | ✓ `prefix + B` (`bugpatch setup` adds it) |
+| **Zellij** | depends on the terminal | `bugpatch pane` |
+| **Windows Terminal** | ✓ | split (Alt+Shift+D) and run `bugpatch` |
+| **VS Code / Cursor** | ✓ | the terminal's split button, then `bugpatch` |
+| **macOS Terminal.app** | – shows `▶ Play: run bugpatch web` instead | new tab (⌘T) and run `bugpatch` |
+
+If the link shows but can't be clicked, the agent may not have detected link support: start Claude Code with `FORCE_HYPERLINK=1 claude`. Only iTerm2 has been tried by hand so far; the other rows follow each terminal's documentation. Over ssh the link points at the remote machine: forward the port (`ssh -L`) as `bugpatch web` prints.
 
 ## Terminal or browser?
 
