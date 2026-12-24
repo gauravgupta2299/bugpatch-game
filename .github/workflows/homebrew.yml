@@ -1,13 +1,13 @@
 name: homebrew
 # Keeps the Homebrew tap (gauravgupta2299/homebrew-bugpatch) on the newest bugpatch.
 # A release reaches npm only once a maintainer approves the staged publish, so instead of running inside
-# release.yml this checks npm once a day (or on demand: Actions → homebrew → Run workflow): when npm is ahead of the tap's formula, it opens one pull request on
+# release.yml this checks npm once a week (or on demand: Actions → homebrew → Run workflow): when npm is ahead of the tap's formula, it opens one pull request on
 # the tap with the new url and sha256 (the tarball checked against npm's integrity hash first).
 # Secret: TAP_TOKEN, a fine-grained token for the tap repository only (Contents and Pull requests: read and
 # write). Without it this does nothing.
 on:
   schedule:
-    - cron: '23 6 * * *'   # daily, 06:23 UTC
+    - cron: '23 6 * * 1'   # weekly, Mondays 06:23 UTC
   workflow_dispatch:
 concurrency:
   group: homebrew

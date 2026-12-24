@@ -2,7 +2,7 @@
 
 ## Unreleased
 
-- Releasing: the Homebrew tap gets its update PR automatically (a daily check of npm, or on demand).
+- Releasing: the Homebrew tap gets its update PR automatically (a weekly check of npm, or on demand).
 ## 0.3.0 (2026-12-24)
 
 - **Codex gets the same care as Claude Code:** every Codex folder (`CODEX_HOME`, `~/.codex`, `~/.codex-*`) is read and can get the notify hook, each chaining to its own previous notifier.
