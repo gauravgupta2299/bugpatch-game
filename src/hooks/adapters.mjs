@@ -248,19 +248,42 @@ const tmux = {
   has: text => text.split('\n').some(l => l.endsWith(TMUX_END)),
 };
 
+// ── iTerm2: a "bugpatch" profile in DynamicProfiles/ (a file iTerm2 reads and watches; its own settings are
+// never edited). Its command starts the game, so one key binding (Settings → Keys → Key Bindings: "Split
+// Vertically with Profile" → bugpatch) opens it beside your agent. iTerm2 keeps key bindings in its own
+// preferences, which it overwrites while running, so that one binding is left to you.
+const ITERM_GUID = 'bugpatch-game-profile';
+const iterm = {
+  id: 'iterm', label: 'iTerm2 bugpatch profile', optIn: true,
+  file: P => P.itermProfile,
+  present: P => exists(path.dirname(path.dirname(P.itermProfile))),
+  plan(P, node, bin) {
+    const f = this.file(P), before = read(f);
+    if (before != null && !this.has(before)) return { note: `iTerm2: ${f} isn't bugpatch's; skipped` };
+    const after = JSON.stringify({ Profiles: [{
+      Name: 'bugpatch', Guid: ITERM_GUID,
+      'Custom Command': 'Yes', Command: cmdLine(node, bin, '').trimEnd(),
+      'Close Sessions On End': true, // quitting the game closes its pane
+    }] }, null, 2) + '\n';
+    return before === after ? {} : { change: { file: f, before: before ?? '', after }, text: before };
+  },
+  strip: () => null, // the whole file is bugpatch's: removing deletes it
+  has: text => text.includes(`"${ITERM_GUID}"`),
+};
+
 export const adaptersFor = P => [
   ...claudeDirs(P, { forSetup: true, confirmedOnly: true }).map(perHome(P, 'claude', claude, 'Claude Code hooks', 'settings.json')),
   ...codexDirs(P, { confirmedOnly: true }).map(perHome(P, 'codex', codex, 'Codex notify', 'config.toml')),
-  antigravity, aider, opencode, tmux,
+  antigravity, aider, opencode, tmux, iterm,
 ];
 
 // Every change to make, with the original bytes to record for each file. An adapter error stops the install.
-// step (setup's wizard asks about each separately): 'hooks' (no statusline, no tmux), 'statusline' (only
-// that), 'tmux' (only that). Without a step: everything asked for by statusline/extras.
+// step (setup's wizard asks about each separately): 'hooks' (no statusline, no keys), 'statusline' (only
+// that), 'keys' (the tmux key and the iTerm2 profile). Without a step: everything asked for by statusline/extras.
 const STEP = {
   hooks: (a, o) => (a.optIn ? null : { ...o, statusline: false }),
   statusline: (a, o) => (a.plan === claude.plan ? { ...o, statusline: true, hooks: false } : null),
-  tmux: (a, o) => (a.id === 'tmux' ? o : null),
+  keys: (a, o) => (a.id === 'tmux' || a.id === 'iterm' ? o : null),
 };
 export function planAdapters(P, node, bin, { extras = [], step = null, ...all } = {}) {
   const changes = [], notes = [];

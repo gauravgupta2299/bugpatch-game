@@ -291,3 +291,24 @@ test('an older bugpatch statusline (no refreshInterval) is brought up to date by
   assert.ok(c, 'a change is planned');
   assert.equal(JSON.parse(c.after).statusLine.refreshInterval, 5);
 });
+
+// ── iTerm2: a "bugpatch" profile, so one key binding can split the window and start the game ──
+const itermDir = P => path.dirname(P.itermProfile);
+test('iTerm2: a dynamic "bugpatch" profile that runs the game is added (only when asked); remove deletes it', () => {
+  const { P } = setup();
+  fs.mkdirSync(path.dirname(itermDir(P)), { recursive: true }); // ~/Library/Application Support/iTerm2: iTerm2 is used here
+  assert.ok(!planInstall(P).changes.some(c => c.file === P.itermProfile), 'not without being asked (it is opt-in)');
+  const plan = planInstall(P, { node: 'node', bin: '/x/bugpatch.mjs', step: 'keys' });
+  applyInstall(P, plan);
+  const prof = JSON.parse(fs.readFileSync(P.itermProfile, 'utf8')).Profiles[0];
+  assert.equal(prof.Name, 'bugpatch');
+  assert.equal(prof['Custom Command'], 'Yes');
+  assert.match(prof.Command, /"node" "\/x\/bugpatch\.mjs"/);
+  assert.equal(planInstall(P, { node: 'node', bin: '/x/bugpatch.mjs', step: 'keys' }).changes.length, 0, 'reinstall is a no-op');
+  removeHooks(P);
+  assert.equal(fs.existsSync(P.itermProfile), false);
+});
+test('iTerm2: nothing when iTerm2 is not used here', () => {
+  const { P } = setup();
+  assert.ok(!planInstall(P, { step: 'keys' }).changes.some(c => c.file === P.itermProfile));
+});
