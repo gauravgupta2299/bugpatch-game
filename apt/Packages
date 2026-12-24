@@ -1,0 +1,18 @@
+Package: bugpatch
+Version: 0.8.1
+Architecture: all
+Maintainer: bugpatch maintainers <https://github.com/gauravgupta2299/bugpatch-game/issues>
+Depends: nodejs (>= 18)
+Filename: ./bugpatch_0.8.1_all.deb
+Size: 106052
+MD5sum: dfde3eab43094f4b14439c43c8fa78e3
+SHA1: 1b64b93ee6b5230288d20ad984f484d06b888912
+SHA256: da98751ceb7c9a76c10e9aa5682fffdacf73143c1c82938212a815ac55ca4424
+Section: games
+Priority: optional
+Homepage: https://github.com/gauravgupta2299/bugpatch-game
+Description: endless garden flyer your coding agent grows
+ A small terminal (and browser) game to play while Claude Code, Codex or other
+ coding agents work, or while you wait for your usage limit to reset. It reads
+ agent session logs read-only and grows a pixel garden from your agent's work.
+
