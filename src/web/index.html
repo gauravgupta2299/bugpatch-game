@@ -28,6 +28,13 @@
   button:hover { border-color:var(--muted); }
   .hint { color:var(--muted); font-size:12px; }
   #err { display:none; position:fixed; inset:0; background:#0d1117ee; align-items:center; justify-content:center; text-align:center; padding:30px; }
+  .heat { display:grid; grid-auto-flow:column; grid-template-rows:repeat(7, 9px); grid-auto-columns:9px; gap:2px; margin:4px 0 6px; }
+  .heat i { border-radius:2px; }
+  .offer { display:flex; justify-content:space-between; align-items:center; gap:8px; padding:4px 0; border-bottom:1px dashed #21262d; }
+  .offer button { margin:0; white-space:nowrap; }
+  .offer .why { color:var(--muted); font-size:12px; }
+  select { font:inherit; background:#21262d; color:var(--text); border:1px solid var(--line); border-radius:6px; padding:3px 6px; }
+  .wilting { color:#c08a4a; } .pests { color:#9be564; }
   @media (max-width: 800px) { body { flex-direction:column; } aside { width:auto; height:40vh; border-left:0; border-top:1px solid var(--line); } }
 </style>
 </head>
@@ -37,8 +44,15 @@
   <h1>🌱 bugpatch</h1>
   <p class="sub">a garden your coding agent grows</p>
   <div id="night"></div>
+  <h2>Your streak</h2>
+  <div id="heat" class="heat" aria-label="activity, last 16 weeks"></div>
+  <div id="streak" class="hint"></div>
   <h2>Your agents</h2>
   <div id="beds"><p class="hint">waiting for the local server…</p></div>
+  <h2>Nectar shop</h2>
+  <p class="hint">for <select id="shopbed"></select> · <span id="nectar"></span> nectar</p>
+  <div id="offers"></div>
+  <p id="shopmsg" class="hint"></p>
   <h2>Live activity</h2>
   <ul id="feed"><li>nothing yet: start your agent in the terminal</li></ul>
   <h2>When the agent finishes</h2>
@@ -47,13 +61,13 @@
   <button id="notif">enable desktop notifications</button>
   <button id="back">back to terminal now</button>
   <h2>Keys</h2>
-  <p class="hint">arrows / WASD fly · space ability · p pause · q / esc end run<br>choose: ← → guardian · enter fly · tab daily run · c colour · u unlock a colour<br>gamepad: stick / d-pad fly · A ability · Start pause · X daily · Y colour</p>
+  <p class="hint">arrows / WASD fly · space ability · p pause · q / esc end run<br>choose: ← → guardian · enter fly · b bed · tab daily run · c colour · u unlock a colour<br>gamepad: stick / d-pad fly · A ability · Start pause · X daily · Y colour</p>
 </aside>
 <div id="err"></div>
 <script type="module">
 import { Canvas } from '/game/canvas.mjs';
 import { stepGame, steer, ability, agentAssist, autopilot, CHARS, pauseRun, pauseKey } from '/game/runner.mjs';
-import { drawGame, drawGameOver, drawSelect, drawPause } from '/game/screens.mjs';
+import { drawGame, drawGameOver, drawSelect, drawPause, HEAT } from '/game/screens.mjs';
 import { playWeb, stepSound } from '/game/sfx.mjs';
 import { MASCOT } from '/game/art.mjs';
 import { runStats, dayKey, dailyBest, startRun, nectarFor } from '/game/progress.mjs';
@@ -71,6 +85,7 @@ import { yieldsTo } from '/game/tabs.mjs';
 const T = new URLSearchParams(location.search).get('t');
 const api = (p, body) => fetch(`${p}?t=${T}`, body ? { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) } : {}).then(r => r.json());
 const $ = id => document.getElementById(id);
+const hex = c => '#' + (c & 0xffffff).toString(16).padStart(6, '0');
 const esc = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
 function fail(msg) { const e = $('err'); e.style.display = 'flex'; e.innerHTML = `<div><h1>bugpatch</h1><p>${msg}</p></div>`; }
 
@@ -122,6 +137,7 @@ addEventListener('keydown', e => {
     if (k === 'L') { sel = (sel + CHARS.length - 1) % CHARS.length; play('select'); }
     else if (k === 'R') { sel = (sel + 1) % CHARS.length; play('select'); }
     else if (e.key === 'Tab') toggleDaily();
+    else if (e.key === 'b') nextBed();
     else if (e.key === 'c' || e.key === 'u') colour(e.key === 'u' ? 'buy' : 'next');
     else if (e.key === 'Enter' || e.key === ' ') start();
   } else if (mode === 'over') {
@@ -143,6 +159,10 @@ addEventListener('blur', () => { held.clear(); if (mode === 'game' && game && !g
 let daily = new URLSearchParams(location.search).has('daily'), note = null, noteUntil = 0;
 const say = (s, ms = 2500) => { note = s; noteUntil = Date.now() + ms; };
 function toggleDaily() { daily = !daily; play('select'); }
+// The bed a run flies over: the server lists them most infested first; b picks the next one.
+let runBed = 0;
+const flyBed = () => (state.runBeds || [])[runBed % Math.max(1, (state.runBeds || []).length)] || null;
+function nextBed() { runBed++; play('select'); }
 async function colour(action) {
   try { const r = await api('/colour', { char: CHARS[sel].id, action }); say(action === 'buy' ? r.msg : `colour ${r.msg}`); state = await api('/state'); } catch { }
 }
@@ -150,7 +170,11 @@ function start() {
   api('/char', { i: sel });
   const day = daily ? dayKey() : null;
   const id = CHARS[sel].id;
-  game = startRun(sel, { plants: state.plants || [], bedName: state.bedName, best: (state.bests || {})[id], daily: day, colour: (state.colours || {})[id] || 0 });
+  const bed = flyBed();
+  game = startRun(sel, {
+    plants: bed ? bed.plants : [], bedName: bed ? bed.name : state.bedName, pests: bed ? bed.pests : 0, wilting: bed ? bed.wilting : false,
+    season: state.season, best: (state.bests || {})[id], daily: day, colour: (state.colours || {})[id] || 0,
+  });
   info = null; prev = null; mode = 'game'; play('select');
 }
 async function finish() {
@@ -158,7 +182,7 @@ async function finish() {
   info = { nectar: nectarFor(game.score), newBest: game.score > ((state.bests || {})[game.ch.id] || 0) };
   try {
     const r = await api('/result', { char: game.ch.id, score: game.score, caught: game.caught, stats: runStats(game) });
-    info = r; state = await api('/state');
+    info = r; state = await api('/state'); shop();
   } catch { }
 }
 
@@ -220,7 +244,21 @@ es.onerror = () => { $('beds').innerHTML = '<p class="hint">lost the local serve
 
 function panel() {
   const cls = s => s.startsWith('working') ? 'working' : s === 'needs you' ? 'needs' : s.startsWith('resting') ? 'resting' : 'idle';
-  $('beds').innerHTML = (status.beds || []).map(b => `<div class="bed"><b title="${esc(b.name)}">${esc(b.name)}</b><span class="st ${cls(b.status)}">${esc(b.agent || '?')} · ${esc(b.status)}</span></div>`).join('') || '<p class="hint">no agent activity found yet</p>';
+  const st = b => (b.wilting ? `<span class="st wilting">wilting · ${b.wilting} days quiet</span>` : `<span class="st ${cls(b.status)}">${esc(b.agent || '?')} · ${esc(b.status)}</span>`)
+    + (b.pests ? ` <span class="pests">${b.pests} pest${b.pests > 1 ? 's' : ''}</span>` : '');
+  $('beds').innerHTML = (status.beds || []).map(b => `<div class="bed"><b title="${esc(b.name)}">${esc(b.name)}</b><span>${st(b)}</span></div>`).join('') || '<p class="hint">no agent activity found yet</p>';
+  if (status.heatmap) {
+    $('heat').innerHTML = status.heatmap.days.map(d => `<i style="background:${hex(HEAT[d.level])}" title="${esc(d.day)}: ${d.n}"></i>`).join('');
+    const s = status.streak;
+    $('streak').textContent = `${status.season} · ${s.n ? `🔥 ${s.n}-day streak · ×${+s.mult.toFixed(2)}` : 'no streak yet: your agent\'s work today starts one'} · 💧 ${s.dew} dew`;
+  }
+  const names = (status.beds || []).map(b => b.name);
+  if ($('shopbed').dataset.names !== names.join('\n')) { // keep the choice while the list is the same
+    const was = $('shopbed').value;
+    $('shopbed').innerHTML = names.map(n => `<option>${esc(n)}</option>`).join('');
+    $('shopbed').dataset.names = names.join('\n');
+    if (names.includes(was)) $('shopbed').value = was;
+  }
   $('focuslabel').textContent = status.termApp ? `bring ${status.termApp} back to the front` : 'bring the terminal back (macOS, local only)';
   $('back').style.display = status.termApp ? '' : 'none';
 }
@@ -234,10 +272,21 @@ setInterval(() => {
 }, 1000);
 $('notif').onclick = () => Notification.requestPermission().then(p => { $('notif').textContent = p === 'granted' ? 'notifications on ✓' : 'notifications blocked'; });
 $('back').onclick = () => api('/focus', {});
-panel();
+// The shop: offers for the chosen bed; buying goes through the server (the window that owns the save).
+async function shop(id) {
+  try {
+    const r = await api('/shop', id ? { bed: $('shopbed').value, id } : { bed: $('shopbed').value });
+    $('nectar').textContent = r.nectar;
+    $('shopmsg').textContent = r.msg;
+    $('offers').innerHTML = r.offers.map(o => `<div class="offer"><span>${esc(o.label)}${o.ok ? '' : `<br><span class="why">${esc(o.why)}</span>`}</span><button data-id="${esc(o.id)}" ${o.ok ? '' : 'disabled'}>${o.cost || '–'} 🍯</button></div>`).join('');
+    if (id) { state = await api('/state'); }
+  } catch { }
+}
+$('offers').onclick = e => { const b = e.target.closest('button'); if (b && !b.disabled) shop(b.dataset.id); };
+$('shopbed').onchange = () => shop();
+panel(); shop();
 
 // ── render loop: same pixel buffer as the terminal, drawn on a canvas ──
-const hex = c => '#' + (c & 0xffffff).toString(16).padStart(6, '0');
 function blit(cv) {
   const d = img.data;
   for (let i = 0; i < W * H2; i++) { const c = cv.c[i]; d[i * 4] = (c >> 16) & 255; d[i * 4 + 1] = (c >> 8) & 255; d[i * 4 + 2] = c & 255; d[i * 4 + 3] = 255; }
@@ -283,7 +332,8 @@ function frame(t) {
   pollPad();
   if (mode === 'select') {
     const today = dayKey(now), id = CHARS[sel].id;
-    drawSelect(cv, sel, now, state.bests || {}, state.bedName, { daily, dailyBest: dailyBest(state, today), colours: state.colours || {}, nextCost: (state.nextCost || {})[id] ?? null, nectar: state.nectar || 0 });
+    const bed = flyBed();
+    drawSelect(cv, sel, now, state.bests || {}, bed ? bed.name : state.bedName, { pests: bed ? bed.pests : 0, beds: (state.runBeds || []).length, daily, dailyBest: dailyBest(state, today), colours: state.colours || {}, nextCost: (state.nextCost || {})[id] ?? null, nectar: state.nectar || 0 });
     if (note && now < noteUntil) cv.textC(Math.floor(H2 / 2) - 4, ` ${note} `, 0x0d1117, 0xe3b341);
   }
   else if (mode === 'game') {

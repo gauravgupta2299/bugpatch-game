@@ -163,3 +163,57 @@ test('background server: stops by itself after sitting idle', async () => {
   const w = await startWeb({ P, save: loadSave(P.save), cfg: loadConfig(P.config), port: 0, open: false, ssh: false, writer: false, lockFile: P.lock, retryMs: 30, lazyLock: true, idleMs: 80, onIdle: () => { idle++; } });
   try { await wait(250); assert.ok(idle >= 1); } finally { await w.close(); }
 });
+
+// ── the living garden in the browser ──
+const { writeSave, freshSave } = await import('../src/store.mjs');
+const withBeds = (P, edit) => { // a save with two beds, prepared before the server starts
+  const s = freshSave();
+  s.beds.proj = { plants: [{ g: 3, v: 0 }], seeds: 0, water: 0, sun: 0, compost: 0, blooms: 0, agent: 'claude', lastT: Date.now(), lastKind: '', lastDay: '', pests: 0, slots: 5 };
+  s.beds.buggy = { plants: [{ g: 2, v: 1 }, { g: 2, v: 2 }], seeds: 0, water: 0, sun: 0, compost: 0, blooms: 0, agent: 'claude', lastT: Date.now() - 1e3, lastKind: '', lastDay: '', pests: 3, slots: 5 };
+  s.nectar = 500;
+  edit?.(s);
+  writeSave(P.save, s);
+};
+
+test('web: /state carries the heatmap, streak, season, the beds a run can fly over, and shop offers', async () => {
+  const { P } = setup(); withBeds(P);
+  const w = await start(P);
+  try {
+    const st = await jreq(w.port, `/state?t=${w.token}`);
+    assert.equal(st.heatmap.days.length, 112);
+    assert.deepEqual(Object.keys(st.streak).sort(), ['dew', 'mult', 'n']);
+    assert.match(st.season, /^(spring|summer|autumn|winter)$/);
+    assert.deepEqual(st.runBeds.map(b => [b.name, b.pests]), [['buggy', 3], ['proj', 0]]);
+    assert.equal(st.runBeds[0].plants.length, 2);
+    assert.deepEqual(st.offers.map(o => o.id), ['revive', 'slot', 'variety', 'dew']);
+    assert.equal(st.beds.find(b => b.name === 'buggy').pests, 3);
+  } finally { await w.close(); }
+});
+
+test('web: the shop buys for the bed you name, and says why when it cannot', async () => {
+  const { P } = setup(); withBeds(P);
+  const w = await start(P);
+  try {
+    const r = await jreq(w.port, `/shop?t=${w.token}`, { method: 'POST', body: { id: 'dew', bed: 'proj' } });
+    assert.match(r.msg, /bought/); assert.equal(r.nectar, 460);
+    assert.equal(loadSave(P.save).dew, 1);
+    const slot = await jreq(w.port, `/shop?t=${w.token}`, { method: 'POST', body: { id: 'slot', bed: 'buggy' } });
+    assert.match(slot.msg, /bought/); assert.equal(loadSave(P.save).beds.buggy.slots, 6);
+    const preview = await jreq(w.port, `/shop?t=${w.token}`, { method: 'POST', body: { bed: 'proj' } });
+    assert.equal(preview.msg, ''); assert.equal(preview.offers.length, 4);
+    const bad = await jreq(w.port, `/shop?t=${w.token}`, { method: 'POST', body: { id: 'revive', bed: 'proj' } });
+    assert.match(bad.msg, /healthy/);
+    assert.equal((await req(w.port, `/shop`, { method: 'POST', body: { id: 'dew', bed: 'proj' } })).status, 401);
+  } finally { await w.close(); }
+});
+
+test('web: a result names its bed and the aphids caught; that bed loses those pests', async () => {
+  const { P } = setup(); withBeds(P);
+  const w = await start(P);
+  try {
+    await jreq(w.port, `/result?t=${w.token}`, { method: 'POST', body: { char: 'dart', score: 100, stats: { bed: 'buggy', aphids: 2 } } });
+    assert.equal(loadSave(P.save).beds.buggy.pests, 1);
+    await jreq(w.port, `/result?t=${w.token}`, { method: 'POST', body: { char: 'dart', score: 100, stats: { bed: { x: 1 }, aphids: 'lots' } } });
+    assert.equal(loadSave(P.save).beds.buggy.pests, 1, 'junk names and counts change nothing');
+  } finally { await w.close(); }
+});
