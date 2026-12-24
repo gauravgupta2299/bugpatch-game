@@ -1,6 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { freshSave } from '../src/store.mjs';
+import { SEASON_GROWTH } from '../src/game/season.mjs';
 import { applyEvents, tick, activeNight, harvest, bedsByRecency, bedStatus, statusLine, longTurn, MAX_PLANTS } from '../src/world.mjs';
 
 const H = 3600e3, T0 = Date.parse('2026-12-16T10:00:00Z');
@@ -46,9 +47,9 @@ test('offline growth is capped at 12h; a clock going backwards adds nothing', ()
   const g1 = s.beds.p.plants[0].g; s.lastTick = T0 + H; tick(s, T0);
   assert.equal(s.beds.p.plants[0].g, g1);
 });
-test('seeds sprout on their own (g<1 gets +0.1/h)', () => {
+test('seeds sprout on their own (g<1 gets +0.1/h, slower in winter)', () => {
   const s = freshSave(); applyEvents(s, [ev('prompt')]);
-  s.lastTick = T0; tick(s, T0 + 10 * H);
+  s.lastTick = T0; tick(s, T0 + 10 * H / SEASON_GROWTH.winter); // T0 is in December
   assert.ok(s.beds.p.plants[0].g >= 1, String(s.beds.p.plants[0].g));
 });
 test('harvest turns fruit into buds and pays 5 nectar each', () => {

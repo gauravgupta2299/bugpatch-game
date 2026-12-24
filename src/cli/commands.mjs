@@ -1,7 +1,7 @@
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import { loadSave, writeSave, loadConfig, writeConfig, acquireLock, releaseLock, BOOL_KEYS } from '../store.mjs';
+import { loadSave, writeSave, loadConfig, writeConfig, acquireLock, releaseLock, BOOL_KEYS, CHOICE_KEYS, isSouth } from '../store.mjs';
 import { scanAll, listJsonl, claudeProjectRoots } from '../sensors/scan.mjs';
 import { codexDirs, rememberHomes } from '../agents.mjs';
 import { tick, applyEvents, statusLine, plantCounts, totalBlooms, longTurn, activeNight } from '../world.mjs';
@@ -18,7 +18,7 @@ export function refreshedSave(P, { write = true, edit = null } = {}) {
     const save = loadSave(P.save), cursors = JSON.stringify(save.cursors);
     const evs = scanAll(save, P, new Map(), { rotate: own });
     applyEvents(save, evs);
-    tick(save, Date.now()); // growth since lastTick: skipping a write only defers it, nothing is lost
+    tick(save, Date.now(), null, { south: isSouth(loadConfig(P.config)) }); // growth since lastTick: skipping a write only defers it
     if (edit) edit(save);
     if (own && (edit || evs.length || JSON.stringify(save.cursors) !== cursors)) writeSave(P.save, save);
     return save;
@@ -61,8 +61,11 @@ export function config(P, pos) {
   if (!pos.length) return { code: 0, out: show() };
   const [k, v] = pos;
   if (BOOL_KEYS.includes(k) && ['on', 'off'].includes(v)) cfg[k] = v === 'on';
-  else if (k === 'ui' && ['terminal', 'web'].includes(v)) cfg.ui = v;
-  else return { code: 2, err: `usage: bugpatch config [${BOOL_KEYS.join('|')} on|off] [ui terminal|web]` };
+  else if (Object.hasOwn(CHOICE_KEYS, k) && CHOICE_KEYS[k].includes(v)) cfg[k] = v;
+  else {
+    const choices = Object.entries(CHOICE_KEYS).map(([key, vs]) => ` [${key} ${vs.join('|')}]`).join('');
+    return { code: 2, err: `usage: bugpatch config [${BOOL_KEYS.join('|')} on|off]${choices}` };
+  }
   writeConfig(P.config, cfg);
   return { code: 0, out: show() };
 }

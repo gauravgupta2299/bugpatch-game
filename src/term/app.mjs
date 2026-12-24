@@ -1,5 +1,5 @@
 // The interactive terminal app: garden → select → game → over.
-import { loadSave, writeSave, writeConfig, acquireLock, releaseLock, waitLock } from '../store.mjs';
+import { loadSave, writeSave, writeConfig, acquireLock, releaseLock, waitLock, isSouth } from '../store.mjs';
 import { scanAll } from '../sensors/scan.mjs';
 import { applyEvents, tick, harvest, activeNight, statusLine, NECTAR_PER_FRUIT } from '../world.mjs';
 import { createRenderer } from './render.mjs';
@@ -42,7 +42,8 @@ export function runApp({ mode: startMode, P, caps, cfg, flags }) {
     if (writer) { const evs = scanAll(save, P, mem, { rotate: true }); applyEvents(save, evs); return evs; }
     return scanAll({ cursors: readCursors }, P, mem);
   };
-  scan(); tick(save, Date.now());
+  const tickNow = (now = Date.now()) => tick(save, now, null, { south: isSouth(cfg) });
+  scan(); tickNow();
   const persist = () => { if (writer) try { writeSave(P.save, save); } catch { } };
 
   const sound = createSound({ dir: P.sounds, enabled: soundOn(cfg, flags), ssh: caps.ssh });
@@ -151,7 +152,7 @@ export function runApp({ mode: startMode, P, caps, cfg, flags }) {
     if (now - lastScan > 1500) {
       lastScan = now;
       const evs = scan();
-      tick(save, now);
+      tickNow(now);
       if (mode === 'game' && game && !game.over) {
         const mine = evs.filter(e => e.t >= gameStartWall - 2000); // events from this run (plus a little slack)
         for (const e of mine) agentAssist(game, e);

@@ -6,7 +6,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { execFile } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
-import { writeSave, writeConfig, acquireLock, releaseLock, loadSave, waitLock, BOOL_KEYS } from '../store.mjs';
+import { writeSave, writeConfig, acquireLock, releaseLock, loadSave, waitLock, BOOL_KEYS, isSouth } from '../store.mjs';
 import { scanAll } from '../sensors/scan.mjs';
 import { applyEvents, tick } from '../world.mjs';
 import { CHARS } from '../game/art.mjs';
@@ -34,7 +34,8 @@ export function startWeb({ P, save, cfg, port = DEFAULT_PORT, open = true, termP
   let lastActive = Date.now();
   const takeSave = () => { if (!writer && lockFile && acquireLock(lockFile)) { writer = true; Object.assign(save, loadSave(P.save)); } };
   const persist = () => { if (writer) try { writeSave(P.save, save); } catch { } };
-  applyEvents(save, scanAll(save, P, mem)); tick(save, Date.now());
+  const tickNow = () => tick(save, Date.now(), null, { south: isSouth(cfg) });
+  applyEvents(save, scanAll(save, P, mem)); tickNow();
 
   const statusPayload = () => {
     const now = Date.now(), v = gardenView(save, now);
@@ -52,7 +53,7 @@ export function startWeb({ P, save, cfg, port = DEFAULT_PORT, open = true, termP
   const send = obj => { const s = `data: ${JSON.stringify(obj)}\n\n`; for (const r of clients) r.write(s); };
   const timers = [
     setInterval(() => {
-      const evs = scanAll(save, P, mem, { rotate: writer }); applyEvents(save, evs); tick(save, Date.now());
+      const evs = scanAll(save, P, mem, { rotate: writer }); applyEvents(save, evs); tickNow();
       if (!clients.size) return;
       for (const e of evs) if (Date.now() - e.t < 60e3 && e.kind !== 'ok' && e.kind !== 'usage') send({ type: 'event', e: { t: e.t, agent: e.agent, project: e.project, kind: e.kind } });
       send(statusPayload());

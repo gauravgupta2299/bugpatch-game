@@ -1,6 +1,7 @@
 // The garden simulation: pure functions over the save. No I/O.
 import { MAX_PLANTS, BLOOM, RIPE, VARIETIES } from './game/art.mjs';
 import { fmtDur, fmtClock } from './game/text.mjs';
+import { seasonOf, SEASON_GROWTH } from './game/season.mjs';
 import { markActive, streakMult, localDay, setOwn, isInfested, isWilting, stepDays } from './living.mjs';
 
 export { MAX_PLANTS, fmtDur, fmtClock };
@@ -88,11 +89,12 @@ export function activeNight(save, now, demoAt) {
   return best;
 }
 
-export function tick(save, now, demoAt) {
+// Growth since the last tick (time × season, and the night boost), after settling any finished days.
+export function tick(save, now, demoAt, { south = false } = {}) {
   stepDays(save, now); // wilting, pests and the streak, once per finished day (living.mjs)
   const today = localDay(now);
   const dt = Math.max(0, Math.min(now - save.lastTick, OFFLINE_CAP));
-  const hours = dt / H;
+  const hours = dt / H * SEASON_GROWTH[seasonOf(now, south)]; // growing hours: slower in winter
   const night = activeNight(save, now, demoAt);
   const nightBoost = night ? dt / Math.max(H, night.until - night.at) : 0;
   for (const b of Object.values(save.beds)) {
