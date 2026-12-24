@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import { freshSave, loadSave, writeSave, loadConfig, writeConfig, acquireLock, releaseLock } from '../src/store.mjs';
+import { freshSave, loadSave, writeSave, loadConfig, writeConfig, acquireLock, releaseLock, SAVE_VERSION } from '../src/store.mjs';
 
 const tmp = () => fs.mkdtempSync(path.join(os.tmpdir(), 'bp-store-'));
 
@@ -28,7 +28,7 @@ test('an interrupted write (tmp only) leaves the old save intact', () => {
 });
 test('config has defaults and persists', () => {
   const d = tmp(), f = path.join(d, 'c.json');
-  assert.deepEqual(loadConfig(f), { sound: true, bell: false, autoFocus: true, ui: 'terminal', reduceMotion: false, colorblind: false, updateCheck: true, playLink: true });
+  assert.deepEqual(loadConfig(f), { sound: true, bell: false, autoFocus: true, ui: 'terminal', hemisphere: 'north', reduceMotion: false, colorblind: false, updateCheck: true, playLink: true });
   writeConfig(f, { ...loadConfig(f), sound: false });
   assert.equal(loadConfig(f).sound, false);
 });
@@ -66,12 +66,30 @@ test('a save from before the counting fix recounts its history once, keeping pla
     beds: { p: { plants: [{ g: 4, v: 0 }], blooms: 413, seeds: 640, water: 900, sun: 80, compost: 20, lastT: 5 } } };
   fs.writeFileSync(f, JSON.stringify(old));
   const s = loadSave(f);
-  assert.equal(s.v, 2);
+  assert.equal(s.v, SAVE_VERSION);
+  assert.equal(s.backfill, undefined, "a recount fills the heatmap itself");
   assert.equal(s.recount, true);
   assert.deepEqual(s.cursors, {});
   assert.deepEqual(s.caps, {});
   assert.deepEqual([s.beds.p.blooms, s.beds.p.seeds, s.beds.p.water, s.beds.p.sun, s.beds.p.compost], [0, 0, 0, 0, 0]);
   assert.deepEqual(s.beds.p.plants, [{ g: 4, v: 0 }]);
   assert.equal(s.nectar, 383);
-  assert.equal(freshSave().v, 2);
+  assert.equal(freshSave().v, SAVE_VERSION);
+});
+
+test('a v2 save upgrades to v3: plants, fruit, nectar, colours and trophies stay; the heatmap fills once', () => {
+  const d = fs.mkdtempSync(path.join(os.tmpdir(), 'bp-v3-')), f = path.join(d, 'save.json');
+  const old = { v: 2, nectar: 681, colours: { dart: 'ember' }, achievements: { first: 1 }, cursors: { abc: { o: 9, i: 1 } },
+    beds: { p: { plants: [{ g: 4, v: 1 }], blooms: 73, seeds: 2, water: 9, sun: 3, compost: 1, lastT: 5 } } };
+  fs.writeFileSync(f, JSON.stringify(old));
+  const s = loadSave(f);
+  assert.equal(s.v, SAVE_VERSION);
+  assert.equal(s.backfill, true);
+  assert.equal(s.recount, undefined);
+  assert.deepEqual(s.cursors, old.cursors, 'positions kept: nothing is recounted');
+  assert.deepEqual(s.beds.p, old.beds.p);
+  assert.deepEqual([s.nectar, s.colours, s.achievements], [681, { dart: 'ember' }, { first: 1 }]);
+  assert.deepEqual(s.days, {});
+  assert.equal(s.record.bestStreak, 0);
+  assert.equal(s.dew, 0);
 });

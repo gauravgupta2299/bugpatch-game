@@ -12,7 +12,7 @@ bugpatch is plain Node.js (≥ 18, ES modules, no dependencies). One codebase dr
                    sensors/  (byte-offset cursors, adapters → Event)
                                  │  Event { t, agent, project, kind, ... }
                                  ▼
-                   world.mjs  (garden sim: beds, plants, limits, caps)
+                   world.mjs  (garden sim: beds, plants, limits, caps) + living.mjs (days, streak, wilting, shop)
                                  │                 │
                  ┌───────────────┘                 └──────────────┐
                  ▼                                                ▼
@@ -37,6 +37,8 @@ bugpatch is plain Node.js (≥ 18, ES modules, no dependencies). One codebase dr
 | `src/sensors/project.mjs` | Project name = git root folder name |
 | `src/reset-time.mjs` | Parses "resets 8:10pm (Asia/Calcutta)" into a timestamp |
 | `src/world.mjs` | Garden simulation: pure functions over the save |
+| `src/living.mjs` | The living garden: calendar days, heatmap, streak and dew drops, wilting and pests (one step per finished day), the nectar shop, the record |
+| `src/game/season.mjs` | Seasons from the calendar and how each looks (browser-safe) |
 | `src/glue.mjs` | Between the garden and a run: which bed you fly over, payouts, the garden view |
 | `src/game/*` | Everything visual and the game itself. **No Node APIs** (served to the browser as-is) |
 | `src/game/progress.mjs` | Trophies, the daily seeded run, guardian colours: pure functions over the save, shared by both front ends |

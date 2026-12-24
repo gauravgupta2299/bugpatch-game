@@ -1,6 +1,8 @@
 // The garden simulation: pure functions over the save. No I/O.
-import { MAX_PLANTS, BLOOM, RIPE, VARIETIES } from './game/art.mjs';
+import { MAX_PLANTS, BLOOM, RIPE } from './game/art.mjs';
 import { fmtDur, fmtClock } from './game/text.mjs';
+import { seasonOf, SEASON_GROWTH } from './game/season.mjs';
+import { markActive, markDay, streakOf, streakMult, localDay, setOwn, isInfested, isWilting, stepDays, slotsOf, ownedVarieties } from './living.mjs';
 
 export { MAX_PLANTS, fmtDur, fmtClock };
 export const CAPS = { prompt: 10, edit: 30, test_pass: 12, test_fail: 12, commit: 6 };
@@ -12,24 +14,29 @@ const ACTIVE_MS = 120e3; // a bed with an event this recent counts as being work
 
 // Own property only: a project named "constructor", "toString" or "__proto__" is a bed like any other.
 function bed(save, name) {
-  if (!Object.hasOwn(save.beds, name)) {
-    const fresh = { plants: [], seeds: 0, water: 0, sun: 0, compost: 0, blooms: 0, agent: '', lastT: 0, lastKind: '' };
-    Object.defineProperty(save.beds, name, { value: fresh, enumerable: true, writable: true, configurable: true });
-  }
-  return save.beds[name];
+  if (Object.hasOwn(save.beds, name)) return save.beds[name];
+  return setOwn(save.beds, name, { plants: [], seeds: 0, water: 0, sun: 0, compost: 0, blooms: 0, agent: '', lastT: 0, lastKind: '', lastDay: '', pests: 0, slots: MAX_PLANTS });
 }
-function capOk(save, e) {
+// Within the hourly caps (counts it). `caps` is the save's, or a scratch one for a second pass.
+function capOk({ caps }, e) {
   if (!CAPS[e.kind]) return true;
   const k = `${e.project}|${e.kind}|${Math.floor(e.t / H)}`;
-  save.caps[k] = (save.caps[k] || 0) + 1;
-  return save.caps[k] <= CAPS[e.kind];
+  caps[k] = (caps[k] || 0) + 1;
+  return caps[k] <= CAPS[e.kind];
 }
-const variety = (b, name, i) => (name.length * 7 + i * 3 + b.blooms) % VARIETIES.length;
-function plant(b, name) { b.plants.push({ g: 0, v: variety(b, name, b.plants.length) }); }
+
+// Save v3's one-off pass (src/sensors/scan.mjs): history earlier versions already read fills the heatmap only,
+// counted like applyEvents counts (hook echoes skipped, hourly caps kept apart from the save's).
+export function countHistory(save, events, now) {
+  const scratch = { caps: {} }, since = now - HISTORY_DAYS * 864e5;
+  for (const e of events) if (e.t >= since && CAPS[e.kind] && !e.echo && capOk(scratch, e)) markDay(save, e.t);
+}
+const variety = (save, b, name, i) => { const own = ownedVarieties(save); return own[(name.length * 7 + i * 3 + b.blooms) % own.length]; };
+function plant(save, b, name) { b.plants.push({ g: 0, v: variety(save, b, name, b.plants.length) }); }
 
 // A recount (see SAVE_VERSION in store.mjs) re-reads history for the counters only.
 function count(b, kind) {
-  if (kind === 'prompt' && b.plants.length >= MAX_PLANTS) b.seeds++;
+  if (kind === 'prompt' && b.plants.length >= slotsOf(b)) b.seeds++;
   else if (kind === 'edit') b.water++;
   else if (kind === 'test_pass') b.sun++;
   else if (kind === 'test_fail') b.compost++;
@@ -41,6 +48,9 @@ export function applyEvents(save, events, now = Date.now()) {
     if (e.kind === 'rate_limited') { save.limits[e.agent] = { at: e.t, until: e.until || e.t + 5 * H }; continue; }
     if (e.kind === 'ok') { const l = save.limits[e.agent]; if (l && e.t > l.at + 1000) delete save.limits[e.agent]; continue; }
     if (e.kind === 'usage') { const u = save.usage[e.agent]; if (!u || e.t >= u.t) save.usage[e.agent] = { t: e.t, pct: e.pct, resetsAt: e.resetsAt }; continue; }
+    // Settle the days before this event first (events come sorted), or work read before the catch-up would
+    // make a returning bed look active through its whole quiet spell. A history pass (no clock yet) skips it.
+    if (CAPS[e.kind] && save.dayDone) stepDays(save, e.t);
     const b = bed(save, e.project);
     touched.add(e.project);
     // busy: a step inside a turn (reading, thinking, any tool). Only keeps the turn live; grows nothing, and
@@ -49,17 +59,21 @@ export function applyEvents(save, events, now = Date.now()) {
     if (e.t >= b.lastT) { b.lastT = e.t; b.lastKind = e.kind; b.agent = e.agent; }
     if (e.kind === 'prompt' && e.t >= (b.promptT || 0)) b.promptT = e.t;
     if (e.echo || !capOk(save, e)) continue;
+    if (CAPS[e.kind]) markActive(save, b, e.t); // only counted agent work marks a day (living.mjs)
     if (save.recount) { count(b, e.kind); continue; }
     const ps = b.plants;
+    // Pests sit on the first plants and stop them growing; a passing test drives one off first.
+    if (e.kind === 'test_pass' && b.pests > 0) b.pests--;
+    const grow = (p, by) => { if (!isInfested(b, ps.indexOf(p))) p.g = Math.min(RIPE, p.g + by * streakMult(save, localDay(e.t))); };
     const pick = () => (ps.length ? ps[(b.water + b.sun + b.compost) % ps.length] : null);
     switch (e.kind) {
-      case 'prompt': if (ps.length < MAX_PLANTS) plant(b, e.project); else b.seeds++; break;
-      case 'edit': { b.water++; const p = pick(); if (p) p.g = Math.min(RIPE, p.g + 0.25); break; }
-      case 'test_pass': b.sun++; for (const p of ps) p.g = Math.min(RIPE, p.g + 0.3); break;
-      case 'test_fail': { b.compost++; const p = pick(); if (p) p.g = Math.min(RIPE, p.g + 0.08); break; }
+      case 'prompt': if (ps.length < slotsOf(b)) plant(save, b, e.project); else b.seeds++; break;
+      case 'edit': { b.water++; const p = pick(); if (p) grow(p, 0.25); break; }
+      case 'test_pass': b.sun++; for (const p of ps) grow(p, 0.3); break;
+      case 'test_fail': { b.compost++; const p = pick(); if (p) grow(p, 0.08); break; }
       case 'commit': {
         b.blooms++;
-        const cand = ps.filter(p => p.g < BLOOM).sort((a, z) => z.g - a.g)[0];
+        const cand = ps.filter((p, i) => p.g < BLOOM && !isInfested(b, i)).sort((a, z) => z.g - a.g)[0];
         if (cand) cand.g = Math.max(BLOOM, cand.g + 1);
         break;
       }
@@ -75,7 +89,7 @@ export function applyEvents(save, events, now = Date.now()) {
     }
     delete save.recount;
   }
-  const keepHour = Math.floor(Date.now() / H) - 48;
+  const keepHour = Math.floor(now / H) - 48;
   for (const k of Object.keys(save.caps)) if (+k.split('|').pop() < keepHour) delete save.caps[k];
 }
 
@@ -86,29 +100,37 @@ export function activeNight(save, now, demoAt) {
   return best;
 }
 
-export function tick(save, now, demoAt) {
+// Growth since the last tick (time × season, and the night boost), after settling any finished days.
+export function tick(save, now, demoAt, { south = false } = {}) {
+  stepDays(save, now); // wilting, pests and the streak, once per finished day (living.mjs)
+  const today = localDay(now);
   const dt = Math.max(0, Math.min(now - save.lastTick, OFFLINE_CAP));
-  const hours = dt / H;
+  const hours = dt / H * SEASON_GROWTH[seasonOf(now, south)]; // growing hours: slower in winter
   const night = activeNight(save, now, demoAt);
   const nightBoost = night ? dt / Math.max(H, night.until - night.at) : 0;
-  for (const b of Object.values(save.beds)) for (const p of b.plants) {
-    p.g = Math.min(RIPE, p.g + 0.03 * hours + nightBoost + (p.g < 1 ? 0.1 * hours : 0));
+  for (const b of Object.values(save.beds)) {
+    if (isWilting(save, b, today)) continue; // a quiet bed doesn't grow by itself
+    b.plants.forEach((p, i) => {
+      if (!isInfested(b, i)) p.g = Math.min(RIPE, p.g + 0.03 * hours + nightBoost + (p.g < 1 ? 0.1 * hours : 0));
+    });
   }
   if (now > save.lastTick) save.lastTick = now;
 }
 
 // Picks every ripe fruit. A picked plant makes way for a new sprout from a spare seed when the bed
-// has one (prompts beyond MAX_PLANTS bank seeds), or drops back to a bud.
-export function harvest(save) {
+// has one (prompts beyond MAX_PLANTS bank seeds), or drops back to a bud. Nectar earns the streak bonus.
+export function harvest(save, now = Date.now()) {
   let n = 0;
   for (const [name, b] of Object.entries(save.beds)) b.plants.forEach((p, i) => {
     if (p.g < RIPE) return;
-    n++;
-    if (b.seeds > 0) { b.seeds--; b.plants[i] = { g: 0, v: variety(b, name, i + n) }; } else p.g = BLOOM - 1;
+    n++; b.harvested = (b.harvested || 0) + 1;
+    if (b.seeds > 0) { b.seeds--; b.plants[i] = { g: 0, v: variety(save, b, name, i + n) }; } else p.g = BLOOM - 1;
   });
-  save.nectar += n * NECTAR_PER_FRUIT; save.totals.harvested += n;
+  save.nectar += harvestNectar(save, n, now); save.totals.harvested += n;
   return n;
 }
+// What n fruit pay, with the streak bonus.
+export const harvestNectar = (save, n, now = Date.now()) => Math.floor(n * NECTAR_PER_FRUIT * streakMult(save, localDay(now)));
 
 export const bedsByRecency = save => Object.entries(save.beds).sort((a, b) => b[1].lastT - a[1].lastT);
 
@@ -120,7 +142,7 @@ export function bedStatus(b, save, now) {
 }
 
 // Every bloom your commits made, over all beds.
-export const totalBlooms = save => Object.values(save.beds).reduce((n, b) => n + (b.blooms || 0), 0);
+export const totalBlooms = save => [...Object.values(save.beds), ...Object.values(save.record.beds)].reduce((n, b) => n + (b.blooms || 0), 0);
 
 // How many plants are in bloom (BLOOM ≤ g < RIPE), have bloomed (g ≥ BLOOM) and bear fruit (g ≥ RIPE).
 export function plantCounts(save) {
@@ -151,7 +173,8 @@ export const longTurn = (save, now, minMs) => longTurns(save, now, minMs)[0] || 
 export function statusLine(save, now, demoAt, { play = null } = {}) {
   const night = activeNight(save, now, demoAt);
   const { fruit } = plantCounts(save);
-  let s = `🌱 bugpatch · ${totalBlooms(save)} blooms · ${fruit} ripe fruit · ${save.nectar} nectar`;
+  const streak = streakOf(save, localDay(now)); // the living garden's pull: shown once there is one
+  let s = `🌱 bugpatch · ${streak ? `🔥 ${streak} · ` : ''}${totalBlooms(save)} blooms · ${fruit} ripe fruit · ${save.nectar} nectar`;
   if (night) s += ` · 🌙 dawn ${fmtClock(night.until)} (${fmtDur(night.until - now)})`;
   const cu = save.usage.codex;
   if (cu && cu.resetsAt > now) s += ` · codex ${Math.round(cu.pct)}%`;

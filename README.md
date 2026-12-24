@@ -13,7 +13,7 @@
 ![Zero dependencies](https://img.shields.io/badge/dependencies-0-success)
 [![Commits since the last release](https://img.shields.io/github/commits-since/gauravgupta2299/bugpatch-game/latest)](https://github.com/gauravgupta2299/bugpatch-game/releases)
 
-[Install](#install) · [Use it with your agent](#use-it-with-your-agent) · [The garden](#the-garden) · [The game](#the-game) · [Commands](#commands) · [Contributing](CONTRIBUTING.md)
+[Install](#install) · [Use it with your agent](#use-it-with-your-agent) · [How to play](#how-to-play) · [The garden](#the-garden) · [The game](#the-game) · [Commands](#commands) · [Contributing](CONTRIBUTING.md)
 
 Read this in: **English** · [Español](docs/i18n/README.es.md) · [简体中文](docs/i18n/README.zh-CN.md) · [हिन्दी](docs/i18n/README.hi.md) · [日本語](docs/i18n/README.ja.md)
 
@@ -156,9 +156,21 @@ Both share the same save, so play wherever you like.
 - **Terminal** (`bugpatch`): runs anywhere, including SSH and tmux. Uses half-block pixels and truecolor when available, and falls back to 256 or 16 colours or plain ASCII.
 - **Browser** (`bugpatch web`): bigger and smoother. It runs a local server bound to 127.0.0.1 with a one-time token. The side panel shows what your agents are doing live. When an agent finishes, the page can bring your terminal back to the front (macOS, local). To make it the default: `bugpatch config ui web`.
 
+## How to play
+
+bugpatch is two games that feed each other: a **garden** your agent's real work grows, and a **flight** you play while it works.
+
+1. **Work with your agent.** Every prompt, edit, test and commit grows the bed for that project, and marks today on your **activity heatmap**. Work on consecutive days and your **🔥 streak** grows, and with it a bonus on everything (up to ×2).
+2. **Play while it works.** Click **▶ Play** in your statusline (or run `bugpatch`, press `b`). Fly a guardian over your own garden: catch pollen, dodge hazards, catch the **aphids** that have got into your beds. Your agent helps mid-flight, and the run pauses when it finishes or needs you.
+3. **Harvest.** Ripe fruit (`h`) and runs pay **nectar**. Pick fruit before a quiet spell: unharvested fruit rots when a bed wilts.
+4. **Spend.** In the nectar shop (`$`) revive a wilted bed, give a bed a 6th or 7th plant, unlock new flowers, or buy a **dew drop** that saves your streak on a day off.
+5. **Keep it alive.** Beds you stop working on **wilt** after two quiet days, and **pests** arrive after five. Come back, and they recover. The heatmap, your best streak and every bed you have grown are kept for good on the **pressed flowers** page (`t`, then `tab`).
+
+Only your agent's work counts as activity: playing, harvesting and buying never fill in a day. The game helps in other ways (aphids, nectar), but your streak is your coding.
+
 ## The garden
 
-Each project your agents work in is a **bed** with up to 5 plants, and your agent's real work grows them:
+Each project your agents work in is a **bed** with 5 plants (7 with bought slots), and your agent's real work grows them:
 
 | Your agent… | In the garden |
 |---|---|
@@ -169,7 +181,49 @@ Each project your agents work in is a **bed** with up to 5 plants, and your agen
 | commits | a plant jumps to bloom |
 | (time passes) | everything grows slowly, even while bugpatch is closed |
 
-Plants go sprout → leaf → bud → **bloom** → **ripe fruit**. Ripe fruit waits for you: press **`h`** to harvest it into **nectar** (5 each). A picked plant makes way for a new sprout from a spare seed, or drops back to a bud, so the garden keeps growing. A busy agent ripens a bed within the hour, and the garden says when there's fruit to pick. Nectar also comes from runs, and buys guardian colours.
+Plants go sprout → leaf → bud → **bloom** → **ripe fruit**. Ripe fruit waits for you: press **`h`** to harvest it into **nectar** (5 each, times your streak bonus). A picked plant makes way for a new sprout from a spare seed, or drops back to a bud, so the garden keeps growing. A busy agent ripens a bed within the hour, and the garden says when there's fruit to pick.
+
+### Heatmap and streak
+
+The top of the garden shows the last 16 weeks, a square a day, shaded by how much your agents did that day (like a GitHub contribution graph), and your streak:
+
+```
+winter · streak 9 days · ×1.3 · dew 1
+```
+
+- **Streak:** consecutive days with agent work. Today doesn't break it until the day is over.
+- **Streak bonus:** growth from agent work, run nectar and harvest nectar are multiplied by 1 + streak/30, up to **×2** at 30 days.
+- **Dew drops:** missed days spend them when you come back, one a day, and the streak survives. They are only spent if they cover the whole break, so a long holiday keeps them for next time. You earn one every 7 streak days (hold 2 at most), or buy one for 40 nectar.
+
+### Wilting, pests and seasons
+
+| When a bed is quiet for… | What happens |
+|---|---|
+| 1–2 days | Nothing: a weekend never costs anything. |
+| 3+ days | It **wilts**: every plant loses half a stage a day, ripe fruit rots, and it stops growing by itself. The bed says `wilting · 4 days quiet`. |
+| 5+ days | **Pests** arrive, one more each day. A plant with a pest doesn't grow and wilts twice as fast. |
+| about 9 days | The bed is bare soil. |
+| 30 days, once bare | It moves to your record (pressed flowers) and leaves the garden. Work there again and it starts fresh. |
+
+Work in the project again and wilting stops at once. Pests leave one per active day, one per passing test, and one per **aphid** you catch in a run over that bed. Wilting counts from the day you upgraded, never from older history.
+
+**Seasons** follow the calendar (spring Mar–May, summer Jun–Aug, autumn Sep–Nov, winter Dec–Feb; `bugpatch config hemisphere south` flips them). Petals, leaves or snow fall over the garden and your garden's first area in a run, and time-based growth is ×1.25 in spring and ×0.75 in winter.
+
+### The nectar shop (`$`)
+
+| Item | Nectar | What it does |
+|---|---|---|
+| Revive a bed | 15 a plant | Wilted plants (even bare ones) come back to where they were, pests are gone, and the bed gets a fresh 2-day grace. |
+| Extra plant slot | 150, then 300 | That bed holds a 6th, then a 7th plant, in the garden and in your runs. |
+| New flower | 100 | Tulip, bluebell, then sunflower: new sprouts can be one. |
+| Dew drop | 40 | Saves your streak through a missed day (hold 2). |
+| Guardian colours | 60–200 | On the guardian screen (`u`). |
+
+In the shop: `↑` `↓` choose, `←` `→` pick the bed, `enter` buy, `q` back. In the browser, the shop is in the side panel.
+
+### Pressed flowers
+
+Your permanent record: best streak, active days, lifetime blooms, fruit harvested, pests caught, and every bed you have ever grown (with its first and last day), including beds that went fallow. It only ever grows. Press `t` in the garden, then `tab`.
 
 ## The game
 
@@ -186,16 +240,17 @@ An endless side-scrolling flight. The world keeps coming and speeds up; you fly 
 - **Power-ups (in bubbles):** extra heart, shield (blocks one hit), magnet, golden seed (×2 points), dandelion boost (fast and untouchable).
 - **The world changes as you fly:** your garden (with your real plants) → meadow → orchard → lily pond → night garden → desert bloom → snowy garden → rooftops, then it loops. Each new area gives +200.
 - **Your agent helps:** an edit drops a pollen trail, passing tests drop a dandelion boost, and a commit gives +250 and a golden seed.
-- **Rewards:** every 25 points becomes 1 nectar for your garden. Bests are kept per guardian.
+- **Your bed's pests:** a run flies over the bed with the most pests (press `b` on the guardian screen for another bed). Its pests come along as **aphids**: catch one (+30) and that bed has one pest fewer. Your garden's first area shows the season, and wilted or infested plants as they are.
+- **Rewards:** every 25 points becomes 1 nectar for your garden (times your streak bonus). Bests are kept per guardian.
 - **Daily run:** press `tab` on the guardian screen (or `bugpatch play --daily`) for the same course everyone gets today. Your daily best is kept separately.
 - **Colours:** spend nectar on new colours for each guardian (`u` to unlock, `c` to switch).
-- **Trophies:** 13 achievements, from *First flight* to *Round trip*. See them on the shelf with `t` in the garden.
+- **Trophies:** 15 achievements, from *First flight* to *Evergreen* (a 30-day streak) and *Aphid hunter*. See them on the shelf with `t` in the garden; `tab` turns to your record.
 - **Gamepad:** in the browser, stick or d-pad to fly, A for your ability, Start to pause.
 - **Accessibility:** `bugpatch config reduceMotion on` removes screen shake and flashes (the browser also follows your OS setting); `bugpatch config colorblind on` outlines every hazard in black and white.
 
 **Keys:** arrows / WASD / hjkl to fly · space for your ability · `p` pause · `m` sound on/off · `q` end the run.
-**Guardian screen:** `←` `→` choose · `enter` fly · `tab` daily run · `c` colour · `u` unlock a colour.
-**Garden:** `b` play · `h` harvest ripe fruit · `t` trophies · `tab` more beds · `n` preview night · `m` sound · `q` quit.
+**Guardian screen:** `←` `→` choose · `enter` fly · `b` bed · `tab` daily run · `c` colour · `u` unlock a colour.
+**Garden:** `b` play · `h` harvest ripe fruit · `$` nectar shop · `t` trophies and record · `tab` more beds · `n` preview night · `m` sound · `q` quit.
 
 ## Sound
 
@@ -221,8 +276,8 @@ Terminals can't play audio, so bugpatch writes tiny synthesized WAV effects to i
 | `bugpatch remind` | Wait in the background for dawn (tokens back), notify once, exit |
 | `bugpatch doctor` | What bugpatch detected: terminal, colour, unicode, sound, logs, hooks |
 | `bugpatch upgrade` | Install the newest version (npm, Homebrew or apt, whichever you used) |
-| `bugpatch config [key value]` | `sound` / `bell` / `autoFocus` / `reduceMotion` / `colorblind` / `updateCheck` / `playLink` `on|off`, `ui terminal|web` |
-| `bugpatch snapshot` | Print one frame (`--screen=garden|night|select|play|over --size=WxH`) |
+| `bugpatch config [key value]` | `sound` / `bell` / `autoFocus` / `reduceMotion` / `colorblind` / `updateCheck` / `playLink` `on|off`, `ui terminal|web`, `hemisphere north|south` |
+| `bugpatch snapshot` | Print one frame (`--screen=garden|night|select|play|over|shop|record --size=WxH`) |
 | `bugpatch help [command]` | Usage, or details and examples for one command (same as `bugpatch <command> --help`) |
 
 Flags: `--color=truecolor|256|16|none`, `--ascii`, `--mute`, `--demo-night`, `--terminal` (ignore `ui web` once), `-h` / `--help`, `-v` / `--version`.

@@ -6,6 +6,10 @@ export const VARIETIES = [
   { P: 0xf0f6fc, Y: 0xffcc00, F: 0xffd33d, name: 'daisy' },
   { P: 0xa371f7, Y: 0xffe08a, F: 0x6e40c9, name: 'violet' },
   { P: 0xff9f1c, Y: 0xd35400, F: 0x58a6ff, name: 'marigold' },
+  // Bought with nectar (src/living.mjs SHOP), in this order.
+  { P: 0xff4d8d, Y: 0xfff0a0, F: 0xc9184a, name: 'tulip', shop: true },
+  { P: 0x6c8cff, Y: 0xfff3b0, F: 0x3a4fcd, name: 'bluebell', shop: true },
+  { P: 0xffc300, Y: 0x6b3e1f, F: 0xff8c00, name: 'sunflower', shop: true },
 ];
 export const BASE = {
   G: [0x2ea043, '|'], L: [0x56d364, '*'], B: [0x8a5a2b, '.'], K: [0x161b22, 'm'], R: [0xe5534b, 'm'], W: [0xf0f6fc, '\''],
@@ -113,6 +117,7 @@ export const ART = {
   },
   pollen: { pal: { y: [0xffd33d, '+'], Y: [0xffe98a, '+'], W: [0xffffff, '+'] }, frames: [['.y.', 'yWy', '.y.'], ['y.y', '.W.', 'y.y']] },
   nectar: { pal: { p: [0xff5fa2, 'o'], P: [0xffa3c9, 'o'], W: [0xffffff, 'o'] }, frames: [['.p.', 'pPp', 'pWp', '.p.'], ['.p.', 'pWp', 'pPp', '.p.']] },
+  aphid: { pal: { a: [0x9be564, '`'], A: [0x5fa83a, '`'], k: [0x161b22, '.'] }, frames: [['.a.', 'aka', 'A.A'], ['.a.', 'aka', '.A.']] }, // a pest from your garden
   star: { pal: { s: [0xffb700, '*'], S: [0xffe066, '*'], W: [0xffffff, '*'] }, frames: [['...s...', '..sSs..', 'sSSWSSs', '.sSSSs.', '..sSs..', '.s...s.'], ['...s...', '..sWs..', 'sSWWWSs', '.sSWSs.', '..sSs..', '.s...s.']] },
 };
 // power-ups (shown inside a sparkling bubble)

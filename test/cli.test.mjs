@@ -49,6 +49,8 @@ test('config prints and sets values', () => {
   const r = run('config'); assert.match(r.stdout, /sound: off/); assert.match(r.stdout, /ui: terminal/);
   assert.equal(run('config', 'ui', 'web').status, 0); assert.match(run('config').stdout, /ui: web/);
   assert.equal(run('config', 'volume', '11').status, 2);
+  assert.equal(run('config', 'hemisphere', 'south').status, 0); assert.match(run('config').stdout, /hemisphere: south/);
+  assert.equal(run('config', 'hemisphere', 'east').status, 2);
 });
 test('snapshots render every screen at normal and tiny sizes', () => {
   const { run } = sandbox();

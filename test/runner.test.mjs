@@ -107,3 +107,43 @@ test('the pause card draws every option inside a box', async () => {
   const text = [...cv.ov.values()].map(v => v[0]).join('');
   for (const w of ['claude', 'finished', 'enter', 'keep', 'playing', 'back']) assert.ok(text.replace(/\s/g, '').includes(w), w);
 });
+
+// ── the living garden in a run ──
+const flyFor = (g, seconds) => { for (let i = 0; i < seconds * 20; i++) { stepGame(g, W, H2, 0.05); g.lives = 3; g.inv = 1; } };
+const aphidsSeen = g => g.aphidsSpawned;
+
+test('a run over a bed with pests sends that many aphids to catch; none without pests', () => {
+  const g = newGame(0, [{ g: 3, v: 0 }], 'bed', 0, mulberry32(7), { pests: 3 });
+  flyFor(g, 120);
+  assert.equal(aphidsSeen(g), 3);
+  const clean = newGame(0, [{ g: 3, v: 0 }], 'bed', 0, mulberry32(7));
+  flyFor(clean, 120);
+  assert.equal(aphidsSeen(clean), 0);
+});
+
+test('catching an aphid counts it', () => {
+  const g = fresh();
+  onPlayer(g, 'aphid');
+  stepGame(g, W, H2, 0.05);
+  assert.equal(g.aphids, 1);
+});
+
+test('aphids never change the course: the same seed lays the same hazards with or without pests', () => {
+  const course = pests => {
+    const g = newGame(0, [], 'bed', 0, mulberry32(99), { pests });
+    const seen = [];
+    for (let i = 0; i < 1200; i++) { stepGame(g, W, H2, 0.05); g.lives = 3; g.inv = 1; for (const e of g.ents) if (e.type !== 'aphid' && !e.seen) { e.seen = true; seen.push(`${e.type}@${Math.round(g.cam)}`); } }
+    return seen;
+  };
+  assert.deepEqual(course(5), course(0));
+});
+
+test('a bed with 7 slots puts all 7 plants in the first area', () => {
+  const plants = Array.from({ length: 7 }, (_, v) => ({ g: 4, v }));
+  assert.equal(newGame(0, plants, 'bed', 0, mulberry32(1)).garden.length, 7);
+});
+
+test('the first area shows wilting and pests on the plants they belong to', () => {
+  const g = newGame(0, [{ g: 3, v: 0 }, { g: 3, v: 1 }], 'bed', 0, mulberry32(1), { pests: 1, wilting: true });
+  assert.deepEqual(g.garden.map(p => [p.pest, p.wilt]), [[true, true], [false, true]]);
+});

@@ -7,7 +7,7 @@ import { readManual } from './manual.mjs';
 import { claudeDirs, codexDirs } from '../agents.mjs';
 import { printable } from '../game/text.mjs';
 
-import { HISTORY_DAYS, LOG_AGENTS } from '../world.mjs';
+import { HISTORY_DAYS, LOG_AGENTS, countHistory } from '../world.mjs';
 export { HISTORY_DAYS };
 
 // keepDir(path) lets a caller skip whole folders (e.g. Codex's dated folders older than the history window).
@@ -40,6 +40,8 @@ const recentDir = (root, sinceDay) => dir => {
   return !/^\d{4}(-\d{2}){0,2}$/.test(rel) || rel >= sinceDay.slice(0, rel.length);
 };
 
+const READ_MAX = 64 * 1024 * 1024; // the most one read takes from a log
+
 // Returns complete new lines since the stored position. Never consumes a partial last line.
 // A file that shrank, or was replaced by another file (new inode), is read from the start.
 export function readNewLines(file, cursors, sinceMs) {
@@ -55,7 +57,7 @@ export function readNewLines(file, cursors, sinceMs) {
   if (st.size < off || (c.i != null && c.i !== st.ino)) off = 0;
   cursors[k] = { o: off, i: st.ino };
   if (st.size === off) return [];
-  const len = Math.min(st.size - off, 64 * 1024 * 1024);
+  const len = Math.min(st.size - off, READ_MAX);
   const buf = Buffer.alloc(len);
   const fd = fs.openSync(file, 'r');
   try { fs.readSync(fd, buf, 0, len, off); } finally { fs.closeSync(fd); }
@@ -102,12 +104,22 @@ function rotateInbox(P, cursors, max) {
   return rest;
 }
 
-// rotate: only for the caller that holds the save lock and will persist `save` (others would eat events).
-export function scanAll(save, P, mem, { inboxMax = 256 * 1024, rotate = false } = {}) {
-  const since = Date.now() - HISTORY_DAYS * 864e5;
-  migrate(save.cursors);
-  const evs = [], seen = new Set([keyOf(P.events)]);
-  const read = (f, s) => { seen.add(keyOf(f)); return readNewLines(f, save.cursors, s); };
+// The lines before a stored position: what an earlier version already read (and counted into the beds). At
+// most the last `max` bytes (the recent end is what the history window wants), whole lines only.
+export function readBefore(file, c, max = READ_MAX) {
+  if (!c || !c.o) return [];
+  let st; try { st = fs.statSync(file); } catch { return []; }
+  if ((c.i != null && c.i !== st.ino) || st.size < c.o) return []; // not the file that was read
+  const len = Math.min(c.o, max), buf = Buffer.alloc(len), fd = fs.openSync(file, 'r');
+  try { fs.readSync(fd, buf, 0, len, c.o - len); } finally { fs.closeSync(fd); }
+  const lines = buf.toString('utf8').split('\n');
+  return len < c.o ? lines.slice(1) : lines; // the first line was cut
+}
+
+// Every agent log and the inbox, through `read(file, sinceMs)`. A hook's prompt from an agent whose log is read
+// is an echo: the log counts it.
+function readLogs(P, since, read, mem) {
+  const evs = [];
   // A session's log has a unique file name: the same name in a second folder is a copy (a backup), skipped.
   const sessions = new Set(), fresh = f => { const n = path.basename(f); if (sessions.has(n)) return false; sessions.add(n); return true; };
   for (const root of claudeProjectRoots(P)) for (const f of listJsonl(root, 1)) if (fresh(f)) evs.push(...claudeEvents(f, read(f, since), mem));
@@ -115,8 +127,21 @@ export function scanAll(save, P, mem, { inboxMax = 256 * 1024, rotate = false } 
     const dir = path.join(real, 'sessions');
     for (const f of listJsonl(dir, 4, recentDir(dir, new Date(since).toISOString().slice(0, 10)))) if (fresh(f)) evs.push(...codexEvents(f, read(f, since), mem));
   }
-  const inbox = [...readManual(read(P.events, 0)), ...(rotate ? readManual(rotateInbox(P, save.cursors, inboxMax)) : [])];
-  for (const e of inbox) evs.push(LOG_AGENTS.has(e.agent) && e.kind === 'prompt' ? { ...e, echo: true } : e);
+  return [...evs, ...markEchoes(readManual(read(P.events, 0)))];
+}
+const markEchoes = inbox => inbox.map(e => (LOG_AGENTS.has(e.agent) && e.kind === 'prompt' ? { ...e, echo: true } : e));
+
+// rotate: only for the caller that holds the save lock and will persist `save` (others would eat events).
+export function scanAll(save, P, mem, { inboxMax = 256 * 1024, rotate = false } = {}) {
+  const since = Date.now() - HISTORY_DAYS * 864e5;
+  migrate(save.cursors);
+  if (save.backfill) { // save v3: once, before the positions move on
+    countHistory(save, readLogs(P, since, f => readBefore(f, save.cursors[keyOf(f)]), new Map()), Date.now());
+    delete save.backfill;
+  }
+  const seen = new Set([keyOf(P.events)]);
+  const evs = readLogs(P, since, (f, s) => { seen.add(keyOf(f)); return readNewLines(f, save.cursors, s); }, mem);
+  if (rotate) evs.push(...markEchoes(readManual(rotateInbox(P, save.cursors, inboxMax))));
   // A position not seen this scan may belong to a folder only another shell can see (CLAUDE_CONFIG_DIR):
   // keep it, stamped with the day, and drop it once unseen for the whole history window (its log is gone).
   const today = Math.floor(Date.now() / 864e5);

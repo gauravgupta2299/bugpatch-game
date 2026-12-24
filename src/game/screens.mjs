@@ -1,11 +1,14 @@
 // bugpatch: every screen (game, game over, guardian select, garden). Browser-safe:
 // the garden screen takes a plain `view` object, built by whichever front end runs it.
-import { lerp, scale, hash, clamp, drawBig, HUD_BG, WHITE, MUTED, GOLD, GREEN, PINK, SOIL, SOIL_DK, GRASS, PLANK } from './canvas.mjs';
-import { CHARS, ART, POWERS, HEART, PLANT, BASE, SUN, MOON, CLOUD, plantPal, RIPE, MASCOT, MASCOT_MINI } from './art.mjs';
+import { lerp, scale, hash, clamp, drawBig, bigTextWidth, HUD_BG, WHITE, MUTED, GOLD, GREEN, PINK, SOIL, SOIL_DK, GRASS, PLANK } from './canvas.mjs';
+import { CHARS, ART, POWERS, HEART, PLANT, BASE, SUN, MOON, CLOUD, plantPal, RIPE, MASCOT, MASCOT_MINI, MAX_PLANTS } from './art.mjs';
 import { drawWorld, BIOMES } from './world-draw.mjs';
 import { TOP, PX, isGood, isHazard, charSize, multiplier, pauseOptions } from './runner.mjs';
 import { fmtDur, fmtDurShort, fmtClock, fmtCountdown } from './text.mjs';
 import { skinPal, COLOURS } from './progress.mjs';
+import { SEASON_LOOK } from './season.mjs';
+
+const plural = (n, word) => `${n} ${word}${n === 1 ? '' : 's'}`;
 
 
 // ───────────────────────────── drawing ─────────────────────────────
@@ -27,7 +30,7 @@ export function drawPause(cv, g) {
 export function drawGame(cv, g, now, { forceNight = false, reduceMotion = false, colorblind = false } = {}) {
   const W = cv.w, H = cv.h >> 1, gY = cv.h - 6, ch = g.ch, [cw, chh] = charSize(g);
   cv.ox = g.shake > 0 && !reduceMotion ? (hash(Math.floor(now / 40)) % 3) - 1 : 0; // deterministic shake
-  const sk = drawWorld(cv, g.cam, now, gY, { forceNight, gardenPlants: g.garden });
+  const sk = drawWorld(cv, g.cam, now, gY, { forceNight, gardenPlants: g.garden, season: g.season });
   for (const s of g.streaks) cv.rect(s.x, s.y, s.len, 1, lerp(sk.bot, 0xffffff, 0.6), '-');
   const fr = Math.floor(now / 140) % 2;
   for (const e of g.ents) {
@@ -111,7 +114,8 @@ export function drawGameOver(cv, g, now, info, opts = {}) {
   cv.textC(y0 + 8 + lines.length, ' enter play again · c change character · q back ', 0x0d1117, GOLD);
 }
 
-// opts: daily (bool), dailyBest, colours {charId: index}, nextCost (nectar for the next colour, or null), nectar
+// opts: daily (bool), dailyBest, colours {charId: index}, nextCost (nectar for the next colour, or null), nectar,
+// pests (on the bed the run flies over), beds (how many a run can fly over: b switches)
 export function drawSelect(cv, sel, now, bests, bedName, opts = {}) {
   const colours = opts.colours || {};
   const W = cv.w, H = cv.h >> 1, gY = cv.h - 6;
@@ -120,6 +124,7 @@ export function drawSelect(cv, sel, now, bests, bedName, opts = {}) {
   drawBig(cv, 'BUGPATCH', W / 2, 2, 0x7ee787, tk);
   const tY = (2 + 5 * tk + 2 + 1) >> 1;
   cv.textC(tY, ` an endless flight over the garden ${bedName} grew `, 0x0d1117, GOLD);
+  if (opts.pests) cv.textC(tY + 1, ` ${plural(opts.pests, 'pest')} in ${bedName}: catch them in flight `, 0x0d1117, 0x9be564);
   const n = CHARS.length, cardW = Math.min(36, Math.floor((W - 4) / n) - 2), one = cardW < 22;
   const cards = one ? [sel] : CHARS.map((_, i) => i), cw = one ? Math.min(W - 4, 36) : cardW;
   const sh = Math.max(...CHARS.map(q => q.frames[0].length)), sw = Math.max(...CHARS.map(q => q.frames[0][0].length));
@@ -146,22 +151,41 @@ export function drawSelect(cv, sel, now, bests, bedName, opts = {}) {
   if (opts.daily) cv.textC(H - 3, ` DAILY RUN · the same course for everyone today · today's best ${opts.dailyBest || 0} `, 0x0d1117, 0x79c0ff);
   cv.rect(0, cv.h - 2, W, 2, HUD_BG);
   const cur = COLOURS[colours[CHARS[sel].id] || 0].name, next = opts.nextCost == null ? 'all colours owned' : `u unlock ${opts.nextCost} nectar`;
-  cv.text(0, H - 1, ` ← → choose · enter fly · tab daily: ${opts.daily ? 'on' : 'off'} · c colour ${cur} · ${next} · q back `.slice(0, W - 1), MUTED, HUD_BG);
+  const bedKey = opts.beds > 1 ? ' · b bed' : '';
+  cv.text(0, H - 1, ` ← → choose · enter fly${bedKey} · tab daily: ${opts.daily ? 'on' : 'off'} · c colour ${cur} · ${next} · q back `.slice(0, W - 1), MUTED, HUD_BG);
 }
 
-// The trophy shelf: every achievement, got or not.
-export function drawTrophies(cv, tr) {
+// A full-screen list page: a title bar, rows, and a footer of keys.
+function drawPage(cv, title, rows, foot) {
   const W = cv.w, H = cv.h >> 1;
   cv.rect(0, 0, W, cv.h, 0x0d1117);
   cv.rect(0, 0, W, 2, HUD_BG);
-  cv.text(1, 0, `trophy shelf · ${tr.got} / ${tr.total}`, GOLD, HUD_BG);
-  tr.list.forEach((a, i) => {
-    const y = 2 + i; if (y >= H - 1) return;
-    cv.text(2, y, `${a.got ? '*' : '.'} ${a.name}`.padEnd(18), a.got ? GOLD : MUTED, null);
-    cv.text(22, y, a.desc.slice(0, Math.max(0, W - 24)), a.got ? WHITE : MUTED, null);
-  });
+  cv.text(1, 0, title.slice(0, W - 2), GOLD, HUD_BG);
+  rows.forEach(([text, fg, x = 2], i) => { const y = 2 + i; if (y < H - 1) cv.text(x, y, text.slice(0, Math.max(0, W - x - 1)), fg, null); });
   cv.rect(0, cv.h - 2, W, 2, HUD_BG);
-  cv.text(0, H - 1, ' any key: back to the garden '.slice(0, W - 1), MUTED, HUD_BG);
+  cv.text(0, H - 1, foot.slice(0, W - 1), MUTED, HUD_BG);
+}
+
+// The trophy shelf (page 0: every achievement, got or not) and the record (page 1: "pressed flowers").
+export function drawTrophies(cv, tr, record = null, page = 0) {
+  const foot = record ? ' [tab] shelf / pressed flowers · any key: back to the garden ' : ' any key: back to the garden ';
+  if (!record || page % 2 === 0) {
+    const rows = tr.list.map(a => [`${a.got ? '*' : '.'} ${a.name}`.padEnd(18) + '  ' + a.desc, a.got ? GOLD : MUTED]);
+    return drawPage(cv, `trophy shelf · ${tr.got} / ${tr.total}`, rows, foot);
+  }
+  const r = record;
+  drawPage(cv, 'pressed flowers · everything you have grown', [
+    [`best streak ${plural(r.bestStreak, 'day')} · ${plural(r.activeDays, 'active day')} · ${plural(r.blooms, 'bloom')} · ${r.harvested} fruit harvested · ${plural(r.pestsCaught, 'pest')} caught`, WHITE],
+    ['', MUTED],
+    ...r.beds.map(b => [`${b.name.padEnd(24).slice(0, 24)}  ${(b.first && b.first !== b.last ? `${b.first} → ` : '') + (b.last || '').padEnd(10)}  ${plural(b.blooms, 'bloom')} · ${b.harvested} harvested`, WHITE]),
+  ], foot);
+}
+
+// The nectar shop for one bed: ↑↓ choose, ←→ bed, enter buys (src/living.mjs shopOffers).
+export function drawShop(cv, { bed, offers, sel, nectar, msg }) {
+  const rows = offers.map((o, i) => [`${i === sel ? '>' : ' '} ${o.label.padEnd(52)} ${String(o.cost || '-').padStart(4)}${o.ok ? '' : `   ${o.why}`}`, o.ok ? (i === sel ? GOLD : WHITE) : MUTED]);
+  if (msg) rows.push(['', MUTED], [msg, GREEN]);
+  drawPage(cv, `nectar shop · ${nectar} nectar · bed: ${bed}`, rows, ' ↑↓ choose · ←→ bed · enter buy · q back ');
 }
 
 // ───────────────────────────── garden ─────────────────────────────
@@ -184,10 +208,31 @@ function drawSky(cv, y0, h, night, t, weather) {
     }
   }
 }
-function drawPlant(cv, p, x, groundY, wilted = false) {
+const PLANT_W = 5; // a plant sprite's width; beds space plants this far apart
+const APHID = 0x9be564, WILT = 0xc08a4a;
+function drawPlant(cv, p, x, groundY, wilted = false, pest = false) {
   const st = clamp(Math.floor(p.g), 0, RIPE);
   const spr = PLANT[st];
   cv.sprite(spr, x, groundY - spr.length, plantPal(p.v, wilted ? 1 : 0));
+  if (pest) for (let k = 0; k < 2; k++) cv.px(x + 1 + 2 * k, groundY - Math.min(spr.length, 3) + k, APHID, '`'); // aphids on the stem
+}
+
+// The activity heatmap's shades, none → busiest (levels from src/living.mjs heatmap()).
+export const HEAT = [0x1b2430, 0x0e4429, 0x006d32, 0x26a641, 0x39d353];
+export const HEATMAP_MIN_W = 40; // narrower panes keep the room for the beds
+// One square pixel a day, a column a week (oldest first), on a dark panel.
+function drawHeatmap(cv, hm, x, y) {
+  const weeks = Math.ceil(hm.days.length / 7);
+  cv.rect(x - 1, y - 1, weeks + 2, 9, HUD_BG);
+  hm.days.forEach((d, i) => cv.px(x + Math.floor(i / 7), y + (i % 7), HEAT[d.level], '#'));
+}
+// What the season sends down the sky: a slow drift, the same at the same moment in every window.
+function drawSeason(cv, look, y0, h, t) {
+  if (!look.particle) return;
+  for (let i = 0; i < cv.w * h / 30; i++) {
+    const r = hash(i + 101), x = (r % cv.w + Math.sin(t / 2000 + i) * 2 + cv.w) % cv.w, y = y0 + ((r >>> 10) % h + t / (700 + (r & 255) * 4)) % h;
+    cv.px(Math.round(x), Math.floor(y), look.particle, look.ch);
+  }
 }
 
 export function drawGarden(cv, view, now, page, banner) {
@@ -205,10 +250,18 @@ export function drawGarden(cv, view, now, page, banner) {
   const hx = Math.max(11, W - hud.length - 1);
   if (tro && hx >= 11 + tro.length + 2) cv.text(11, 0, tro, GOLD, HUD_BG);
   cv.text(hx, 0, hud.slice(0, Math.max(0, W - hx - 1)), MUTED, HUD_BG);
-  // sky band: sun/moon + countdown
-  const PW = 28, PH = 8, gap = 2, RG = 1; // a bed's size in cells; RG: blank rows between bed rows
+  // sky band: sun/moon + countdown, the season, the heatmap and streak
+  const look = SEASON_LOOK[view.season] || SEASON_LOOK.summer;
+  const slots = Math.max(MAX_PLANTS, ...view.beds.map(b => b.slots || 0));
+  const PW = Math.max(28, 3 + slots * PLANT_W), PH = 8, gap = 2, RG = 1; // a bed's size in cells; RG: blank rows between bed rows
   const skyRows = clamp(H - 2 - PH, 3, 6), sy = 2, msgRow = Math.min(5, skyRows - 1); // a short pane gives up sky, not beds
+  drawSeason(cv, look, 2, (1 + skyRows) * 2 - 2, now);
   if (skyRows >= 4) cv.sprite(MASCOT_MINI, 2, 3, MASCOT.pal); // Patch keeps watch over the garden
+  // The heatmap (a column a week, so 16 weeks always fit from HEATMAP_MIN_W up), unless the night's countdown
+  // needs the room.
+  const heatX = MASCOT_MINI[0].length + 4, hw = Math.ceil(((view.heatmap || {}).days || []).length / 7);
+  const clear = !night || heatX + hw + 2 < W / 2 - bigTextWidth(fmtCountdown(night.until - now)) / 2;
+  if (view.heatmap && clear && W >= HEATMAP_MIN_W && skyRows >= 5) drawHeatmap(cv, view.heatmap, heatX, 3);
   if (night) {
     cv.sprite(MOON, W - 9, sy + 2, BASE);
     const left = night.until - now;
@@ -216,7 +269,10 @@ export function drawGarden(cv, view, now, page, banner) {
     cv.textC(msgRow, ` night · ${night.agent} is out of tokens · dawn at ${fmtClock(night.until)} (in ${fmtDur(left)}) `, 0xc9d1d9, 0x161b33);
   } else {
     cv.sprite(SUN, W - 9, sy + 2, BASE);
-    const msg = cu ? ` codex has used ${Math.round(cu.pct)}% · resets ${new Date(cu.resetsAt).toLocaleDateString([], { month: 'short', day: 'numeric' })} ` : ' day · your agents tend the garden while they work ';
+    const st = view.streak, season = view.season ? `${view.season} · ` : '';
+    const msg = cu ? ` codex has used ${Math.round(cu.pct)}% · resets ${new Date(cu.resetsAt).toLocaleDateString([], { month: 'short', day: 'numeric' })} `
+      : st && st.n ? ` ${season}streak ${plural(st.n, 'day')} · ×${+st.mult.toFixed(2)} · dew ${st.dew} `
+        : ` ${season}your agents tend the garden while they work `;
     cv.textC(msgRow, msg, 0x0d1117, null);
   }
   // beds
@@ -242,24 +298,26 @@ export function drawGarden(cv, view, now, page, banner) {
     const x = x0 + col * (PW + gap), y = top + row * (PH + RG); // y in cell rows
     if (y + PH > H - 1) return;
     cv.rect(x, y * 2, PW, 2, PLANK);
-    cv.text(x, y, (' ' + b.name).slice(0, PW - 1).padEnd(PW), 0xf0d9b5, PLANK);
+    const pests = b.pests ? `${plural(b.pests, 'pest')} ` : ''; // on the name plank: the soil row says wilting
+    cv.text(x, y, (' ' + b.name).slice(0, PW - 1 - pests.length).padEnd(PW - pests.length), 0xf0d9b5, PLANK);
+    if (pests) cv.text(x + PW - pests.length, y, pests, APHID, PLANK);
     const groundPx = (y + PH - 1) * 2 - 2; // soil occupies last 2px above status row
-    cv.rect(x, groundPx, PW, 1, GRASS); cv.rect(x, groundPx + 1, PW, 1, SOIL);
-    b.plants.forEach((p, j) => drawPlant(cv, p, x + 2 + j * 5, groundPx));
+    cv.rect(x, groundPx, PW, 1, look.grass || GRASS); cv.rect(x, groundPx + 1, PW, 1, SOIL);
+    b.plants.forEach((p, j) => drawPlant(cv, p, x + 2 + j * PLANT_W, groundPx, b.wilting > 0, j < (b.pests || 0)));
     if (night) for (let f = 0; f < 3; f++) {
       const r = hash(i * 31 + f), fx = x + (r % PW) + Math.round(Math.sin(now / 900 + f) * 2), fy = y * 2 + 3 + ((r >>> 9) % 8) + Math.round(Math.cos(now / 1100 + f));
       if (Math.floor(now / 400 + f) % 3) cv.px(fx, fy, 0xfff27a, '+');
     }
     const status = b.status;
-    const sc = status.startsWith('working') ? GREEN : status === 'needs you' ? PINK : status.startsWith('resting') ? 0x79c0ff : MUTED;
+    const sc = b.wilting ? WILT : status.startsWith('working') ? GREEN : status === 'needs you' ? PINK : status.startsWith('resting') ? 0x79c0ff : MUTED;
     cv.rect(x, (y + PH - 1) * 2, PW, 2, SOIL_DK);
-    const left = ` ${b.agent || '?'} · ${status}`;
-    const right = b.fruit ? `${b.fruit} ripe ` : '';
+    const left = b.wilting ? ` wilting · ${b.wilting} days quiet` : ` ${b.agent || '?'} · ${status}`;
+    const right = b.fruit && !b.wilting ? `${b.fruit} ripe ` : ''; // a wilting bed's fruit is rotting
     cv.text(x, y + PH - 1, left.slice(0, PW - right.length).padEnd(PW - right.length) + right, sc, SOIL_DK);
   });
   // footer
   cv.rect(0, (H - 1) * 2, W, 2, HUD_BG);
-  const foot = ` [b] play  [h] harvest  [t] trophies  [tab] beds ${pg + 1}/${pages}  [n] preview night  [m] sound  [q] quit `;
+  const foot = ` [b] play  [h] harvest  [$] shop  [t] trophies  [tab] beds ${pg + 1}/${pages}  [n] preview night  [m] sound  [q] quit `;
   cv.text(0, H - 1, foot.slice(0, W - 1), MUTED, HUD_BG);
   const offer = !banner && view.longTurn ? `${view.longTurn.agent} is on a long turn (${fmtDurShort(view.longTurn.ms)}): press b to play` : null;
   const line = banner || offer || view.harvest || view.update;

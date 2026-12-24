@@ -6,12 +6,13 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { execFile } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
-import { writeSave, writeConfig, acquireLock, releaseLock, loadSave, waitLock, BOOL_KEYS } from '../store.mjs';
+import { writeSave, writeConfig, acquireLock, releaseLock, loadSave, waitLock, BOOL_KEYS, isSouth } from '../store.mjs';
 import { scanAll } from '../sensors/scan.mjs';
-import { applyEvents, tick } from '../world.mjs';
+import { applyEvents, tick, bedsByRecency } from '../world.mjs';
 import { CHARS } from '../game/art.mjs';
 import { clamp } from '../game/canvas.mjs';
-import { payout, gardenView, targetBedName, targetPlants } from '../glue.mjs';
+import { payout, gardenView, targetBedName, targetPlants, runBeds } from '../glue.mjs';
+import { shopOffers, buy, isWilting, localDay, MAX_SLOTS } from '../living.mjs';
 import { buyColour, nextColour, colourOf, coloursOf, nextCost, trophies } from '../game/progress.mjs';
 import { detectCaps } from '../term/caps.mjs';
 
@@ -34,17 +35,25 @@ export function startWeb({ P, save, cfg, port = DEFAULT_PORT, open = true, termP
   let lastActive = Date.now();
   const takeSave = () => { if (!writer && lockFile && acquireLock(lockFile)) { writer = true; Object.assign(save, loadSave(P.save)); } };
   const persist = () => { if (writer) try { writeSave(P.save, save); } catch { } };
-  applyEvents(save, scanAll(save, P, mem)); tick(save, Date.now());
+  const tickNow = () => tick(save, Date.now(), null, { south: isSouth(cfg) });
+  applyEvents(save, scanAll(save, P, mem)); tickNow();
 
   const statusPayload = () => {
-    const now = Date.now(), v = gardenView(save, now);
-    return { type: 'status', now, nectar: save.nectar, termApp, night: v.night, usage: v.usage, beds: v.beds.slice(0, 8).map(b => ({ name: b.name, agent: b.agent, status: b.status, fruit: b.fruit })) };
+    const now = Date.now(), v = gardenView(save, now, { south: isSouth(cfg) });
+    return {
+      type: 'status', now, nectar: save.nectar, termApp, night: v.night, usage: v.usage,
+      beds: v.beds.slice(0, 8).map(b => ({ name: b.name, agent: b.agent, status: b.status, fruit: b.fruit, wilting: b.wilting, pests: b.pests })),
+      heatmap: v.heatmap, streak: v.streak, season: v.season,
+    };
   };
   // Everything the page needs on load (and after a result): the status plus settings and progress.
   const statePayload = () => ({
     ...statusPayload(),
     bests: save.bests, lastChar: save.lastChar || 0,
     bedName: targetBedName(save), plants: targetPlants(save),
+    // the beds a run can fly over (b on the select screen), with what the run needs to draw each
+    runBeds: runBeds(save).map(name => ({ name, plants: targetPlants(save, name), pests: save.beds[name].pests || 0, wilting: isWilting(save, save.beds[name], localDay(Date.now())) })),
+    bedNames: bedsByRecency(save).map(([n]) => n), // every bed, for the shop (the panel lists 8)
     sound: cfg.sound, autoFocus: cfg.autoFocus, reduceMotion: !!cfg.reduceMotion, colorblind: !!cfg.colorblind,
     colours: coloursOf(save), nextCost: Object.fromEntries(CHARS.map(c => [c.id, nextCost(save, c.id)])),
     daily: save.daily || null, trophies: trophies(save),
@@ -52,7 +61,7 @@ export function startWeb({ P, save, cfg, port = DEFAULT_PORT, open = true, termP
   const send = obj => { const s = `data: ${JSON.stringify(obj)}\n\n`; for (const r of clients) r.write(s); };
   const timers = [
     setInterval(() => {
-      const evs = scanAll(save, P, mem, { rotate: writer }); applyEvents(save, evs); tick(save, Date.now());
+      const evs = scanAll(save, P, mem, { rotate: writer }); applyEvents(save, evs); tickNow();
       if (!clients.size) return;
       for (const e of evs) if (Date.now() - e.t < 60e3 && e.kind !== 'ok' && e.kind !== 'usage') send({ type: 'event', e: { t: e.t, agent: e.agent, project: e.project, kind: e.kind } });
       send(statusPayload());
@@ -100,10 +109,17 @@ export function startWeb({ P, save, cfg, port = DEFAULT_PORT, open = true, termP
       const stats = {
         char: id, score, caught, m: int(st.m, 1e7), smashed: int(st.smashed, 1e5), nearMiss: int(st.nearMiss, 1e5),
         maxCombo: int(st.maxCombo, 1e5), biome: int(st.biome, 1e4), daily: /^\d{4}-\d{2}-\d{2}$/.test(st.daily) ? st.daily : null,
+        bed: typeof st.bed === 'string' ? st.bed : null, aphids: int(st.aphids, MAX_SLOTS), // a bed name payout checks against the save
       };
       const r = payout(save, id, score, caught, stats);
       persist();
       return json(res, 200, r);
+    }
+    if (u.pathname === '/shop') { // {bed} shows that bed's offers; {bed, id} buys
+      const bed = typeof b.bed === 'string' ? b.bed : '', now = Date.now();
+      const msg = typeof b.id === 'string' ? (writer ? buy(save, b.id, bed, now) : 'another bugpatch window owns the garden · shop there') : '';
+      if (msg) persist();
+      return json(res, 200, { msg, nectar: save.nectar, dew: save.dew, offers: shopOffers(save, bed, now) });
     }
     if (u.pathname === '/colour') {
       const id = String(b.char || '');

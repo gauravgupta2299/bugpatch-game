@@ -6,6 +6,10 @@ export function freshSave() {
   return {
     v: SAVE_VERSION, created: now, lastTick: now, nectar: 0, beds: {}, limits: {}, usage: {}, caps: {}, cursors: {},
     totals: { caught: 0, harvested: 0 }, bests: {}, lastChar: 0, hintedHooks: false,
+    days: {}, // the activity heatmap: counted agent events per local day (src/living.mjs)
+    frozen: [], dew: 0, // days a dew drop kept the streak alive, and the drops held
+    record: { bestStreak: 0, olderDays: 0, pestsCaught: 0, beds: {} }, // the permanent record: only ever grows
+    varieties: [], // flower varieties bought (indexes into VARIETIES)
   };
 }
 
@@ -20,12 +24,16 @@ export function atomicWrite(file, text) {
 
 // v2: a log reached by two names was counted again on every switch. Older saves recount their history once
 // (the counters only: plants, fruit and nectar stay as they are).
-export const SAVE_VERSION = 2;
+// v3: the living garden (src/living.mjs). The heatmap is filled once from the history already read (backfill);
+// a recount fills it anyway.
+export const SAVE_VERSION = 3;
 function upgrade(s) {
   if (s.v < 2) {
     for (const b of Object.values(s.beds)) Object.assign(b, { blooms: 0, seeds: 0, water: 0, sun: 0, compost: 0 });
     Object.assign(s, { cursors: {}, caps: {}, recount: true });
   }
+  if (s.v < 3 && !s.recount) s.backfill = true;
+  s.record = { ...freshSave().record, ...s.record };
   s.v = SAVE_VERSION;
   return s;
 }
@@ -37,7 +45,13 @@ export function writeSave(file, save) { atomicWrite(file, JSON.stringify(save));
 
 // The on/off settings (`bugpatch config <key> on|off`, and the browser's switches).
 export const BOOL_KEYS = ['sound', 'bell', 'autoFocus', 'reduceMotion', 'colorblind', 'updateCheck', 'playLink'];
-const CONFIG_DEFAULTS = { sound: true, bell: false, autoFocus: true, ui: 'terminal', reduceMotion: false, colorblind: false, updateCheck: true, playLink: true };
+// Settings with a fixed set of values (`bugpatch config <key> <value>`); the first is the default.
+export const CHOICE_KEYS = { ui: ['terminal', 'web'], hemisphere: ['north', 'south'] };
+const CONFIG_DEFAULTS = {
+  sound: true, bell: false, autoFocus: true, reduceMotion: false, colorblind: false, updateCheck: true, playLink: true,
+  ...Object.fromEntries(Object.entries(CHOICE_KEYS).map(([k, vs]) => [k, vs[0]])),
+};
+export const isSouth = cfg => cfg.hemisphere === 'south';
 export function loadConfig(file) {
   const d = readJson(file);
   return { ...CONFIG_DEFAULTS, ...(d && typeof d === 'object' ? d : {}) };
