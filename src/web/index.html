@@ -59,6 +59,7 @@ import { MASCOT } from '/game/art.mjs';
 import { runStats, dayKey, dailyBest, startRun, nectarFor } from '/game/progress.mjs';
 import { fmtClock, agentPauseMsg } from '/game/text.mjs';
 import { readPad } from '/game/pad.mjs';
+import { isQuit, quitAction } from '/game/keys.mjs';
 { // favicon: Patch, drawn from the same sprite as the logo
   const w = MASCOT.spr[0].length, h = MASCOT.spr.length, c = document.createElement('canvas');
   c.width = c.height = Math.max(w, h); const x = c.getContext('2d');
@@ -108,6 +109,13 @@ addEventListener('keydown', e => {
   clearTitle();
   const k = KEYS[e.key] || KEYS[e.key.toLowerCase?.()];
   if (k || e.key === ' ' || e.key === 'Enter') e.preventDefault();
+  if (isQuit(e.key) && !(mode === 'game' && game.over)) {
+    const a = quitAction(mode);
+    if (a === 'end') game.over = true;
+    else if (a === 'choose') { mode = 'select'; play('select'); }
+    else leaveGame();
+    return;
+  }
   if (mode === 'select') {
     if (e.key === 'Tab') e.preventDefault();
     if (k === 'L') { sel = (sel + CHARS.length - 1) % CHARS.length; play('select'); }
@@ -120,14 +128,12 @@ addEventListener('keydown', e => {
     else if (e.key === 'c') mode = 'select';
   } else if (mode === 'game') {
     if (game.paused) {
-      if (e.key === 'Escape' || e.key === 'q') game.over = true;
-      else if (pauseKey(game, performance.now(), { enter: e.key === 'Enter', back: e.key === 'b' }) === 'back') backToAgent();
+      if (pauseKey(game, performance.now(), { enter: e.key === 'Enter', back: e.key === 'b' }) === 'back') backToAgent();
       return;
     }
     if (k) held.add(k);
     if (e.key === ' ' && !e.repeat) ability(game);
     if (e.key === 'p') pauseRun(game, 'paused', performance.now());
-    if (e.key === 'Escape' || e.key === 'q') { game.over = true; }
   }
 });
 addEventListener('keyup', e => { const k = KEYS[e.key] || KEYS[e.key.toLowerCase?.()]; if (k) held.delete(k); });
@@ -168,6 +174,13 @@ function feed(e) {
 }
 // b (gamepad: Y) on the agent's pause card: end the run (its nectar is kept) and bring the terminal back.
 function backToAgent() { game.over = true; if (status.termApp) api('/focus', {}); }
+// q on the choose screen: back to the terminal. A tab you opened yourself can't be closed by the page, so it
+// says so (window.close() works only for a tab a script opened).
+function leaveGame() {
+  if (status.termApp) api('/focus', {});
+  window.close();
+  say('your garden is saved: close this tab any time', 4000);
+}
 function onAgent(e) {
   feed(e);
   if (mode === 'game' && game && !game.over) agentAssist(game, e);

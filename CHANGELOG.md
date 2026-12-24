@@ -6,6 +6,8 @@
 - The statusline is redrawn every 5 s (Claude Code's `refreshInterval`), so the turn timer and the link stay current during long commands. Run `bugpatch setup` once to get it.
 - A turn spent reading and thinking (no edits) no longer drops out of "working" after 2 minutes: every step of the agent's turn counts as activity (Claude Code and Codex).
 - Releasing: the Homebrew tap gets its update PR automatically (a weekly check of npm, or on demand).
+- Browser game: `q` (or `Q`, or Esc) goes one step back on every screen: a run ends, the result screen goes to choosing a guardian, and the choose screen brings your terminal back. Before, it only worked during a run.
+
 ## 0.3.0 (2026-12-24)
 
 - **Codex gets the same care as Claude Code:** every Codex folder (`CODEX_HOME`, `~/.codex`, `~/.codex-*`) is read and can get the notify hook, each chaining to its own previous notifier.
