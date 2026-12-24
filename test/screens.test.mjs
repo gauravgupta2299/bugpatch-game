@@ -100,7 +100,8 @@ test('garden: Patch, the mascot, sits in the corner of the sky', async () => {
 });
 
 // ── the living garden ──
-const { HEAT, drawShop, drawTrophies } = await import('../src/game/screens.mjs');
+const { HUD_BG } = await import('../src/game/canvas.mjs');
+const { SKY_HEAT: HEAT, SKY_HEAT_ALT: HEAT_ALT, drawShop, drawTrophies } = await import('../src/game/screens.mjs');
 const { SEASON_LOOK } = await import('../src/game/season.mjs');
 const heat = level => ({ days: Array.from({ length: 112 }, (_, i) => ({ day: `d${i}`, n: level, level })), max: 9 });
 const living = extra => view({ beds: [bed], heatmap: heat(4), streak: { n: 9, mult: 1.3, dew: 1 }, season: 'summer', ...extra });
@@ -113,6 +114,14 @@ test('garden: 16 weeks of heatmap and the streak, the season and dew drops', () 
   assert.match(all(cv), /streak 9 days/);
   assert.match(all(cv), /×1\.3/);
   assert.match(all(cv), /dew 1/);
+});
+
+test('garden: a quiet heatmap reads as a light, labelled calendar on the sky, not a dark box', () => {
+  const cv = mk(100, 30); drawGarden(cv, living({ heatmap: heat(0) }), T, 0, null);
+  let dark = 0; for (let y = 2; y < 12; y++) for (let x = 0; x < 40; x++) if (cv.get(x, y) === HUD_BG) dark++;
+  assert.equal(dark, 0);
+  assert.equal(countColour(cv, HEAT[0]) + countColour(cv, HEAT_ALT), 112);
+  assert.match(all(cv), /16 weeks/);
 });
 
 test('garden: under 40 columns there is no heatmap, and the beds still show', () => {

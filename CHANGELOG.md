@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+## 0.6.1 (2026-12-24)
+
+- The garden's heatmap no longer looks like a black box: it is now a light, labelled calendar on the sky, and the days your agents worked show green.
+
 ## 0.6.0 (2026-12-24)
 
 - **A living garden.** The garden now keeps a GitHub-style **activity heatmap** (16 weeks) and a **🔥 streak** of days with agent work; the streak multiplies growth and nectar, up to ×2 at 30 days. Only your agent's work counts: playing never fills in a day.
