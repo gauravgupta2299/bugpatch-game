@@ -1,0 +1,51 @@
+name: homebrew
+# Keeps the Homebrew tap (gauravgupta2299/homebrew-bugpatch) on the newest bugpatch.
+# A release reaches npm only once a maintainer approves the staged publish, so instead of running inside
+# release.yml this checks npm once a day (or on demand: Actions → homebrew → Run workflow): when npm is ahead of the tap's formula, it opens one pull request on
+# the tap with the new url and sha256 (the tarball checked against npm's integrity hash first).
+# Secret: TAP_TOKEN, a fine-grained token for the tap repository only (Contents and Pull requests: read and
+# write). Without it this does nothing.
+on:
+  schedule:
+    - cron: '23 6 * * *'   # daily, 06:23 UTC
+  workflow_dispatch:
+concurrency:
+  group: homebrew
+  cancel-in-progress: false
+permissions:
+  contents: read
+jobs:
+  tap:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    env:
+      TAP: gauravgupta2299/homebrew-bugpatch
+      GH_TOKEN: ${{ secrets.TAP_TOKEN }}
+    steps:
+      - name: check the token
+        id: token
+        run: |
+          if [ -z "$GH_TOKEN" ]; then echo "::notice::TAP_TOKEN is not set: the tap is updated by hand"; exit 0; fi
+          echo "ok=true" >> "$GITHUB_OUTPUT"
+      - uses: actions/checkout@v7
+        if: steps.token.outputs.ok
+        with: { sparse-checkout: scripts, persist-credentials: false }
+      - uses: actions/setup-node@v7
+        if: steps.token.outputs.ok
+        with: { node-version: 22 }
+      - name: update the formula
+        if: steps.token.outputs.ok
+        run: |
+          git clone -q --depth 1 "https://x-access-token:${GH_TOKEN}@github.com/${TAP}.git" tap
+          version=$(node scripts/tap-update.mjs tap/Formula/bugpatch.rb)
+          if [ -z "$version" ]; then echo "the tap is up to date"; exit 0; fi
+          branch="bugpatch-${version}"
+          cd tap
+          if git ls-remote --exit-code --heads origin "$branch" >/dev/null; then
+            echo "a pull request for ${version} is already open (branch ${branch})"; exit 0
+          fi
+          git switch -q -c "$branch"
+          git -c user.name=github-actions -c user.email=github-actions@users.noreply.github.com commit -qam "bugpatch ${version}"
+          git push -q origin "$branch"
+          gh pr create -R "$TAP" --base main --head "$branch" --title "bugpatch ${version}" \
+            --body "bugpatch ${version} from npm: new \`url\` and \`sha256\` (the tarball matched npm's integrity hash). Opened by the homebrew workflow in gauravgupta2299/bugpatch-game."

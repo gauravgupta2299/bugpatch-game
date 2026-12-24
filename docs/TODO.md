@@ -35,7 +35,7 @@ These need a real machine, an account, or a live agent to check. The code is wri
 ### Installing
 - [x] Publish to npm (`npx bugpatch`, `npm i -g bugpatch`): 0.1.0 is out; later versions publish from CI ([RELEASING.md](RELEASING.md)).
 - [x] Homebrew tap `gauravgupta2299/homebrew-bugpatch` (`brew install gauravgupta2299/bugpatch/bugpatch`). homebrew-core once there are enough users.
-- [ ] Update the Homebrew tap from the release workflow: after npm publishes, download the tarball, check it against npm's `dist.integrity`, and open a PR on the tap with the new `url` and `sha256`. Needs a fine-grained token with write access to the tap repo only, stored as a repo secret (e.g. `TAP_TOKEN`). Today this is a manual step after each release ([RELEASING.md](RELEASING.md)).
+- [x] The Homebrew tap is updated automatically: `.github/workflows/homebrew.yml` checks npm daily (or on demand) and opens a PR on the tap with the new `url` and `sha256`, checked against npm's integrity hash. Needs the `TAP_TOKEN` secret (see [RELEASING.md](RELEASING.md)).
 - [x] An apt repository (built by the release workflow on GitHub Pages; needs Pages turned on, and a GPG key to sign it).
 - [x] Arch Linux (AUR `PKGBUILD`) and a Nix flake.
 
