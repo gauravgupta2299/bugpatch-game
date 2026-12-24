@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+## 0.5.0 (2026-12-24)
+
 - Antigravity gets the ▶ Play statusline: `bugpatch setup` adds bugpatch's line below Antigravity's own (it never replaces one you set up).
 - Antigravity turns now start and show as "antigravity is working" (and plant seeds): its `PreInvocation` hook tells a new prompt from the steps inside a turn. Only a short hash of the prompt is kept, never its text. Run `bugpatch setup` once to update the hook.
 - README: what you get with each agent (Claude Code, Codex, Antigravity, Aider, OpenCode) and each terminal (iTerm2, Ghostty, WezTerm, kitty, tmux, Windows Terminal, Terminal.app…).
