@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+## 0.4.0 (2026-12-24)
+
 - The Claude Code statusline always has a **▶ Play** link; while an agent works it reads `claude is working 2m 10s · ▶ Play in the meantime`, from the first second of the turn.
 - The statusline is redrawn every 5 s (Claude Code's `refreshInterval`), so the turn timer and the link stay current during long commands. Run `bugpatch setup` once to get it.
 - A turn spent reading and thinking (no edits) no longer drops out of "working" after 2 minutes: every step of the agent's turn counts as activity (Claude Code and Codex).
