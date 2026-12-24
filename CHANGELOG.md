@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Each garden bed says how much fruit is ripe in words ("5 ripe"), and the statusline names every agent on a long turn ("claude + codex working 3m").
+- Garden layout: in a tall pane the beds sit in the middle instead of at the top above empty sky; in a short pane (around 14 rows) the sky shrinks so the beds still show.
 - **Play from Claude Code.** While your agent works, the Claude Code statusline shows **▶ play**: Cmd+click (Ctrl+click) opens the game in your browser, served by a local background server that starts on first need, saves the garden only while a page is open, and stops after 20 idle minutes. `bugpatch config playLink off` turns it off.
 - Patch, the mascot, is redrawn: one sprout joined to the head, friendlier face, legs attached; the logo is a round badge on a transparent background (looks right on dark pages).
 - When your agent finishes mid-run, a **pause card** says so and stays up: it ignores the keys you fly with, then offers **Enter** to keep playing or **b** to go back to your agent (the run ends and its nectar is kept; in the browser the terminal comes to the front). Before, the next arrow key dismissed the pause within a frame, so it looked like it never paused.

@@ -146,3 +146,9 @@ test('a recount drops beds its history no longer names (e.g. a subfolder from be
   assert.equal(s.beds.web, undefined);
   assert.ok(s.beds.ancient, 'beds older than the history window were never re-read: kept');
 });
+
+test('statusline: two agents on long turns are both named', () => {
+  const s = freshSave();
+  applyEvents(s, [ev('prompt', 0), ev('edit', 40), { ...ev('prompt', 10), agent: 'codex', project: 'q' }, { ...ev('edit', 41), agent: 'codex', project: 'q' }]);
+  assert.match(statusLine(s, T0 + 45e3), /claude \+ codex working 0m 45s/);
+});

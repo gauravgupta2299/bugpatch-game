@@ -206,20 +206,20 @@ export function drawGarden(cv, view, now, page, banner) {
   if (tro && hx >= 11 + tro.length + 2) cv.text(11, 0, tro, GOLD, HUD_BG);
   cv.text(hx, 0, hud.slice(0, Math.max(0, W - hx - 1)), MUTED, HUD_BG);
   // sky band: sun/moon + countdown
-  const skyRows = 6, sy = 2;
+  const PW = 28, PH = 8, gap = 2, RG = 1; // a bed's size in cells; RG: blank rows between bed rows
+  const skyRows = clamp(H - 2 - PH, 3, 6), sy = 2, msgRow = Math.min(5, skyRows - 1); // a short pane gives up sky, not beds
   if (night) {
     cv.sprite(MOON, W - 9, sy + 2, BASE);
     const left = night.until - now;
     drawBig(cv, fmtCountdown(left), W / 2, sy + 2, 0xffe08a, 1, null);
-    cv.textC(5, ` night · ${night.agent} is out of tokens · dawn at ${fmtClock(night.until)} (in ${fmtDur(left)}) `, 0xc9d1d9, 0x161b33);
+    cv.textC(msgRow, ` night · ${night.agent} is out of tokens · dawn at ${fmtClock(night.until)} (in ${fmtDur(left)}) `, 0xc9d1d9, 0x161b33);
   } else {
     cv.sprite(SUN, W - 9, sy + 2, BASE);
     const msg = cu ? ` codex has used ${Math.round(cu.pct)}% · resets ${new Date(cu.resetsAt).toLocaleDateString([], { month: 'short', day: 'numeric' })} ` : ' day · your agents tend the garden while they work ';
-    cv.textC(5, msg, 0x0d1117, null);
+    cv.textC(msgRow, msg, 0x0d1117, null);
   }
   // beds
   const beds = view.beds;
-  const PW = 28, PH = 8, gap = 2, RG = 1; // RG: blank rows between bed rows
   const perRow = Math.max(1, Math.floor((W - 2 + gap) / (PW + gap)));
   const rowsAvail = Math.max(0, Math.floor((H - 1 - (1 + skyRows) + RG) / (PH + RG)));
   const perPage = Math.max(1, perRow * rowsAvail);
@@ -228,7 +228,9 @@ export function drawGarden(cv, view, now, page, banner) {
   const shown = beds.slice(pg * perPage, pg * perPage + perPage);
   const usedW = Math.min(perRow, Math.max(1, shown.length)) * (PW + gap) - gap;
   const x0 = Math.max(0, Math.floor((W - usedW) / 2));
-  const top = 1 + skyRows;
+  // centre the beds in the space under the sky (a tall pane shouldn't strand them at the top)
+  const bedRows = Math.min(Math.max(1, rowsAvail), Math.ceil(shown.length / perRow));
+  const top = 1 + skyRows + Math.max(0, Math.floor((H - 1 - (1 + skyRows) - (bedRows * (PH + RG) - RG)) / 2));
   if (!beds.length) {
     cv.textC(top + 2, ' no agent activity found yet ', WHITE, 0x161b22);
     if (view.lookedIn) cv.textC(top + 3, ` looked in ${view.lookedIn} `, MUTED, 0x161b22);
@@ -251,7 +253,7 @@ export function drawGarden(cv, view, now, page, banner) {
     const sc = status.startsWith('working') ? GREEN : status === 'needs you' ? PINK : status.startsWith('resting') ? 0x79c0ff : MUTED;
     cv.rect(x, (y + PH - 1) * 2, PW, 2, SOIL_DK);
     const left = ` ${b.agent || '?'} · ${status}`;
-    const right = `${b.fruit}${view.ascii ? '*' : '✿'} `;
+    const right = b.fruit ? `${b.fruit} ripe ` : '';
     cv.text(x, y + PH - 1, left.slice(0, PW - right.length).padEnd(PW - right.length) + right, sc, SOIL_DK);
   });
   // footer
