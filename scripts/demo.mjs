@@ -15,7 +15,7 @@ import { sampleGarden } from './sample.mjs';
 const OUT = path.join(path.dirname(fileURLToPath(import.meta.url)), '..', 'docs', 'img', 'demo.gif');
 const [W, H, S, FPS] = [110, 30, 3, 12];
 const now0 = Date.UTC(2026, 11, 23, 12);
-const { save, cleanup } = sampleGarden(now0, [['my-app', 'claude', 4, 9, 2], ['api-server', 'codex', 4, 6, 2]], { workEvery: 3 });
+const { save, cleanup } = sampleGarden(now0, [['my-app', 'claude', 4, 9, 2], ['api-server', 'codex', 4, 6, 2]], { workEvery: 3, historyDays: 111 });
 save.beds['my-app'].lastT = now0 - 20e3; save.beds['my-app'].lastKind = 'edit';
 
 const raws = [], counts = new Map();

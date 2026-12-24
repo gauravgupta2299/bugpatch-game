@@ -18,10 +18,10 @@ bugpatch is plain Node.js (≥ 18, ES modules, no dependencies). One codebase dr
                  ▼                                                ▼
    term/app.mjs (terminal UI)                        web/server.mjs (SSE + page)
      render.mjs  canvas → ANSI diff                    index.html  canvas → <canvas>
-     sound.mjs   WAV + OS player                        sfx.mjs     WebAudio
+     sound.mjs   WAV + OS player (effects, music)       sfx.mjs     WebAudio
                  └──────────────┬─────────────────────────────────┘
                                 ▼
-                 game/  (browser-safe: canvas, art, world-draw, runner, screens, sfx)
+                 game/  (browser-safe: canvas, art, world-draw, runner, screens, sfx, music)
 ```
 
 ## Modules
@@ -39,13 +39,17 @@ bugpatch is plain Node.js (≥ 18, ES modules, no dependencies). One codebase dr
 | `src/world.mjs` | Garden simulation: pure functions over the save |
 | `src/living.mjs` | The living garden: calendar days, heatmap, streak and dew drops, wilting and pests (one step per finished day), the nectar shop, the record |
 | `src/game/season.mjs` | Seasons from the calendar and how each looks (browser-safe) |
+| `src/game/sfx.mjs`, `src/game/music.mjs` | Sound recipes and the one renderer both front ends use; the six music loops (note text) and which plays where |
+| `src/agents.mjs` | Where each agent keeps its files (every Claude Code and Codex folder, one per account) |
+| `src/play-link.mjs` | The statusline's ▶ Play link and the background server it opens |
+| `src/update.mjs` | The daily "a new version is out" check (bugpatch's one network request) and `upgrade` |
 | `src/glue.mjs` | Between the garden and a run: which bed you fly over, payouts, the garden view |
 | `src/game/*` | Everything visual and the game itself. **No Node APIs** (served to the browser as-is) |
 | `src/game/progress.mjs` | Trophies, the daily seeded run, guardian colours: pure functions over the save, shared by both front ends |
-| `src/game/pad.mjs` | Gamepad mapping for the browser |
+| `src/game/pad.mjs`, `keys.mjs`, `tabs.mjs` | The browser's gamepad, shared keys, and one bugpatch tab at a time |
 | `src/term/*` | Terminal only: capabilities, renderer, keys, sound, notifications, the app loop |
 | `src/web/*` | Local server and the browser page |
-| `src/hooks/install.mjs` | `hooks install/remove/status` and `setup`: backups, the diff preview, confirmation |
+| `src/hooks/install.mjs`, `setup.mjs` | `hooks install/remove/status` and the guided `setup`: backups, the diff preview, confirmation |
 | `src/hooks/adapters.mjs` | One adapter per agent (Claude Code, Codex, Antigravity, Aider, OpenCode, the tmux key): plan, strip, detect, plus the recorded originals |
 | `src/proc.mjs` | `onPath` and `spawnDetached`, shared by sound, notifications, the reminder and the Codex wrapper |
 | `src/hooks/codex-notify.mjs` | Codex notify wrapper (chains your previous notifier) |
@@ -63,7 +67,7 @@ bugpatch is plain Node.js (≥ 18, ES modules, no dependencies). One codebase dr
 
 ## Testing
 
-- `npm test`: unit and integration tests (`node:test`), including CLI runs against temp dirs, the web server over real HTTP, hooks against temp config files, and the WAV format.
+- `npm test`: unit and integration tests (`node:test`), including CLI runs against temp dirs, the web server over real HTTP, hooks against temp config files, the WAV format and the music loops.
 - `npm run soak`: a bot plays 30 seeded runs per guardian and fails on any exception.
 - `node scripts/screenshot.mjs` and `node scripts/demo.mjs`: regenerate `docs/img/` (PNGs, the logo and the demo GIF) from sample data.
 - CI also runs the whole suite inside a network namespace with only loopback (the `offline` job).

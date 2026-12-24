@@ -11,7 +11,6 @@
 [![License: Apache-2.0](https://img.shields.io/badge/license-Apache--2.0-blue)](LICENSE)
 ![Node 18+](https://img.shields.io/badge/node-%E2%89%A518-339933)
 ![Zero dependencies](https://img.shields.io/badge/dependencies-0-success)
-[![Commits since the last release](https://img.shields.io/github/commits-since/gauravgupta2299/bugpatch-game/latest)](https://github.com/gauravgupta2299/bugpatch-game/releases)
 
 [Install](#install) · [Use it with your agent](#use-it-with-your-agent) · [How to play](#how-to-play) · [The garden](#the-garden) · [The game](#the-game) · [Commands](#commands) · [Contributing](CONTRIBUTING.md)
 
@@ -104,7 +103,7 @@ set -g status-right '#(bugpatch status --line)'
 
 Starship / powerlevel10k: add a custom segment that runs `bugpatch status --line`.
 
-**Other agents** (Aider, Gemini CLI, OpenCode, your own scripts) can feed the garden with one-line events:
+**Agents without built-in support** (Cursor CLI, Amp) and your own scripts can feed the garden with one-line events:
 
 ```sh
 bugpatch emit prompt --agent aider       # a seed
@@ -174,7 +173,7 @@ Each project your agents work in is a **bed** with 5 plants (7 with bought slots
 
 | Your agent… | In the garden |
 |---|---|
-| sends a prompt | plants a seed (once a bed has 5 plants, extra prompts bank spare seeds) |
+| sends a prompt | plants a seed (once a bed is full, 5 plants or 7 with bought slots, extra prompts bank spare seeds) |
 | edits a file | water: one plant grows |
 | passes tests | sun: every plant in the bed grows |
 | fails tests | compost: a little growth |
@@ -260,7 +259,7 @@ Terminals can't play audio, so bugpatch writes tiny synthesized WAV effects to i
 
 ## Hooks (optional)
 
-`bugpatch hooks install` adds four Claude Code hooks (prompt, stop, notification and the session-start greeting) and chains a Codex `notify` command. It always shows a diff first, writes a timestamped backup next to each file, keeps anything already there (an existing Codex `notify` keeps working), and `bugpatch hooks remove` restores the files exactly. Hooks append one line to bugpatch's own event file and print nothing. Use `--dry-run` to preview, or `--yes` to skip the prompt.
+`bugpatch hooks install` adds four Claude Code hooks (prompt, stop, notification and the session-start greeting), chains a Codex `notify` command, and connects Antigravity, Aider and OpenCode through their own hook settings, for each agent it finds ([details](docs/ADAPTERS.md#through-the-agents-own-hooks-bugpatch-hooks-install)). `bugpatch setup` does the same step by step, plus the statusline and a terminal key. It always shows a diff first, writes a timestamped backup next to each file, keeps anything already there (an existing Codex `notify` keeps working), and `bugpatch hooks remove` restores the files exactly. Hooks append one line to bugpatch's own event file and print nothing. Use `--dry-run` to preview, or `--yes` to skip the prompt.
 
 ## Commands
 
@@ -293,7 +292,7 @@ The full manual is in `man bugpatch` (installed by npm -g, Homebrew and the .deb
 | **Any terminal** | iTerm2, Ghostty, WezTerm, kitty, Terminal.app, Windows Terminal, VS Code / Cursor, Alacritty… Colour and unicode are detected; `NO_COLOR` is respected. |
 | **tmux / screen / Zellij** | Works in any pane. `bugpatch pane` opens a split. Desktop notifications use tmux passthrough. |
 | **SSH, containers, Codespaces** | Run bugpatch where the agent runs (that's where the logs are). Sound turns off; notifications travel as terminal escape codes. For the browser version, forward the port (`ssh -L`), as printed. |
-| **Laptop sleep** | Nothing keeps your machine awake. Growth is computed from timestamps (capped at 12 h), and night ends by the wall clock. |
+| **Laptop sleep** | Nothing keeps your machine awake. Growth is computed from timestamps (capped at 12 h), wilting and the streak catch up one calendar day at a time, and night ends by the wall clock. |
 | **Small panes** | The game needs 50×18; smaller panes pause with a message. The garden shrinks to one line below 32×12. |
 | **Two windows open** | One window saves the garden; the other shows it and still pauses for your agent. When the first closes, the second takes over. |
 | **Windows** | Windows Terminal and ConPTY work. The legacy console gets 16 colours and ASCII. State lives in `%LOCALAPPDATA%\bugpatch`. |
@@ -318,7 +317,7 @@ rm -rf ~/.local/state/bugpatch # your garden and settings
 ## More
 
 - [docs/TROUBLESHOOTING.md](docs/TROUBLESHOOTING.md): no beds, no sound, notifications, SSH, Windows, resetting
-- [docs/ADAPTERS.md](docs/ADAPTERS.md): the event format, and connecting Aider, Gemini CLI or your own scripts
+- [docs/ADAPTERS.md](docs/ADAPTERS.md): the event format, what each agent's hooks add, and connecting other tools or your own scripts
 - [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md): how it's built
 - [docs/TODO.md](docs/TODO.md): known issues and what's planned
 - [CHANGELOG.md](CHANGELOG.md)

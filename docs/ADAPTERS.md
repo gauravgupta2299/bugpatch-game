@@ -12,14 +12,16 @@ Every source turns into the same **Event**:
 
 | kind | Garden effect | In a run |
 |---|---|---|
-| `prompt` | plants a seed (up to 5 per bed, then banks seeds) | — |
+| `prompt` | plants a seed (up to 5 per bed, 7 with bought slots, then banks seeds) | — |
 | `edit` | water: a plant grows | drops a pollen trail |
-| `test_pass` | sun: every plant grows | drops a dandelion boost |
+| `test_pass` | sun: every plant grows, and one pest leaves | drops a dandelion boost |
 | `test_fail` | compost: a little growth | — |
 | `commit` | a plant blooms | +250 and a golden seed |
 | `turn_end` | — | pauses: "finished" |
 | `needs_input` | — | pauses: "needs your input" |
 | `rate_limited` | night falls until `until` | the world turns to night |
+
+`prompt`, `edit`, `test_pass`, `test_fail` and `commit` also mark the day as active on the heatmap and keep the bed from wilting.
 
 Built-in adapters also produce `ok` (the agent is responding again, which ends night early) and `usage` (Codex usage %).
 

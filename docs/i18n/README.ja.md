@@ -36,7 +36,7 @@ bugpatch pane         # エージェントの隣のペインで開く（tmux / Z
 bugpatch help         # すべてのコマンド
 ```
 
-**キー：** 矢印 / WASD / hjkl で飛ぶ · スペース：アビリティ · `p` 一時停止 · `m` 音 · `q` 終了。
+**キー：** 矢印 / WASD / hjkl で飛ぶ · スペース：アビリティ · `p` 一時停止 · `m` 効果音 · `M` 音楽 · `q` 終了。
 
 フックを外す：`bugpatch hooks remove`（ファイルを元どおりに戻します）。
 

@@ -7,6 +7,7 @@ Start with `bugpatch doctor`. It prints what bugpatch detected (terminal, colour
 - bugpatch reads `~/.claude/projects` and `~/.codex/sessions`. If your agent uses a different folder, set `CLAUDE_CONFIG_DIR` or `CODEX_HOME` (the same variables the agents use).
 - Run bugpatch on the machine where the agent runs (inside the container, VM or SSH host).
 - On first start it reads the last 30 days of history; older sessions are skipped.
+- Antigravity, Aider and OpenCode report through their own hooks: run `bugpatch setup`.
 - Other tools: use `bugpatch emit` (see [ADAPTERS.md](ADAPTERS.md)).
 
 ## No sound
@@ -15,10 +16,21 @@ Start with `bugpatch doctor`. It prints what bugpatch detected (terminal, colour
 - Linux needs one of `paplay` (PulseAudio), `pw-play` (PipeWire) or `aplay` (ALSA).
 - Check it isn't muted: `bugpatch config` → `sound: on`, and you didn't pass `--mute`. Press `m` in the game for the effects, `M` (shift+m) for music.
 
+## No music
+
+- Music is off by default: press `M` (shift+m) in the game, or `bugpatch config music on`. In the browser, tick "music" (browsers only start audio after a click or key press).
+- It uses the same player as the effects, so the "No sound" checks above apply too.
+
+## My garden is wilting, or my streak reset
+
+- Beds wilt after two days without agent work there and get pests after five. Only agent work counts (playing doesn't). Working in the project again stops it; the nectar shop (`$`) can revive a bed.
+- A missed day breaks the streak unless your dew drops cover the whole break; they are spent when you come back.
+- The days come from your local calendar. A trip across time zones can shift one day.
+
 ## The game doesn't pause when my agent finishes
 
 - Without hooks, bugpatch notices from the logs within about 2 seconds of the agent writing them.
-- For instant pauses: `npm i -g bugpatch && bugpatch hooks install`. Hooks need a global install, not `npx`, because npx's cache gets cleaned.
+- For instant pauses: `npm i -g bugpatch && bugpatch setup` (or just `bugpatch hooks install`). Hooks need a global install, not `npx`, because npx's cache gets cleaned.
 - `bugpatch hooks status` shows what's installed.
 
 ## Notifications don't appear
@@ -36,7 +48,7 @@ Start with `bugpatch doctor`. It prints what bugpatch detected (terminal, colour
 
 - Use Windows Terminal (or VS Code's terminal). The legacy console works with 16 colours and ASCII sprites.
 - State lives in `%LOCALAPPDATA%\bugpatch`.
-- Sound uses PowerShell's `SoundPlayer`.
+- Sound uses PowerShell's `SoundPlayer`; music runs in a second PowerShell, so effects still play over it.
 
 ## Weird characters or colours
 

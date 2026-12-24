@@ -36,7 +36,7 @@ bugpatch pane         # 在智能体旁边的分屏中打开（tmux / Zellij）
 bugpatch help         # 所有命令
 ```
 
-**按键：** 方向键 / WASD / hjkl 飞行 · 空格：技能 · `p` 暂停 · `m` 声音 · `q` 退出。
+**按键：** 方向键 / WASD / hjkl 飞行 · 空格：技能 · `p` 暂停 · `m` 音效 · `M` 音乐 · `q` 退出。
 
 移除 hooks：`bugpatch hooks remove`（按原样恢复你的文件）。
 

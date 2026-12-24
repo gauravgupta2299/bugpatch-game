@@ -21,13 +21,12 @@ All twelve issues from the v0.1.0 code review are fixed (see the CHANGELOG). New
 
 These need a real machine, an account, or a live agent to check. The code is written; nobody has watched it work there yet.
 
-- [ ] **Windows:** Windows Terminal, the legacy console and VS Code; the persistent PowerShell sound player; the toast notification. CI runs the tests on Windows but doesn't block on them yet.
-- [ ] **Linux desktops:** sound with `paplay`, `pw-play` and `aplay`; `notify-send`.
+- [ ] **Windows:** Windows Terminal, the legacy console and VS Code; the persistent PowerShell sound player and the looping music player; the toast notification. CI runs the tests on Windows but doesn't block on them yet.
+- [ ] **Linux desktops:** sound and looping music with `paplay`, `pw-play` and `aplay`; `notify-send`.
 - [ ] **Notifications inside tmux:** OSC 9 passthrough (`set -g allow-passthrough on`) in iTerm2, Ghostty, WezTerm and kitty.
 - [ ] **Live rate-limit messages:** check Claude Code's `rate_limit` message and Codex's `rate_limits` / `rate_limit_reached_type` against fresh logs after each agent release.
 - [ ] **New agent hooks against the real agents:** Antigravity (does it accept `{}` from a `Stop` hook?), Aider (does `notifications_command` run without a terminal bell?), OpenCode (event names `session.idle`, `file.edited`, `permission.*`). The formats come from their docs; none was run against the real tool here.
 - [ ] **Claude Code `SessionStart` greeting:** check that `{"systemMessage": …}` shows in the UI on a fresh session.
-- [ ] **CI jobs that only run on GitHub:** the `offline` network-namespace job, the release workflow, and the Intel-Mac (`macos-15-intel`) and Linux arm64 runners.
 - [ ] **Package managers:** Homebrew (`brew install` from the tap, `brew test`), the `.deb` on Debian and Ubuntu, the apt repository, the AUR package and the Nix flake. Each needs the first release and, for most, an account (see [RELEASING.md](RELEASING.md)).
 
 ## Planned features
@@ -38,6 +37,8 @@ These need a real machine, an account, or a live agent to check. The code is wri
 - [x] The Homebrew tap is updated automatically: `.github/workflows/homebrew.yml` checks npm weekly (or on demand) and opens a PR on the tap with the new `url` and `sha256`, checked against npm's integrity hash. Needs the `BUGPATCH_TAP_TOKEN` secret (see [RELEASING.md](RELEASING.md)).
 - [x] An apt repository (built by the release workflow on GitHub Pages; needs Pages turned on, and a GPG key to sign it).
 - [x] Arch Linux (AUR `PKGBUILD`) and a Nix flake.
+- [ ] **Arch Linux (AUR):** `packaging/aur/` is ready; publishing needs an AUR account and an SSH key (see [RELEASING.md](RELEASING.md)). Add `yay -S bugpatch` back to the README once it's live.
+- [ ] **Sign the apt repository** (a GPG key as the `APT_GPG_PRIVATE_KEY` secret, see [RELEASING.md](RELEASING.md)), then switch the README from `trusted=yes` to `signed-by`.
 
 ### Agents
 - [x] Antigravity (Gemini CLI's successor), Aider and OpenCode, through their own hook settings.
@@ -53,14 +54,14 @@ These need a real machine, an account, or a live agent to check. The code is wri
 
 ### Game
 - [x] More areas: desert bloom, snowy garden, rooftops, with scorpions, hail and pigeons.
-- [x] Achievements: 13 trophies and a trophy shelf (`t` in the garden).
+- [x] Achievements: 15 trophies and a trophy shelf (`t` in the garden).
+- [x] A living garden: activity heatmap and streak, dew drops, wilting, pests (aphids in runs), seasons, and a record of every bed (0.6.0).
+- [x] 8-bit background music, off by default: six original loops, one per mood (`M`).
 - [x] Daily seeded run: same course for everyone that day (UTC), daily best kept separately.
-- [x] Spend nectar: guardian colours.
+- [x] Spend nectar: guardian colours, and the nectar shop (revive a bed, plant slots, new flowers, dew drops).
 - [ ] Spend nectar on garden decorations too (a fence, a pond, a gnome). **good first issue**
 - [x] Gamepad support in the browser.
 - [x] Accessibility: `reduceMotion` (the browser also follows the OS setting) and `colorblind` (hazards outlined in black and white).
-- [ ] **Arch Linux (AUR):** `packaging/aur/` is ready; publishing needs an AUR account and an SSH key (see [RELEASING.md](RELEASING.md)). Add `yay -S bugpatch` back to the README once it's live.
-- [ ] **Sign the apt repository** (a GPG key as the `APT_GPG_PRIVATE_KEY` secret, see [RELEASING.md](RELEASING.md)), then switch the README from `trusted=yes` to `signed-by`.
 - [ ] Online daily leaderboard. Would go well beyond the one daily version check, so only as a separate opt-in tool, if ever.
 
 ### Project
