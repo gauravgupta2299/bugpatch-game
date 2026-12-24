@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+## 0.3.0 (2026-12-24)
+
 - **Codex gets the same care as Claude Code:** every Codex folder (`CODEX_HOME`, `~/.codex`, `~/.codex-*`) is read and can get the notify hook, each chaining to its own previous notifier.
 - Antigravity events are named after the project the agent sends (its `cwd`), not the folder the hook happens to run in.
 - Patch watches over the garden from the corner of the sky.
