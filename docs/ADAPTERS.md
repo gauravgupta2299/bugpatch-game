@@ -44,7 +44,7 @@ These agents don't get a log reader; their hook settings tell bugpatch instead. 
 |---|---|---|---|
 | **Claude Code** | `~/.claude/settings.json` | `UserPromptSubmit`, `Stop`, `Notification`, `SessionStart` (the "garden grew" greeting) | prompt, turn end, needs you |
 | **Codex** | `~/.codex/config.toml` | `notify = [node, codex-notify.mjs]`, which calls your previous `notify` too | turn end |
-| **Antigravity** (Gemini CLI's successor) | `~/.gemini/config/hooks.json` | a hook named `bugpatch`: `PostToolUse` on `write_file\|edit_file`, and `Stop` | edit, turn end |
+| **Antigravity** (Gemini CLI's successor) | `~/.gemini/config/hooks.json` | a hook named `bugpatch`: `PostToolUse` on `write_file\|edit_file`, `Stop`, and `PreInvocation` | edit, turn end, turn start |
 | **Aider** | `~/.aider.conf.yml` | `notifications: true` and `notifications_command` | turn end (reply ready) |
 | **OpenCode** | `~/.config/opencode/plugins/bugpatch.js` | a plugin listening for `session.idle`, `file.edited` and permission events | turn end, edit, needs you |
 | **tmux** (`setup` only) | `~/.tmux.conf` | `bind-key B split-window … bugpatch` | prefix + B opens a pane |
@@ -52,7 +52,7 @@ These agents don't get a log reader; their hook settings tell bugpatch instead. 
 
 Notes:
 
-- **Antigravity** hooks print `{}` (`emit … --json`), since Antigravity reads hook output as JSON. It has no "prompt submitted" or "needs input" event yet.
+- **Antigravity** hooks print `{}` (`emit … --json`), since Antigravity reads hook output as JSON. It has no "prompt submitted" or "needs input" event, so `PreInvocation` (before every model call) is used: `emit invoke` compares the latest prompt with the last one it saw in that conversation (a 16-character hash, never the text). A new prompt starts a turn; the same one again keeps it live. With `bugpatch setup`, the Antigravity CLI's statusline (`~/.gemini/antigravity-cli/settings.json`, `statusLine` with `stack_with_default`) shows the garden and ▶ Play below its own line.
 - **Aider**: if your config already sets `notifications_command`, bugpatch leaves it alone and tells you; add `bugpatch emit turn_end --agent aider` to your own command instead.
 - **OpenCode** event names come from its plugin docs; if a release renames them, `bugpatch hooks install` again after updating bugpatch.
 - **Cursor CLI** and **Amp**: not built in. Cursor's hooks (`~/.cursor/hooks.json`) can call `bugpatch emit turn_end --agent cursor` from a `stop` hook. Amp has no hook setting yet; use the wrapper below.

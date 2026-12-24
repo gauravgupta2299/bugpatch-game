@@ -312,3 +312,41 @@ test('iTerm2: nothing when iTerm2 is not used here', () => {
   const { P } = setup();
   assert.ok(!planInstall(P, { step: 'keys' }).changes.some(c => c.file === P.itermProfile));
 });
+
+// ── Antigravity CLI statusline: ~/.gemini/antigravity-cli/settings.json, below Antigravity's own line ──
+test('Antigravity statusline: added by the statusline step under the built-in line; remove gives back the file byte for byte', () => {
+  const { P } = setup();
+  fs.mkdirSync(path.dirname(P.agySettings), { recursive: true });
+  const orig = '{\n  "model": "x"\n}\n';
+  fs.writeFileSync(P.agySettings, orig);
+  assert.ok(!planInstall(P).changes.some(c => c.file === P.agySettings), 'only when the statusline is asked for');
+  applyInstall(P, planInstall(P, { node: 'node', bin: '/x/bugpatch.mjs', step: 'statusline' }));
+  const s = JSON.parse(fs.readFileSync(P.agySettings, 'utf8'));
+  assert.equal(s.model, 'x');
+  assert.equal(s.statusLine.type, 'command');
+  assert.match(s.statusLine.command, /"\/x\/bugpatch\.mjs" status --line --link$/);
+  assert.equal(s.statusLine.stack_with_default, true, 'below Antigravity\'s own line, not instead of it');
+  assert.equal(planInstall(P, { node: 'node', bin: '/x/bugpatch.mjs', step: 'statusline' }).changes.filter(c => c.file === P.agySettings).length, 0);
+  removeHooks(P);
+  assert.equal(fs.readFileSync(P.agySettings, 'utf8'), orig);
+});
+test('Antigravity statusline: someone else\'s is left alone, with a note', () => {
+  const { P } = setup();
+  fs.mkdirSync(path.dirname(P.agySettings), { recursive: true });
+  fs.writeFileSync(P.agySettings, JSON.stringify({ statusLine: { type: 'command', command: 'mine.sh' } }));
+  const plan = planInstall(P, { step: 'statusline' });
+  assert.ok(!plan.changes.some(c => c.file === P.agySettings));
+  assert.ok(plan.notes.some(n => /Antigravity/.test(n)));
+});
+test('Antigravity statusline: nothing when the Antigravity CLI is not used here', () => {
+  const { P } = setup();
+  assert.ok(!planInstall(P, { step: 'statusline' }).changes.some(c => c.file === P.agySettings));
+});
+
+test('Antigravity hooks: PreInvocation reports turns (emit invoke), so its turns start and show as working', () => {
+  const { P } = setup();
+  fs.mkdirSync(P.antigravity, { recursive: true });
+  install(P);
+  const h = JSON.parse(fs.readFileSync(path.join(P.antigravity, 'hooks.json'), 'utf8')).bugpatch;
+  assert.match(h.PreInvocation[0].command, /emit invoke --agent antigravity --json$/);
+});

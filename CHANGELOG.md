@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+- Antigravity gets the ▶ Play statusline: `bugpatch setup` adds bugpatch's line below Antigravity's own (it never replaces one you set up).
+- Antigravity turns now start and show as "antigravity is working" (and plant seeds): its `PreInvocation` hook tells a new prompt from the steps inside a turn. Only a short hash of the prompt is kept, never its text. Run `bugpatch setup` once to update the hook.
+- README: what you get with each agent (Claude Code, Codex, Antigravity, Aider, OpenCode) and each terminal (iTerm2, Ghostty, WezTerm, kitty, tmux, Windows Terminal, Terminal.app…).
 - Play in the terminal with one key, without the browser: `bugpatch setup` adds a "bugpatch" profile to iTerm2 (a file in its DynamicProfiles folder; nothing installed, iTerm2's settings untouched). Bind it to a key once and that key opens the game beside your agent. tmux keeps `prefix + B`.
 - Browser game: one tab. Each click on the statusline's ▶ Play opens a new tab; older bugpatch tabs now save their run (nectar kept) and close themselves, so the tab you just opened is the only one.
 

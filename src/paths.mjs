@@ -26,6 +26,7 @@ export function paths(env = process.env, platform = process.platform, home = os.
     codex: env.CODEX_HOME || path.join(home, '.codex'),
     // config only (bugpatch never reads these agents' logs): see src/hooks/adapters.mjs
     antigravity: path.join(home, '.gemini', 'config'),
+    agySettings: path.join(home, '.gemini', 'antigravity-cli', 'settings.json'), // its statusline (setup)
     aider: path.join(home, '.aider.conf.yml'),
     opencode: path.join(xdgConfig, 'opencode'),
     tmux: path.join(home, '.tmux.conf'),

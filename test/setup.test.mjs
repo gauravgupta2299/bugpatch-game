@@ -32,7 +32,7 @@ test('setup wizard: lists what it found, takes a folder it missed, then asks ste
   for (const f of [path.join(h, '.claude', 'settings.json'), path.join(alt, 'settings.json')]) assert.match(fs.readFileSync(f, 'utf8'), /emit turn_end/, f);
   assert.match(fs.readFileSync(path.join(P.codex, 'config.toml'), 'utf8'), /codex-notify/);
   assert.doesNotMatch(fs.readFileSync(path.join(h, '.claude', 'settings.json'), 'utf8'), /statusLine/, 'statusline was declined');
-  assert.match(text, /3\/4  the Claude Code statusline/);
+  assert.match(text, /3\/4  the statusline \(Claude Code, Antigravity\)/);
   assert.ok(asked.filter(q => /apply\?/.test(q)).length >= 2);
 });
 
