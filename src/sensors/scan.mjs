@@ -4,6 +4,7 @@ import path from 'node:path';
 import { claudeEvents } from './claude.mjs';
 import { codexEvents } from './codex.mjs';
 import { readManual } from './manual.mjs';
+import { claudeDirs } from '../agents.mjs';
 import { printable } from '../game/text.mjs';
 
 import { HISTORY_DAYS } from '../world.mjs';
@@ -64,14 +65,11 @@ export function readNewLines(file, cursors, sinceMs) {
   return buf.subarray(0, nl).toString('utf8').split('\n');
 }
 
-// Every Claude Code config folder: the one this shell names (CLAUDE_CONFIG_DIR), ~/.claude, and ~/.claude-*
-// (one per account). Read by their real paths, each once: ~/.claude is often a link to one of the others, and
-// a log reached by two names must keep one position, or switching shells re-reads (and re-counts) its history.
+// Every Claude Code folder's projects/, by real path, each once (see src/agents.mjs): a log reached by two
+// names must keep one position, or switching shells re-reads (and re-counts) its history.
 export function claudeProjectRoots(P) {
-  const dirs = [P.claude, path.join(P.home, '.claude')];
-  try { for (const n of fs.readdirSync(P.home)) if (/^\.claude-[\w.-]+$/.test(n)) dirs.push(path.join(P.home, n)); } catch { }
   const roots = new Set();
-  for (const d of dirs) { try { roots.add(fs.realpathSync(path.join(d, 'projects'))); } catch { } }
+  for (const { real } of claudeDirs(P)) { try { roots.add(fs.realpathSync(path.join(real, 'projects'))); } catch { } }
   return [...roots];
 }
 const realOr = f => { try { return fs.realpathSync(f); } catch { return f; } };

@@ -25,7 +25,7 @@ Built-in adapters also produce `ok` (the agent is responding again, which ends n
 
 ## Built in
 
-- **Claude Code**: `$CLAUDE_CONFIG_DIR/projects/*/*.jsonl` (default `~/.claude`). Tool calls named Edit/Write/MultiEdit/NotebookEdit count as edits. Bash commands matching common test runners (npm/pnpm/yarn/bun test, pytest, go test, cargo test, jest, vitest, …) count as tests, and their result decides pass or fail. `git commit` counts as a commit when it succeeds. The synthetic `rate_limit` message gives the reset time.
+- **Claude Code**: `projects/*/*.jsonl` in every Claude Code folder: `CLAUDE_CONFIG_DIR`, `~/.claude`, each `~/.claude-*` that holds Claude Code's files (one per account), and any folder added in `bugpatch setup`. Each real folder is read once, so a link like `~/.claude → ~/.claude-personal` doesn't count anything twice. Tool calls named Edit/Write/MultiEdit/NotebookEdit count as edits. Bash commands matching common test runners (npm/pnpm/yarn/bun test, pytest, go test, cargo test, jest, vitest, …) count as tests, and their result decides pass or fail. `git commit` counts as a commit when it succeeds. The synthetic `rate_limit` message gives the reset time.
 - **Codex**: `$CODEX_HOME/sessions/YYYY/MM/DD/rollout-*.jsonl` (default `~/.codex`). `apply_patch` counts as an edit. Shell calls are matched the same way, using the exit code from the output. `token_count` events give `rate_limits` (used %, `resets_at`).
 
 ## Anything else: `bugpatch emit`

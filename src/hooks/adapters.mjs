@@ -2,10 +2,12 @@
 // taken out again, and whether bugpatch is in it. Install records the original bytes, so remove
 // restores them exactly when nothing else changed since; otherwise only bugpatch's part goes.
 import fs from 'node:fs';
+import crypto from 'node:crypto';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { readJson } from '../store.mjs';
 import { onPath } from '../proc.mjs';
+import { claudeDirs } from '../agents.mjs';
 
 export const NOTIFY = path.join(path.dirname(fileURLToPath(import.meta.url)), 'codex-notify.mjs');
 const NOTIFY_NAME = path.basename(NOTIFY);
@@ -36,9 +38,18 @@ const CLAUDE_HOOKS = [
   ['Notification', 'emit needs_input --agent claude'],
   ['SessionStart', 'greet --json'],
 ];
+// One per Claude Code folder (src/agents.mjs). The first keeps the id 'claude' (its install record predates
+// several folders); the others are told apart by a hash of their real path.
+const shortHash = s => crypto.createHash('sha1').update(s).digest('hex').slice(0, 8);
+const tilde = (P, d) => (d.startsWith(P.home + path.sep) ? '~' + d.slice(P.home.length) : d);
+const claudeFor = (P, { dir, real }, first) => ({
+  ...claude,
+  id: first ? 'claude' : `claude-${shortHash(real)}`,
+  label: `Claude Code hooks (${tilde(P, dir)})`,
+  statusName: `claude (${tilde(P, dir)})`,
+  file: () => path.join(dir, 'settings.json'),
+});
 const claude = {
-  id: 'claude', label: 'Claude Code hooks',
-  file: P => path.join(P.claude, 'settings.json'),
   present: () => true, // settings.json is created if missing
   plan(P, node, bin, { statusline = false } = {}) {
     const f = this.file(P), before = read(f);
@@ -236,12 +247,12 @@ const tmux = {
   has: text => text.split('\n').some(l => l.endsWith(TMUX_END)),
 };
 
-export const ADAPTERS = [claude, codex, antigravity, aider, opencode, tmux];
+export const adaptersFor = P => [...claudeDirs(P, { forSetup: true }).map((d, i) => claudeFor(P, d, i === 0)), codex, antigravity, aider, opencode, tmux];
 
 // Every change to make, with the original bytes to record for each file. An adapter error stops the install.
 export function planAdapters(P, node, bin, { extras = [], ...opts } = {}) {
   const changes = [], notes = [];
-  for (const a of ADAPTERS) {
+  for (const a of adaptersFor(P)) {
     if (a.optIn && !extras.includes(a.id)) continue;
     if (!a.present(P)) { if (a.missing) notes.push(a.missing); continue; }
     const r = a.plan(P, node, bin, opts);
@@ -264,7 +275,7 @@ export const forgetOriginal = (P, id) => { try { fs.unlinkSync(recFile(P, id)); 
 
 export function planRemoveAdapters(P) {
   const changes = [];
-  for (const a of ADAPTERS) {
+  for (const a of adaptersFor(P)) {
     const f = a.file(P), before = read(f);
     if (before == null || !a.has(before)) continue;
     const rec = readJson(recFile(P, a.id)), base = { file: f, label: a.label, agent: a.id, before };
@@ -277,8 +288,8 @@ export function planRemoveAdapters(P) {
 }
 
 export function adaptersStatus(P) {
-  return ADAPTERS.filter(a => !a.optIn || exists(a.file(P))).map(a => {
+  return adaptersFor(P).filter(a => !a.optIn || exists(a.file(P))).map(a => {
     const t = read(a.file(P));
-    return `${a.id}: ${t != null && a.has(t) ? 'installed' : a.present(P) ? 'not installed' : 'not found'}`;
+    return `${a.statusName || a.id}: ${t != null && a.has(t) ? 'installed' : a.present(P) ? 'not installed' : 'not found'}`;
   }).join(' · ');
 }

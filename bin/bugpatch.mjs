@@ -38,7 +38,7 @@ async function main() {
       if (flags.json) process.stdout.write(JSON.stringify(msg ? { systemMessage: msg } : {}) + '\n'); else if (msg) console.log(msg);
       return 0;
     }
-    case 'setup': return (await import('../src/hooks/install.mjs')).hooksCommand(P, ['install'], flags, { setup: true });
+    case 'setup': return (await import('../src/hooks/setup.mjs')).setupWizard(P, flags);
     case 'doctor': console.log(await C.doctor(P, flags)); return 0;
     case 'upgrade': return (await import('../src/update.mjs')).upgrade();
     case 'snapshot': process.stdout.write(await C.snapshot(P, flags)); return 0;
